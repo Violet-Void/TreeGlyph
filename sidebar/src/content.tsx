@@ -84,16 +84,44 @@ function mountSidebar() {
     })
 }
 
-// The GitHub menu cannot unregister a manifest-declared content script. Honor
-// its local preference before mounting any tree, styles, or sidebar painter.
-// If storage is unavailable, do not bypass an opt-out by guessing the value.
+// A transient preference-read failure must not guess that the user opted in.
+// Keep the check available to our own tab receiver, including a single queued
+// retry when a recovery message races the outstanding read.
+const mountCheck = Symbol.for('treeglyph:check-sidebar-mount')
+const gates = globalThis as typeof globalThis & {
+  [mountCheck]?: { document: Document; ensure: () => void }
+}
 if (location.protocol === 'https:' && location.hostname === 'github.com') {
-  void browser.storage.local.get({ treeglyphGithubSidebar: true }).then(
-    config => {
-      if (config.treeglyphGithubSidebar !== false) mountSidebar()
-    },
-    () => undefined,
-  )
+  if (gates[mountCheck]?.document !== document) {
+    let settled = false
+    let reading = false
+    let queued = false
+    const ensure = () => {
+      if (settled || gates[mountCheck]?.document !== document) return
+      if (reading) {
+        queued = true
+        return
+      }
+      reading = true
+      void Promise.resolve()
+        .then(() => browser.storage.local.get({ treeglyphGithubSidebar: true }))
+        .then(
+          config => {
+            reading = false
+            settled = true
+            if (config.treeglyphGithubSidebar !== false) mountSidebar()
+          },
+          () => {
+            reading = false
+            const retry = queued
+            queued = false
+            if (retry) ensure()
+          },
+        )
+    }
+    gates[mountCheck] = { document, ensure }
+  }
+  gates[mountCheck]?.ensure()
 } else {
   mountSidebar()
 }

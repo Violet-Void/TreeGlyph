@@ -86,7 +86,14 @@ const startInit = (explicit = false) => {
 
 // A native observer may already be active while the independent sidebar
 // settings read failed. Readiness and explicit recovery reach both owners.
+const mountCheck = Symbol.for('treeglyph:check-sidebar-mount');
 function ensurePainters(explicit = false) {
+  const gate = (
+    globalThis as typeof globalThis & {
+      [mountCheck]?: { document: Document; ensure: () => void };
+    }
+  )[mountCheck];
+  if (gate?.document === document) gate.ensure();
   installSidebarPainter(explicit);
   startInit(explicit);
 }
