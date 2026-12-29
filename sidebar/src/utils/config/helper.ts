@@ -24,7 +24,7 @@ export type Config = {
   showDiffInText: boolean
   sidebarPlacement: 'left' | 'right'
   neverShowSidebarAutoCollapseHint: boolean
-  deferToNativeFileTree: boolean
+  deferToNativeFileTree: boolean | null // null: replace the code tree, defer to PR review navigation
   __showInspector?: boolean
 }
 
@@ -80,7 +80,7 @@ export const getDefaultConfigs: () => Config = () => ({
   showDiffInText: false,
   sidebarPlacement: 'right',
   neverShowSidebarAutoCollapseHint: false,
-  deferToNativeFileTree: false,
+  deferToNativeFileTree: null,
 })
 
 const configKeyArray = Object.values(configKeys)

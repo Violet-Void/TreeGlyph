@@ -88,7 +88,7 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
     const page = await context.newPage();
     await page.goto(
       src +
-        '?treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=true&treeglyph-config-deferToNativeFileTree=false'
+        '?treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=true&treeglyph-config-deferToNativeFileTree=false&treeglyph-config-focusSearchInputShortcut=%22alt%2Bk%22'
     );
     const folder = page.locator(
       '#treeglyph-root a.node-item[title="src/components"]'
@@ -123,6 +123,10 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
         '#treeglyph-root .node-item[title="src/components/Button.tsx"]'
       )
     ).toBeVisible();
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.keyboard.press('Alt+k');
+    await expect(page.getByRole('textbox', { name: 'Search files' })).toBeFocused();
+    await expect(page.getByRole('region', { name: 'TreeGlyph settings' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     const mode = page.getByLabel('Icons', { exact: true });
     await expect(mode).toHaveValue('material');
@@ -382,6 +386,115 @@ test('a usable inset panel replaces only the native code tree, never the listing
     await expect(page.locator('#treeglyph-root')).toHaveCount(0);
   } finally {
     allowTree();
+    await context.close();
+  }
+});
+
+test('auto mode defers to visible PR review controls by default without blocking manual or saved choices', async () => {
+  const context = await chromium.launchPersistentContext('', {
+    channel: 'chromium',
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
+    args: [
+      '--disable-sync',
+      '--disable-background-networking',
+      '--no-proxy-server',
+      '--host-resolver-rules=MAP * ~NOTFOUND',
+      '--disable-extensions-except=' + bundle,
+      '--load-extension=' + bundle,
+    ],
+  });
+  const pr = 'https://github.com/acme/demo/pull/7/files';
+  const review = doc.replace(
+    '</main>',
+    '<file-tree data-target="diff-layout.fileTree"><button>Changed files</button></file-tree></main>'
+  );
+  try {
+    await context.route(/^https?:\/\//, async (route) => {
+      const u = new URL(route.request().url());
+      if (
+        u.origin === 'https://github.com' &&
+        u.pathname === '/acme/demo/pull/7/files'
+      ) {
+        return route.fulfill({
+          contentType: 'text/html',
+          body: u.searchParams.has('host-hidden')
+            ? review.replace('<file-tree ', '<file-tree style="display:none" ')
+            : review,
+        });
+      }
+      if (u.origin !== 'https://api.github.com') return route.abort();
+      const json = (body: unknown) =>
+        route.fulfill({
+          contentType: 'application/json',
+          headers: { 'access-control-allow-origin': '*' },
+          body: JSON.stringify(body),
+        });
+      if (u.pathname === '/repos/acme/demo')
+        // biome-ignore lint/style/useNamingConvention: the fixture mirrors GitHub's API.
+        return json({ default_branch: 'main' });
+      if (u.pathname === '/repos/acme/demo/pulls/7')
+        return json({ head: { ref: 'branch' }, base: { ref: 'main' } });
+      if (u.pathname === '/repos/acme/demo/pulls/7/files')
+        return json([
+          {
+            filename: 'sample.py',
+            sha: 'a'.repeat(40),
+            additions: 1,
+            deletions: 0,
+            changes: 1,
+            status: 'modified',
+          },
+        ]);
+      if (u.pathname === '/repos/acme/demo/pulls/7/comments') return json([]);
+      return route.abort();
+    });
+    const worker =
+      context.serviceWorkers()[0] ??
+      (await context.waitForEvent('serviceworker'));
+    const options = await context.newPage();
+    await options.goto(new URL('/options.html', worker.url()).href);
+    const page = await context.newPage();
+    const panel = page.locator(
+      '#treeglyph-root .treeglyph-side-bar-body-wrapper'
+    );
+    const hostControl = page.getByRole('button', { name: 'Changed files' });
+    // Selecting persistent mode only: no native-tree preference in this fresh profile.
+    await page.goto(
+      pr + '?treeglyph-config-sidebarToggleMode=%22persistent%22'
+    );
+    await expect(hostControl).toBeVisible();
+    await expect(panel).toHaveClass(/collapsed/);
+    await page.locator('.treeglyph-toggle-show-button').click();
+    await expect(panel.locator('.node-item').first()).toBeVisible();
+    await expect(hostControl).toBeVisible();
+    await page.goto(
+      pr + '?host-hidden=1&treeglyph-config-sidebarToggleMode=%22persistent%22'
+    );
+    await expect(panel.locator('.node-item').first()).toBeVisible();
+    await expect(hostControl).toBeHidden();
+    // Existing explicit choices are not a migration or a forced override.
+    for (const defer of [false, true]) {
+      // Seed a settled preference, not a race with the previous page’s debounced writes.
+      await page.goto('about:blank');
+      await options.evaluate(
+        (value) =>
+          (
+            globalThis as typeof globalThis & { chrome: typeof Browser }
+          ).chrome.storage.local.set({
+            'platform_github.com': {
+              sidebarToggleMode: 'persistent',
+              intelligentToggle: null,
+              deferToNativeFileTree: value,
+            },
+          }),
+        defer
+      );
+      await page.goto(pr);
+      if (defer) await expect(panel).toHaveClass(/collapsed/);
+      else await expect(panel.locator('.node-item').first()).toBeVisible();
+      await expect(hostControl).toBeVisible();
+    }
+  } finally {
     await context.close();
   }
 });

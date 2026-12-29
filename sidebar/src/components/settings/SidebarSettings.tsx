@@ -52,15 +52,18 @@ export function SidebarSettings() {
           },
         }}
       />
-      <SimpleConfigFieldCheckbox
+      <SimpleConfigFieldSelect
         field={{
           key: 'deferToNativeFileTree',
-          label: 'Collapse when GitHub shows its own file tree',
+          label: 'Preferred tree on auto-expand',
           disabled: sidebarToggleMode === 'float',
-          tooltip: `TreeGlyph stays collapsed on source pages where GitHub already shows its own file tree, so two file trees don't stack. Turn off to keep TreeGlyph open. Its file tree replaces GitHub's code tree until you close it.${
-            sidebarToggleMode === 'float' ? '\nNow disabled as sidebar is in float mode.' : ''
-          }`,
+          tooltip: "Auto uses TreeGlyph on code pages and keeps GitHub's changed-files tree on pull requests. You can always open TreeGlyph manually.",
         }}
+        options={[
+          { key: 'auto', value: null, label: 'Auto (code / PR review)' },
+          { key: 'native', value: true, label: 'Prefer GitHub’s tree' },
+          { key: 'treeglyph', value: false, label: 'Prefer TreeGlyph' },
+        ]}
       />
     </SettingsSection>
   )

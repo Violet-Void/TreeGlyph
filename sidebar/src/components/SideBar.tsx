@@ -8,7 +8,7 @@ import { Portal } from 'components/Portal'
 import { ToggleShowButton } from 'components/ToggleShowButton'
 import { useConfigs } from 'containers/ConfigsContext'
 import { platform, platformName } from 'platforms'
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { IIFC } from 'react-iifc'
 import { Config } from 'utils/config/helper'
 import { cx } from 'utils/cx'
@@ -75,18 +75,21 @@ export function SideBar() {
   useEffect(() => {
     if (shouldExpand) setShowCollapseHint(false)
   }, [shouldExpand])
+  const [showSettings, setShowSettings] = useState(false)
+  const dismissSettings = useCallback(() => setShowSettings(false), [])
   useFocusSidebarOnExpand(shouldExpand)
   useShowSidebarKeyboard(
     shouldExpand,
     setShouldExpand,
     toggleShowSideBar,
     pendingFocusTarget.onChange,
+    dismissSettings,
   )
 
   const configContext = useConfigs()
 
   const blockLeaveRef = useRef(false)
-  const { sidebarToggleMode, shortcut, focusSearchInputShortcut } = configContext.value
+  const { sidebarToggleMode, shortcut } = configContext.value
   const onResizeStateChange = useCallback((state: ResizeState) => {
     blockLeaveRef.current = state === 'resizing'
   }, [])
@@ -96,7 +99,6 @@ export function SideBar() {
     [pendingFocusTarget],
   )
 
-  const [showSettings, setShowSettings] = useState(false)
   const gearRef = useRef<HTMLButtonElement>(null)
   const treeRef = useRef<HTMLDivElement>(null)
   const toggleSettings = useCallback(() => setShowSettings(open => !open), [])
@@ -104,10 +106,11 @@ export function SideBar() {
     setShowSettings(false)
     gearRef.current?.focus()
   }, [])
-  useEffect(() => {
+  // SearchBar consumes pending focus in a passive effect. Restore interactivity
+  // during layout first when the search shortcut dismisses settings.
+  useLayoutEffect(() => {
     if (treeRef.current) treeRef.current.inert = showSettings
   }, [showSettings])
-  useOnShortcutPressed(focusSearchInputShortcut, useCallback(() => setShowSettings(false), []))
 
   const placement = configContext.value.sidebarPlacement
 
@@ -495,6 +498,7 @@ function useShowSidebarKeyboard(
   setShouldExpand: React.Dispatch<React.SetStateAction<boolean>>,
   toggleShowSideBar: () => void,
   setFocusTarget: React.Dispatch<React.SetStateAction<FocusTarget>>,
+  dismissSettings: () => void,
 ) {
   const config = useConfigs().value
 
@@ -515,10 +519,13 @@ function useShowSidebarKeyboard(
     useCallback(
       e => {
         DOMHelper.cancelEvent(e)
+        // Dismiss in this same event, before issuing the focus request. A
+        // separate key listener may run after the pending target is consumed.
+        dismissSettings()
         if (!shouldExpand) setShouldExpand(true)
         setFocusTarget('search')
       },
-      [shouldExpand, setShouldExpand, setFocusTarget],
+      [dismissSettings, shouldExpand, setShouldExpand, setFocusTarget],
     ),
   )
 }
