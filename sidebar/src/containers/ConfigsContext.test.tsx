@@ -1,11 +1,12 @@
+import { vi } from 'vitest'
 import { act, render, waitFor } from '@testing-library/react'
 import React from 'react'
 import { ConfigsContextWrapper, useConfigs } from './ConfigsContext'
 
 // Mock the storage-backed helper so the test runs in jsdom without `browser`.
-const setSpy = jest.fn()
+const setSpy = vi.hoisted(() => vi.fn())
 const baseConfig = { sidebarToggleMode: 'float', toggleButtonVerticalDistance: 64 }
-jest.mock('utils/config/helper', () => ({
+vi.mock('utils/config/helper', () => ({
   configHelper: {
     get: () => Promise.resolve({ ...baseConfig }),
     set: (config: unknown) => setSpy(config),

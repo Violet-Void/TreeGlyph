@@ -1,3 +1,4 @@
+import {prepareIconList} from './icon-list.mjs';
 import {build} from "esbuild"
 import fs from "node:fs/promises"
 import path from "node:path"
@@ -26,17 +27,7 @@ if (
   )
 try {
   await fs.mkdir(out)
-  const icons = path.join(root, "node_modules/material-icon-theme/icons")
-  const custom = at("src/custom")
-  const lookup = {}
-  for (const dir of [icons, custom]) {
-    for (const name of (await fs.readdir(dir)).sort()) {
-      if (!name.endsWith(".svg")) continue
-      await fs.copyFile(path.join(dir, name), path.join(out, name))
-      lookup[name.replace(".clone", "").replace(/\.svg$/, "")] = name
-    }
-  }
-  await fs.writeFile(at("src/icon-list.json"), JSON.stringify(lookup))
+  await prepareIconList(out);
   for (const entry of [
     "main.ts",
     "background.ts",
@@ -86,6 +77,7 @@ try {
       .toFile(path.join(out, "icon-" + size + ".png"))
   const sidebarDir = path.join(out, "sidebar")
   await buildSidebar(sidebarDir, {
+    cssIcons: path.join(temp,"sidebar-css-icons"),
     version: pkg.version,
     clientId,
     exchangeHost: exchange ? new URL(exchange).host : "",
@@ -108,6 +100,7 @@ try {
     path.join(out, "licenses/material-icon-theme-LICENSE.txt"),
   )
   const stagedDist = path.join(temp, "dist")
+  await fs.copyFile(at('src/help.html'), path.join(out,'help.html'));
   const base = await json(at("src/manifests/base.json"))
   for (const target of ["chrome-edge", "firefox", "safari"]) {
     const dest = path.join(stagedDist, target)

@@ -29,7 +29,7 @@ async function request(
   let res: Response
   try {
     res = await fetch(url, { headers })
-  } catch (err) {
+  } catch {
     throw new Error(errors.CONNECTION_BLOCKED)
   }
 

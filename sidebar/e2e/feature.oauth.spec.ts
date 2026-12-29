@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import { chromium, expect, test, type BrowserContext } from '@playwright/test'
 import * as fs from 'fs'
 import * as os from 'os'
@@ -34,7 +35,7 @@ test.describe('feature: OAuth entry point (token-less)', () => {
 
   test('Settings offers manual access and only configured OAuth', async () => {
     const page = context.pages()[0] ?? (await context.newPage())
-    await page.goto('https://github.com/EnixCoda/Gitako/tree/develop')
+    await page.goto(`https://github.com/${liveFixture.slug}/tree/develop`)
     await sleep(3000)
 
     // Open TreeGlyph settings (float-mode: hover to reveal, then click).

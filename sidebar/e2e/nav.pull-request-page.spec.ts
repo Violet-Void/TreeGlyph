@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { selectors } from './selectors'
@@ -6,7 +7,7 @@ import { testURL } from './testURL'
 
 test.describe('in TreeGlyph pull request page', () => {
   test.beforeEach(async ({ extensionPage }) => {
-    await extensionPage.goto(testURL`https://github.com/EnixCoda/Gitako/pull/71`)
+    await extensionPage.goto(testURL`https://github.com/${liveFixture.slug}/pull/71`)
   })
 
   test('should render TreeGlyph', async ({ extensionPage }) => {
@@ -102,7 +103,7 @@ test.describe('navigating from a TreeGlyph PR file node to its diff', () => {
     // Same-page hash jump. Works in both experiences (classic /files and the
     // New Files Changed /changes route), so the full scroll contract holds
     // regardless of which one the preview matrix is exercising.
-    await extensionPage.goto(testURL`https://github.com/EnixCoda/Gitako/pull/197/files`)
+    await extensionPage.goto(testURL`https://github.com/${liveFixture.slug}/pull/197/files`)
     await expandPRSidebar(extensionPage)
     const { expectedPath, expectedHash } = await clickPRNode(extensionPage, 'long added file.txt')
     await expectScrolledToDiff(extensionPage, expectedPath, expectedHash)
@@ -111,7 +112,7 @@ test.describe('navigating from a TreeGlyph PR file node to its diff', () => {
   test('from the PR conversation page: cross-page navigation reaches the diff', async ({
     extensionPage,
   }) => {
-    await extensionPage.goto(testURL`https://github.com/EnixCoda/Gitako/pull/197`)
+    await extensionPage.goto(testURL`https://github.com/${liveFixture.slug}/pull/197`)
     await expandPRSidebar(extensionPage)
     const { expectedPath, expectedHash } = await clickPRNode(extensionPage, 'long added file.txt')
 

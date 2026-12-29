@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import { expect, test } from './fixtures'
 import { selectors } from './selectors'
 import { testURL } from './testURL'
@@ -36,25 +37,25 @@ const probes: Probe[] = [
   // repo overview surface
   {
     label: 'navBarItemIssues on tree page',
-    url: 'https://github.com/EnixCoda/Gitako/tree/develop/src',
+    url: `https://github.com/${liveFixture.slug}/tree/develop/src`,
     selector: selectors.github.navBarItemIssues,
     count: 1,
   },
   {
     label: 'navBarItemPulls on tree page',
-    url: 'https://github.com/EnixCoda/Gitako/tree/develop/src',
+    url: `https://github.com/${liveFixture.slug}/tree/develop/src`,
     selector: selectors.github.navBarItemPulls,
     count: 1,
   },
   {
     label: 'navBarItemIssues on blob page',
-    url: 'https://github.com/EnixCoda/Gitako/blob/develop/src/analytics.ts',
+    url: `https://github.com/${liveFixture.slug}/blob/develop/src/analytics.ts`,
     selector: selectors.github.navBarItemIssues,
     count: 1,
   },
   {
     label: 'navBarItemIssues on repo overview',
-    url: 'https://github.com/EnixCoda/Gitako',
+    url: `https://github.com/${liveFixture.slug}`,
     selector: selectors.github.navBarItemIssues,
     count: 1,
   },
@@ -62,13 +63,13 @@ const probes: Probe[] = [
   // tree page file-list shape
   {
     label: 'fileListItemFileLinks on tree page',
-    url: 'https://github.com/EnixCoda/Gitako/tree/develop/src',
+    url: `https://github.com/${liveFixture.slug}/tree/develop/src`,
     selector: selectors.github.fileListItemFileLinks,
     min: 1,
   },
   {
     label: 'fileListItemLinkOf(specific file) on tree page',
-    url: 'https://github.com/EnixCoda/Gitako/tree/develop/src',
+    url: `https://github.com/${liveFixture.slug}/tree/develop/src`,
     selector: selectors.github.fileListItemLinkOf('analytics.ts'),
     count: 1,
   },
@@ -76,7 +77,7 @@ const probes: Probe[] = [
   // blob page breadcrumb
   {
     label: 'breadcrumbFileName on blob page',
-    url: 'https://github.com/EnixCoda/Gitako/blob/develop/src/analytics.ts',
+    url: `https://github.com/${liveFixture.slug}/blob/develop/src/analytics.ts`,
     selector: selectors.github.breadcrumbFileName,
     min: 1,
   },
@@ -89,7 +90,7 @@ const probes: Probe[] = [
   // before users notice, at the DOM layer.
   {
     label: 'readme article exists on repo overview',
-    url: 'https://github.com/EnixCoda/Gitako',
+    url: `https://github.com/${liveFixture.slug}`,
     selector: 'article.markdown-body, main div#readme article',
     count: 1,
   },
@@ -106,7 +107,7 @@ const probes: Probe[] = [
   // resolves to exactly one on either page.
   {
     label: 'commits embedded JSON exists on commit page',
-    url: 'https://github.com/EnixCoda/Gitako/commit/8adccd9',
+    url: `https://github.com/${liveFixture.slug}/commit/8adccd9`,
     selector:
       'react-app[app-name="repo"] script[type="application/json"][data-target="react-app.embeddedData"], ' +
       'react-app[app-name="commits"] script[type="application/json"][data-target="react-app.embeddedData"]',
@@ -125,7 +126,7 @@ const probes: Probe[] = [
   // Skip there rather than fail on a surface that floor doesn't ship.
   {
     label: 'code-view embedded JSON exists on tree page',
-    url: 'https://github.com/EnixCoda/Gitako/tree/develop/src',
+    url: `https://github.com/${liveFixture.slug}/tree/develop/src`,
     selector:
       'react-app[app-name="code-view"] script[type="application/json"][data-target="react-app.embeddedData"], ' +
       'react-app[app-name="react-code-view"] script[type="application/json"][data-target="react-app.embeddedData"]',
@@ -142,7 +143,7 @@ const probes: Probe[] = [
   // detection fails and TreeGlyph silently shows nothing.
   {
     label: 'octolytics repo meta tag on tree page',
-    url: 'https://github.com/EnixCoda/Gitako/tree/develop/src',
+    url: `https://github.com/${liveFixture.slug}/tree/develop/src`,
     selector:
       'meta[name="octolytics-dimension-repository_nwo"], meta[name="octolytics-dimension-repository_id"]',
     min: 1,
@@ -153,7 +154,7 @@ const probes: Probe[] = [
   // through this element's textContent.
   {
     label: 'ref picker button on tree page',
-    url: 'https://github.com/EnixCoda/Gitako/tree/develop/src',
+    url: `https://github.com/${liveFixture.slug}/tree/develop/src`,
     selector: '#ref-picker-repos-header-ref-selector',
     count: 1,
   },

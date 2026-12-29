@@ -50,7 +50,7 @@ async function request(
         throw new Error(content && content.message)
       }
     }
-  } catch (err) {
+  } catch {
     throw new Error(errors.CONNECTION_BLOCKED)
   }
 }

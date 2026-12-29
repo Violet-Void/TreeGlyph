@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import { expect, test } from './fixtures'
 import { selectors } from './selectors'
 import { ensureSidebarExpanded } from './sidebar'
@@ -6,7 +7,7 @@ import { testURL } from './testURL'
 test.describe('in TreeGlyph project page', () => {
   test.beforeEach(async ({ extensionPage }) => {
     await extensionPage.goto(
-      testURL`https://github.com/EnixCoda/Gitako/tree/test/200-changed-files-200-lines-each`,
+      testURL`https://github.com/${liveFixture.slug}/tree/test/200-changed-files-200-lines-each`,
     )
   })
 
@@ -66,7 +67,7 @@ test.describe('in TreeGlyph project page', () => {
 
 test.describe('in TreeGlyph project page on a simple branch', () => {
   test.beforeEach(async ({ extensionPage }) => {
-    await extensionPage.goto(testURL`https://github.com/EnixCoda/Gitako/tree/v3`)
+    await extensionPage.goto(testURL`https://github.com/${liveFixture.slug}/tree/v3`)
   })
 
   test('should resolve simple branch name', async ({ extensionPage }) => {

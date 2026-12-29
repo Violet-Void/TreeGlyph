@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import { expect, resolveProfilePath, test } from './fixtures'
 import { selectors } from './selectors'
 import { testURL } from './testURL'
@@ -19,7 +20,7 @@ test.describe('PR per-file metadata (signed-in)', () => {
   )
 
   test.beforeEach(async ({ extensionPage }) => {
-    await extensionPage.goto(testURL`https://github.com/EnixCoda/Gitako/pull/285`)
+    await extensionPage.goto(testURL`https://github.com/${liveFixture.slug}/pull/285`)
     // Sidebar file tree must be up before any per-file assertion.
     await expect(extensionPage.locator(selectors.treeglyph.fileItem).first()).toBeVisible({
       timeout: 10000,
@@ -60,7 +61,7 @@ test.describe('PR per-file metadata (signed-in)', () => {
   test('renders per-file comment counts for files with active review comments', async ({
     extensionPage,
   }) => {
-    await extensionPage.goto(testURL`https://github.com/EnixCoda/Gitako/pull/197`)
+    await extensionPage.goto(testURL`https://github.com/${liveFixture.slug}/pull/197`)
     const babelrc = extensionPage.locator(selectors.treeglyph.fileItemOf('.babelrc'))
     await expect(babelrc).toBeVisible({ timeout: 10000 })
 
@@ -86,7 +87,7 @@ test.describe('PR per-file metadata (signed-in)', () => {
   }) => {
     // The change listener only has a checkbox to react to on the /files tab
     // (the beforeEach lands on the PR overview, where it isn't rendered).
-    await extensionPage.goto(testURL`https://github.com/EnixCoda/Gitako/pull/285/files`)
+    await extensionPage.goto(testURL`https://github.com/${liveFixture.slug}/pull/285/files`)
     await expect(extensionPage.locator(selectors.treeglyph.fileItem).first()).toBeVisible({
       timeout: 10000,
     })
@@ -164,7 +165,7 @@ test.describe('PR per-file metadata (signed-in)', () => {
   test('seeds viewed state from the live checkbox when toggled during tree load', async ({
     extensionPage,
   }) => {
-    const TREE_API = '**/repos/EnixCoda/Gitako/pulls/285/files*'
+    const TREE_API = `**/repos/${liveFixture.slug}/pulls/285/files*`
     let release!: () => void
     const gate = new Promise<void>(resolve => (release = resolve))
     await extensionPage.context().route(TREE_API, async route => {
@@ -180,7 +181,7 @@ test.describe('PR per-file metadata (signed-in)', () => {
     try {
       // Full page load (not pjax) so the tree builds fresh on the /files page,
       // where getPullPageDocuments reads the LIVE document.
-      await extensionPage.goto(testURL`https://github.com/EnixCoda/Gitako/pull/285/files`)
+      await extensionPage.goto(testURL`https://github.com/${liveFixture.slug}/pull/285/files`)
 
       const checkbox = extensionPage.locator(selectors.github.prReviewedCheckbox).first()
       await checkbox.waitFor({ timeout: 8000 }).catch(() => {})

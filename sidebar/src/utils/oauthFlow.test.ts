@@ -1,15 +1,12 @@
-/**
- * @jest-environment jsdom
- * @jest-environment-options {"url":"https://github.com/acme/demo"}
- */
+import { vi } from 'vitest'
 import { consumeOAuth } from './oauthFlow'
-jest.mock('env', () => ({ GITHUB_OAUTH: { clientId: 'local-test-app' } }))
-jest.mock('./networkService', () => ({ treeglyphServiceHost: 'exchange.example.invalid' }))
+vi.mock('env', () => ({ GITHUB_OAUTH: { clientId: 'local-test-app' } }))
+vi.mock('./networkService', () => ({ treeglyphServiceHost: 'exchange.example.invalid' }))
 
 const pending = 'treeglyph:pendingGitHubOAuth'
-const local = { get: jest.fn(), remove: jest.fn() }
+const local = { get: vi.fn(), remove: vi.fn() }
 beforeEach(() => {
-  jest.clearAllMocks()
+  vi.clearAllMocks()
   Object.defineProperty(globalThis, 'browser', {
     value: { storage: { local } },
     configurable: true,

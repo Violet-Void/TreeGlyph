@@ -73,7 +73,7 @@ export async function resolveGitModules(root: TreeNode, content: string) {
       const parsed: ParsedINI = ini.parse(content)
       await handleParsed(root, parsed)
     }
-  } catch (err) {
+  } catch {
     throw new Error(`Error resolving git modules`)
   }
 }

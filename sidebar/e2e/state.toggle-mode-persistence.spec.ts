@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import { expect, test } from './fixtures'
 import { selectors } from './selectors'
 import { detectDockMode, ensureDockMode } from './sidebar'
@@ -17,7 +18,7 @@ import { testURL } from './testURL'
 
 test.describe('state: toggle-mode persistence', () => {
   test('switching modes survives a reload', async ({ extensionPage }) => {
-    await extensionPage.goto(testURL`https://github.com/EnixCoda/Gitako/tree/develop`)
+    await extensionPage.goto(testURL`https://github.com/${liveFixture.slug}/tree/develop`)
     await expect(extensionPage.locator(selectors.treeglyph.bodyWrapper)).toBeAttached({
       timeout: 10000,
     })

@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import type { Locator } from '@playwright/test'
 import { expect, resolveProfilePath, test } from './fixtures'
 import { testURL } from './testURL'
@@ -15,7 +16,7 @@ test.describe('TreeGlyph sidebar icons', () => {
     // Persistent + pinned expanded: float mode ignores intelligentToggle, so the
     // tree would stay behind a collapsed bar.
     await extensionPage.goto(
-      testURL`https://github.com/EnixCoda/Gitako/tree/develop?treeglyph-config-icons=%22material%22&treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=true&treeglyph-config-deferToNativeFileTree=false`,
+      testURL`https://github.com/${liveFixture.slug}/tree/develop?treeglyph-config-icons=%22material%22&treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=true&treeglyph-config-deferToNativeFileTree=false`,
     )
 
     const allRows = extensionPage.locator('#treeglyph-root .node-item')

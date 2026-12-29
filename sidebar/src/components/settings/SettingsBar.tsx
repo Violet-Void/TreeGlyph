@@ -15,30 +15,17 @@ import { SidebarSettings } from './SidebarSettings'
 import { SimpleConfigField } from './SimpleConfigField'
 import { SimpleConfigFieldCheckbox } from './SimpleConfigField/Checkbox'
 
-const WIKI_HOME_LINK = 'https://github.com/EnixCoda/Gitako/wiki'
-export const wikiLinks = {
-  compressSingletonFolder: `${WIKI_HOME_LINK}/Compress-Singleton-Folder`,
-  changeLog: `${WIKI_HOME_LINK}/Change-Log`,
-  codeFolding: `${WIKI_HOME_LINK}/Code-folding`,
-  copySnippet: `${WIKI_HOME_LINK}/Copy-file-and-snippet`,
-  createAccessToken: `${WIKI_HOME_LINK}/Access-token-for-Gitako`,
-  pjaxMode: `${WIKI_HOME_LINK}/Pjax-Mode`,
-  bye: `${WIKI_HOME_LINK}/About-to-say-good-bye`,
-}
-
 const moreFields: SimpleConfigField<'copySnippetButton' | 'codeFolding' | 'pjaxMode'>[] =
   platform === GitHub
     ? [
         {
           key: 'codeFolding',
           label: 'Fold source code button',
-          wikiLink: wikiLinks.codeFolding,
-          tooltip: `Read more in the upstream sidebar wiki`,
+          tooltip: `Fold unchanged code sections where this host supports it.`,
         },
         {
           key: 'pjaxMode',
           label: 'Native PJAX mode',
-          wikiLink: wikiLinks.pjaxMode,
           tooltip: 'Please keep it enabled unless TreeGlyph crashes after redirecting',
           overwrite: {
             value: pjaxMode => pjaxMode === 'native',
@@ -48,8 +35,7 @@ const moreFields: SimpleConfigField<'copySnippetButton' | 'codeFolding' | 'pjaxM
         {
           key: 'copySnippetButton',
           label: 'Copy snippet button',
-          wikiLink: wikiLinks.copySnippet,
-          tooltip: `Read more in the upstream sidebar wiki`,
+          tooltip: `Adds a copy control beside supported code blocks.`,
         },
       ]
     : []
@@ -91,25 +77,7 @@ export function SettingsBarContent({ toggleShow }: { toggleShow: () => void }) {
             {reloadHint && <div className={'hint'}>{reloadHint}</div>}
           </SettingsSection>
         )}
-        <SettingsSection title={'Upstream sidebar project'}>
-          <div>
-            <a
-              href="https://github.com/EnixCoda/Gitako/issues"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Original issue tracker
-            </a>
-            {' / '}
-            <a
-              href="https://github.com/EnixCoda/Gitako/discussions"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Original discussions
-            </a>
-          </div>
-        </SettingsSection>
+
       </Box>
       <Footer toggleShowSettings={toggleShow} />
     </div>

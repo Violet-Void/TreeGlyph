@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import { expect, resolveProfilePath, test } from './fixtures'
 import { selectors } from './selectors'
 import { testURL } from './testURL'
@@ -28,7 +29,7 @@ test.describe('feature: PR files-page DOM reuse (no redundant refetch)', () => {
   }) => {
     // The redundant fetch is a GET to the github.com PAGE at this exact path
     // (not the REST API at api.github.com/repos/.../pulls/<N>/files).
-    const redundantPath = '/EnixCoda/Gitako/pull/197/files'
+    const redundantPath = `/${liveFixture.slug}/pull/197/files`
     const refetches: string[] = []
     extensionPage.on('request', req => {
       try {
@@ -39,7 +40,7 @@ test.describe('feature: PR files-page DOM reuse (no redundant refetch)', () => {
       }
     })
 
-    await extensionPage.goto(testURL`https://github.com/EnixCoda/Gitako/pull/197/changes`)
+    await extensionPage.goto(testURL`https://github.com/${liveFixture.slug}/pull/197/changes`)
 
     // Did the new experience actually engage? Only it honours `/changes`;
     // classic redirects to `/files`. Skip otherwise so the all-OFF matrix

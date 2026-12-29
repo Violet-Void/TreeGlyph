@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import { expect, expectNoTreeGlyphPageErrors, test } from './fixtures'
 import {
   assertTreeGlyphMounted,
@@ -84,7 +85,7 @@ async function waitSettled(
 
 test.describe('lifecycle: root identity', () => {
   test('#treeglyph-root JS identity survives Turbo body-swap sequence', async ({ extensionPage }) => {
-    await extensionPage.goto(testURL`https://github.com/EnixCoda/Gitako`)
+    await extensionPage.goto(testURL`https://github.com/${liveFixture.slug}`)
     await expect(extensionPage.locator('.treeglyph-toggle-show-button')).toBeVisible({
       timeout: 10000,
     })
@@ -96,7 +97,7 @@ test.describe('lifecycle: root identity', () => {
     await assertTreeGlyphMounted(extensionPage, 'initial overview')
 
     // overview -> /tree/v3 via Turbo
-    await turboVisit(extensionPage, '/EnixCoda/Gitako/tree/v3')
+    await turboVisit(extensionPage, `/${liveFixture.slug}/tree/v3`)
     await waitSettled(extensionPage, u => u.includes('/tree/v3'), true)
     await assertTreeGlyphMounted(extensionPage, 'after Turbo to tree/v3')
     await assertRootIdentityPreserved(extensionPage, 'after Turbo to tree/v3')
@@ -104,7 +105,7 @@ test.describe('lifecycle: root identity', () => {
 
     // tree/v3 -> /issues (TreeGlyph should not be VISIBLE here, but the
     // root element and our JS reference must still be the same)
-    await turboVisit(extensionPage, '/EnixCoda/Gitako/issues')
+    await turboVisit(extensionPage, `/${liveFixture.slug}/issues`)
     await waitSettled(extensionPage, u => u.includes('/issues'), false)
     await assertRootIdentityPreserved(extensionPage, 'after Turbo to issues')
     await assertNoOrphanRoot(extensionPage, 'after Turbo to issues')
@@ -112,15 +113,15 @@ test.describe('lifecycle: root identity', () => {
     // /issues -> /tree/v3 (Turbo nav, not goBack — goBack on the cached
     // /issues snapshot can collapse back into a hard reload on some auth
     // states; Turbo.visit keeps the path uniform)
-    await turboVisit(extensionPage, '/EnixCoda/Gitako/tree/v3')
+    await turboVisit(extensionPage, `/${liveFixture.slug}/tree/v3`)
     await waitSettled(extensionPage, u => u.includes('/tree/v3'), true)
     await assertTreeGlyphMounted(extensionPage, 'back to tree/v3')
     await assertRootIdentityPreserved(extensionPage, 'back to tree/v3')
     await assertNoOrphanRoot(extensionPage, 'back to tree/v3')
 
     // back to overview
-    await turboVisit(extensionPage, '/EnixCoda/Gitako')
-    await waitSettled(extensionPage, u => /\/EnixCoda\/TreeGlyph(?:[?#]|$)/.test(u), true)
+    await turboVisit(extensionPage, `/${liveFixture.slug}`)
+    await waitSettled(extensionPage, u => new URL(u).pathname === '/'+liveFixture.slug, true)
     await assertTreeGlyphMounted(extensionPage, 'back to overview')
     await assertRootIdentityPreserved(extensionPage, 'back to overview')
     await assertNoOrphanRoot(extensionPage, 'back to overview')

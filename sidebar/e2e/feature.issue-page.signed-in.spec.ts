@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import { expect, resolveProfilePath, test } from './fixtures'
 import { selectors } from './selectors'
 import { ensureSidebarExpanded } from './sidebar'
@@ -24,7 +25,7 @@ test.describe('feature: no auto-expand on issue pages (signed-in)', () => {
     extensionPage,
   }) => {
     await extensionPage.goto(
-      testURL`https://github.com/EnixCoda/Gitako/issues/318?treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=null`,
+      testURL`https://github.com/${liveFixture.slug}/issues/318?treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=null`,
     )
 
     // TreeGlyph mounts on the issue page...
@@ -60,7 +61,7 @@ test.describe('feature: no auto-expand on issue pages (signed-in)', () => {
     // AUTO-expand. Pinning expanded (intelligentToggle=true) proves the page
     // is a valid TreeGlyph page and the tree renders.
     await extensionPage.goto(
-      testURL`https://github.com/EnixCoda/Gitako/issues/318?treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=true`,
+      testURL`https://github.com/${liveFixture.slug}/issues/318?treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=true`,
     )
     await expect(extensionPage.locator(selectors.treeglyph.bodyWrapper)).not.toHaveClass(/collapsed/, {
       timeout: 15000,

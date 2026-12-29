@@ -10,21 +10,22 @@ Use Firefox’s **about:debugging → This Firefox → Load Temporary Add-on**, 
 
 ## Build and test
 
-Requires Node.js 24.15+ (tested with Node 24), npm, Yarn Classic 1.22 for the sidebar’s pinned legacy toolchain, and `zip` only for archives. Starting from a clean checkout:
+Use the Node 24 version in `.node-version` (mise or your preferred Node manager), npm 12, and `zip` for archives. Everything runs from this folder, with public locked npm packages only. No registry token, other checkout, global package install, or user config changes are required. The tracked .npmrc contains public project settings only; never put tokens there.
 
 ```sh
-npm run setup         # installs both locked dependency sets inside this repo
-npm run build         # emits one manifest and one background per browser
-npm test              # icon engine and integration unit tests
-npm run test:sidebar  # navigation/renderer unit tests
-npm run check-type-safety
-npm run check:sidebar
-npm run check:bundles      # check all packaged entry points, IDs and notices
-npm run test:e2e -- --workers=1 # offline Chromium tests; no signed-in profile
+npm run setup         # npm ci for both isolated dependency trees
+npm run dev           # initial build, then rebuild on local source edits (Ctrl-C to stop)
+npm run build         # one-off production build for all browsers
+npm run lint          # root source + sidebar
+npm run typecheck
+npm test              # both unit suites, one Vitest runner
+npm run check:bundles
+npm run test:e2e -- --workers=1 # offline Chromium with disposable profiles
 npm run package       # out/TreeGlyph-<target>-<version>.zip
 ```
 
-Live GitHub specs are opt-in only (`TREEGLYPH_LIVE_E2E=1`). The E2E smoke test uses a new temporary profile and synthetic GitHub/API responses. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to an available Chromium binary or use Playwright’s Chromium. The Chromium build is also the Edge target. On a Mac, run `npm run package-safari` after building to create a local Xcode wrapper. No release, upload, remote account, or installed browser profile is required for the local build.
+For a one-shot development smoke build use `npm run dev -- --once`. Sidebar and icon settings keep separate React major versions and npm locks; root scripts manage both. The sidebar pins compatible React 18 typings and four patched dependency versions. Its package version tracks internal storage-schema migrations; only the root version identifies the installable extension. Optional live tests require `TREEGLYPH_LIVE_E2E=1` and an explicitly chosen `TREEGLYPH_LIVE_FIXTURE_REPO=owner/repo` with the expected fixture files/branches/PRs. The default tests never need that repository.
+The E2E smoke test uses a new temporary profile and synthetic GitHub/API responses. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to an available Chromium binary or use Playwright’s Chromium. The Chromium build is also the Edge target. On a Mac, run `npm run package-safari` after building to create a local Xcode wrapper. No release, upload, remote account, or installed browser profile is required for the local build.
 
 ## Features and permissions
 

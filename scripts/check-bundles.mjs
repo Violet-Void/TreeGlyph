@@ -47,6 +47,7 @@ for (const target of ["chrome-edge", "firefox", "safari"]) {
     "python.svg",
     "icons/vscode/default_folder.svg",
     "licenses/THIRD-PARTY-NOTICES.md",
+    "help.html",
   ]) {
     assert(
       files.includes(entry.replace(/^\.\//, "")),

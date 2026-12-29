@@ -6,50 +6,48 @@
   "dependencies": {
     "@emotion/react": "11.14.0",
     "@emotion/styled": "11.14.1",
-    "@mui/icons-material": "9.4.0",
-    "@mui/material": "9.4.0",
-    "material-icon-theme": "5.39.0",
-    "react": "19.3.0",
-    "react-dom": "19.3.0",
+    "@mui/icons-material": "9.6.0",
+    "@mui/material": "9.6.0",
+    "material-icon-theme": "5.41.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "webextension-polyfill": "0.12.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.5.14",
-    "@playwright/test": "1.63.0",
-    "@testing-library/dom": "10.4.1",
-    "@types/fs-extra": "11.0.4",
-    "@types/node": "24.0.14",
-    "@types/react": "19.3.0",
+    "@biomejs/biome": "2.6.12",
+    "@playwright/test": "1.66.1",
+    "@testing-library/dom": "10.4.2",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@types/webextension-polyfill": "0.12.6",
     "esbuild": "0.28.2",
-    "fs-extra": "11.4.1",
-    "husky": "9.1.7",
-    "jsdom": "30.1.1",
-    "lint-staged": "17.6.0",
-    "nodemon": "3.1.14",
-    "npm-run-all": "4.1.5",
-    "rimraf": "6.1.3",
-    "sharp": "0.35.5",
-    "tsx": "4.23.15",
-    "typescript": "7.0.2",
-    "vitest": "5.0.2",
-    "web-ext": "10.7.0"
+    "jsdom": "30.1.3",
+    "sharp": "0.35.6",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
   },
   "scripts": {
-    "setup:sidebar": "yarn --cwd sidebar install --frozen-lockfile",
+    "setup:sidebar": "npm ci --prefix sidebar",
     "build": "node scripts/build.mjs",
     "check-type-safety": "tsc -p .",
-    "test": "vitest run",
-    "test:sidebar": "node sidebar/test-unit.cjs",
+    "test": "npm run check:units",
+    "test:sidebar": "vitest run --config vitest.sidebar.config.mts --maxWorkers=2",
     "test:e2e": "playwright test",
     "package": "node scripts/package.mjs",
     "package-safari": "xcrun safari-web-extension-packager --project-location ./out/safari --app-name TreeGlyph --bundle-identifier dev.treeglyph.extension --copy-resources --no-open --no-prompt ./dist/safari",
-    "setup": "npm ci && npm run setup:sidebar",
+    "setup": "npm ci && npm run setup:sidebar && node scripts/icon-list.mjs",
     "check:sidebar": "node sidebar/node_modules/typescript/bin/tsc --skipLibCheck --noEmit -p sidebar",
     "check:bundles": "node scripts/check-bundles.mjs",
     "check:types": "npm run check-type-safety && npm run check:sidebar",
-    "check:units": "npm test -- --maxWorkers=2 && npm run test:sidebar"
+    "check:units": "npm run test:icons -- --maxWorkers=2 && npm run test:sidebar",
+    "dev": "node scripts/dev.mjs",
+    "test:icons": "vitest run",
+    "typecheck": "npm run check:types",
+    "lint": "biome lint src e2e scripts && npm --prefix sidebar run lint",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build && npm run check:bundles",
+    "precheck-type-safety": "node scripts/icon-list.mjs",
+    "pretest:icons": "node scripts/icon-list.mjs"
   },
   "allowScripts": {
     "esbuild@0.28.2": true
@@ -57,5 +55,6 @@
   "private": true,
   "engines": {
     "node": ">=24.15"
-  }
+  },
+  "packageManager": "npm@12.2.3"
 }

@@ -68,8 +68,8 @@
   display: block;
   cursor: pointer;
   user-select: none;
-  -webkit-mask-image: url('~@primer/octicons-react/build/svg/' + $icon-name + '.svg?inline');
-  mask-image: url('~@primer/octicons-react/build/svg/' + $icon-name + '.svg?inline');
+  -webkit-mask-image: url('~@treeglyph-sidebar-icons/' + $icon-name + '.svg?inline');
+  mask-image: url('~@treeglyph-sidebar-icons/' + $icon-name + '.svg?inline');
   -webkit-mask-size: contain;
   mask-size: contain;
   -webkit-mask-position: center;

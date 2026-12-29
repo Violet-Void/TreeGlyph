@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import { expect, resolveProfilePath, test } from './fixtures'
 import { selectors } from './selectors'
 import { ensureSidebarExpanded } from './sidebar'
@@ -32,7 +33,7 @@ test.describe('feature: PR single-file mode navigation', () => {
     await extensionPage.setViewportSize({ width: 1680, height: 1000 })
     // PR #311 is large enough that GitHub offers single-file mode.
     await extensionPage.goto(
-      testURL`https://github.com/EnixCoda/Gitako/pull/311/changes?mode=single`,
+      testURL`https://github.com/${liveFixture.slug}/pull/311/changes?mode=single`,
     )
     await extensionPage.locator(selectors.treeglyph.fileItem).first().waitFor({
       state: 'attached',

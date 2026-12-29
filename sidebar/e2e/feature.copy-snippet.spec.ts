@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import { expect, resolveProfilePath, test } from './fixtures'
 import { selectors } from './selectors'
 import { closeSettings, findSettingsControlIdByLabel, openSettings } from './sidebar'
@@ -46,7 +47,7 @@ test.describe('feature: copy-snippet button on readme code blocks', () => {
   )
 
   test('hovering a <pre> in the readme attaches a Clippy', async ({ extensionPage }) => {
-    await extensionPage.goto(testURL`https://github.com/EnixCoda/Gitako`)
+    await extensionPage.goto(testURL`https://github.com/${liveFixture.slug}`)
     await sleep(2000)
 
     try {

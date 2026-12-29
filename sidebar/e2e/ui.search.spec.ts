@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import { expect, resolveProfilePath, test } from './fixtures'
 import { selectors } from './selectors'
 import { revealSidebarBody } from './sidebar'
@@ -22,7 +23,7 @@ test.describe('ui: search filters file tree', () => {
   )
 
   test('typing narrows the visible file list, clearing restores it', async ({ extensionPage }) => {
-    await extensionPage.goto(testURL`https://github.com/EnixCoda/Gitako/tree/develop`)
+    await extensionPage.goto(testURL`https://github.com/${liveFixture.slug}/tree/develop`)
     await revealSidebarBody(extensionPage)
     await expect(extensionPage.locator(selectors.treeglyph.fileItem).first()).toBeVisible({
       timeout: 10000,

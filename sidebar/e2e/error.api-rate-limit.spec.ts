@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import { expect, test } from './fixtures'
 import { selectors } from './selectors'
 import { revealSidebarBody } from './sidebar'
@@ -49,7 +50,7 @@ test.describe('error UI: API rate-limit shows Access Denied', () => {
       })
     })
 
-    await extensionPage.goto(testURL`https://github.com/EnixCoda/Gitako/tree/develop`)
+    await extensionPage.goto(testURL`https://github.com/${liveFixture.slug}/tree/develop`)
     // Give TreeGlyph time to attempt the API call, hit 403, dispatch error
     // state, and re-render. We don't poll the API directly — we observe
     // the rendered UI.

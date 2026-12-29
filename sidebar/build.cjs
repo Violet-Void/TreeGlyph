@@ -5,6 +5,24 @@ const MiniCssExtractPlugin = require('mini-css-extract-plugin')
 const root = __dirname
 const src = path.join(root, 'src')
 module.exports = function buildSidebar(output, options) {
+  // Keep the installed component package's public API as the SVG source.
+  // Recent Octicons releases intentionally no longer export build/svg/*.
+  const fs = require('node:fs')
+  const React = require('react')
+  const { renderToStaticMarkup } = require('react-dom/server')
+  const { ChevronDownIcon, CopyIcon, CheckIcon, XIcon } = require('@primer/octicons-react')
+  fs.mkdirSync(options.cssIcons, { recursive: true })
+  for (const [name, Icon] of Object.entries({
+    'chevron-down': ChevronDownIcon,
+    copy: CopyIcon,
+    check: CheckIcon,
+    x: XIcon,
+  })) {
+    fs.writeFileSync(
+      path.join(options.cssIcons, name + '-16.svg'),
+      renderToStaticMarkup(React.createElement(Icon, { size: 16 })),
+    )
+  }
   const compiler = webpack({
     context: root,
     mode: 'production',
@@ -13,6 +31,7 @@ module.exports = function buildSidebar(output, options) {
     entry: { content: './src/content.tsx' },
     output: { path: output, filename: '[name].js', uniqueName: 'treeglyphSidebar' },
     resolve: {
+      alias: { '@treeglyph-sidebar-icons': options.cssIcons },
       extensions: ['.ts', '.tsx', '.js', '.jsx', '.json'],
       modules: [src, path.join(root, 'node_modules'), 'node_modules'],
     },
@@ -45,8 +64,6 @@ module.exports = function buildSidebar(output, options) {
         'process.env.GITHUB_OAUTH_CLIENT_ID': JSON.stringify(options.clientId),
         'process.env.TREEGLYPH_EXCHANGE_HOST': JSON.stringify(options.exchangeHost),
         'process.env.GITEE_OAUTH_CLIENT_ID': '""',
-        'process.env.SENTRY_PUBLIC_KEY': '""',
-        'process.env.SENTRY_PROJECT_ID': '""',
       }),
     ],
     performance: { hints: false },

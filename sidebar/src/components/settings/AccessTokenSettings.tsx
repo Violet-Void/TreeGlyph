@@ -1,6 +1,5 @@
 import { beginOAuth, oauthConfigured } from 'utils/oauthFlow'
 import { Box, Button, Spinner, Text, TextInput } from '@primer/react'
-import { wikiLinks } from 'components/settings/SettingsBar'
 import { useConfigs } from 'containers/ConfigsContext'
 import { SideBarStateContext } from 'containers/SideBarState'
 import { platform } from 'platforms'
@@ -56,7 +55,7 @@ export function AccessTokenSettings() {
         <>
           Access Token{' '}
           <a
-            href={wikiLinks.createAccessToken}
+            href="https://docs.github.com/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens"
             title="A token is required to access private repositories or bypass API rate limits"
             target="_blank"
             rel="noopener noreferrer"

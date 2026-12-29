@@ -1,4 +1,3 @@
-import { wikiLinks } from 'components/settings/SettingsBar'
 import { SimpleConfigFieldCheckbox } from 'components/settings/SimpleConfigField/Checkbox'
 import React from 'react'
 import { Config } from 'utils/config/helper'
@@ -73,7 +72,6 @@ export function FileTreeSettings() {
         field={{
           key: 'compressSingletonFolder',
           label: 'Compress singleton folder',
-          wikiLink: wikiLinks.compressSingletonFolder,
           tooltip: 'Merge folders and their only child folder to make UI more compact.',
         }}
       />

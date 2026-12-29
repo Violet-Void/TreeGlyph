@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import { expect, test } from './fixtures'
 import { selectors } from './selectors'
 import { ensureSidebarExpanded } from './sidebar'
@@ -6,7 +7,7 @@ import { sleep, waitForRedirect } from './utils'
 
 test.describe('in TreeGlyph project page', () => {
   test.beforeEach(async ({ extensionPage }) => {
-    await extensionPage.goto(testURL`https://github.com/EnixCoda/Gitako/tree/develop/src`)
+    await extensionPage.goto(testURL`https://github.com/${liveFixture.slug}/tree/develop/src`)
   })
 
   test('expand to target on load and after redirect', async ({ extensionPage }) => {

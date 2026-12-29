@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test } from './fixtures'
@@ -24,7 +25,7 @@ test.describe('drift: GitHub Feature Preview tracker', () => {
   )
 
   test('live tablist matches knownFeaturePreviewItems', async ({ extensionPage }) => {
-    await extensionPage.goto('https://github.com/EnixCoda/Gitako')
+    await extensionPage.goto(`https://github.com/${liveFixture.slug}`)
     await sleep(2500)
 
     // Open user drawer via the avatar in the header. Selectors here are

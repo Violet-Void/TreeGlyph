@@ -71,7 +71,7 @@ test's goal is the collapse/defer behavior itself, assert that collapse.
   (signed-in bot). Read `e2e/README.md` before adding a spec — it documents
   the two-pass Feature Preview matrix, signed-in gating, drift tripwires, and
   the coverage map (keep it current).
-- **Build:** `npm run build` at the repo root (`dist/chrome-edge/`); typed via `tsc`. Jests run via
+- **Build:** `npm run build` at the repo root (`dist/chrome-edge/`); typed via `tsc`. Sidebar unit tests run via
   `npm run test:sidebar`. The root repository owns the commit gate.
 
 ## When you change behavior

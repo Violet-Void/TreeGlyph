@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import { expect, test } from './fixtures'
 import { selectors } from './selectors'
 import { testURL } from './testURL'
@@ -6,7 +7,7 @@ import { patientClick, sleep, waitForRedirect } from './utils'
 
 test.describe('in TreeGlyph project page', () => {
   test.beforeEach(async ({ extensionPage }) => {
-    await extensionPage.goto(testURL`https://github.com/EnixCoda/Gitako/tree/test/multiple-changes`)
+    await extensionPage.goto(testURL`https://github.com/${liveFixture.slug}/tree/test/multiple-changes`)
   })
 
   test('should work with PJAX', async ({ extensionPage }) => {

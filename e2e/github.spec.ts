@@ -1,3 +1,4 @@
+import { liveFixture } from './live-fixture'
 import { type BrowserContext, chromium, expect, test } from '@playwright/test';
 import path from 'path';
 import { nativeIcon } from './native-icons';
@@ -26,7 +27,7 @@ test.describe('GitHub icon replacement', () => {
   test('should replace file icons on a GitHub repository page', async () => {
     const page = await context.newPage();
     await page.goto(
-      'https://github.com/material-extensions/material-icons-browser-extension',
+      `https://github.com/${liveFixture.slug}`,
       { waitUntil: 'networkidle' }
     );
 
@@ -61,7 +62,7 @@ test.describe('GitHub icon replacement', () => {
   test('should replace folder icons with material icons', async () => {
     const page = await context.newPage();
     await page.goto(
-      'https://github.com/material-extensions/material-icons-browser-extension',
+      `https://github.com/${liveFixture.slug}`,
       { waitUntil: 'networkidle' }
     );
 
@@ -87,7 +88,7 @@ test.describe('GitHub icon replacement', () => {
   test('should apply background-image on SVG (not insert img elements)', async () => {
     const page = await context.newPage();
     await page.goto(
-      'https://github.com/material-extensions/material-icons-browser-extension',
+      `https://github.com/${liveFixture.slug}`,
       { waitUntil: 'networkidle' }
     );
 
@@ -115,7 +116,7 @@ test.describe('GitHub icon replacement', () => {
   test('should show open folder icon when expanding a folder', async () => {
     const page = await context.newPage();
     await page.goto(
-      'https://github.com/material-extensions/material-icons-browser-extension',
+      `https://github.com/${liveFixture.slug}`,
       { waitUntil: 'networkidle' }
     );
 

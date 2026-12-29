@@ -21,6 +21,7 @@ export default tseslint.config(
       'test-results/',
     ],
   },
+  { files: ['src/firefox-shim.js'], languageOptions: {globals: globals.browser} },
   {
     files: ['**/*.ts', '**/*.tsx'],
     languageOptions: {

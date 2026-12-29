@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import { expect, test } from './fixtures'
 import { testURL } from './testURL'
 import { sleep } from './utils'
@@ -25,7 +26,7 @@ async function captureTreeGlyphThemeSignature(
   scheme: 'light' | 'dark',
 ) {
   await extensionPage.emulateMedia({ colorScheme: scheme })
-  await extensionPage.goto(testURL`https://github.com/EnixCoda/Gitako/tree/develop`)
+  await extensionPage.goto(testURL`https://github.com/${liveFixture.slug}/tree/develop`)
   await sleep(2500)
   return extensionPage.evaluate(() => {
     const sb = document.querySelector('.treeglyph-side-bar')

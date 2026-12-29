@@ -13,3 +13,7 @@ coverage/
 *.pem
 *.crx
 *.log
+
+# Local-only environment overrides and credentials
+.npmrc.local
+.mise.local.toml

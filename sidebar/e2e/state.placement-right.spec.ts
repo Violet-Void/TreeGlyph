@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import { expect, test } from './fixtures'
 import { selectors } from './selectors'
 import { testURL } from './testURL'
@@ -23,7 +24,7 @@ import { testURL } from './testURL'
 test.describe('state: right-side dock placement', () => {
   test('docks on the right and indents the body with right margin', async ({ extensionPage }) => {
     await extensionPage.goto(
-      testURL`https://github.com/EnixCoda/Gitako/tree/develop?treeglyph-config-sidebarPlacement=%22right%22&treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=true`,
+      testURL`https://github.com/${liveFixture.slug}/tree/develop?treeglyph-config-sidebarPlacement=%22right%22&treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=true`,
     )
 
     const rightWrapper = extensionPage.locator(selectors.treeglyph.bodyWrapperPlacementRight)

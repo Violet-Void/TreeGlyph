@@ -118,8 +118,6 @@ export default function github(): Provider {
       // Apply the material icon as a background image on the existing SVG.
       // This avoids adding new elements, copying classes, or conflicting
       // with other extensions like Refined GitHub.
-      // https://github.com/material-extensions/material-icons-browser-extension/issues/65#issuecomment-1538427263
-      // https://github.com/material-extensions/material-icons-browser-extension/issues/142
       svgEl.style.backgroundImage = `url("${iconUrl}")`;
       svgEl.style.backgroundSize = 'contain';
       svgEl.style.backgroundRepeat = 'no-repeat';

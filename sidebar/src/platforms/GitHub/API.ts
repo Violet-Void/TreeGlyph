@@ -51,7 +51,7 @@ async function request<T>(
   let res: Response
   try {
     res = await fetch(url, { headers })
-  } catch (err) {
+  } catch {
     throw new Error(errors.CONNECTION_BLOCKED)
   }
 
@@ -190,7 +190,7 @@ export async function OAuth(code: string): Promise<string | null> {
       if (typeof accessToken === 'string') return accessToken
     }
     return null
-  } catch (err) {
+  } catch {
     return null
   }
 }
@@ -213,7 +213,6 @@ export async function requestCommitTreeData(
 export async function getPaginatedData<T>(sendRequest: (page: number) => Promise<Response>) {
   const responses: Response[] = []
   let page = 1
-  // eslint-disable-next-line no-constant-condition
   while (true) {
     const response = await sendRequest(page)
     responses.push(response)

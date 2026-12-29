@@ -51,7 +51,7 @@ export function parseEvent(e: KeyboardEvent | React.KeyboardEvent) {
         .join('+'),
     )
     return combination
-  } catch (err) {
+  } catch {
     const serializedKeyData = JSON.stringify({
       keyCode: e.keyCode,
       key: e.key,

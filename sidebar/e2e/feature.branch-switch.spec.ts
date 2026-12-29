@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import { expect, test } from './fixtures'
 import { selectors } from './selectors'
 import { testURL } from './testURL'
@@ -16,7 +17,7 @@ test.describe('branch switch lifecycle', () => {
   test('TreeGlyph sidebar survives overview -> branch -> issues -> back', async ({
     extensionPage,
   }) => {
-    await extensionPage.goto(testURL`https://github.com/EnixCoda/Gitako`)
+    await extensionPage.goto(testURL`https://github.com/${liveFixture.slug}`)
     await expect(extensionPage.locator('.treeglyph-toggle-show-button')).toBeVisible({
       timeout: 10000,
     })

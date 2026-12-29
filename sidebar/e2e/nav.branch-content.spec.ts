@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import { expect, resolveProfilePath, test } from './fixtures'
 import { selectors } from './selectors'
 import { testURL } from './testURL'
@@ -30,7 +31,7 @@ test.describe('navigation: branch switch refetches tree', () => {
   )
 
   test('file list differs between branches with different content', async ({ extensionPage }) => {
-    await extensionPage.goto(testURL`https://github.com/EnixCoda/Gitako/tree/develop`)
+    await extensionPage.goto(testURL`https://github.com/${liveFixture.slug}/tree/develop`)
     await expect(extensionPage.locator(selectors.treeglyph.branchName)).toHaveText('develop', {
       timeout: 10000,
     })

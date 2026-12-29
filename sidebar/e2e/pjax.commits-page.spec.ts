@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import { expect, test } from './fixtures'
 import { selectors } from './selectors'
 import { testURL } from './testURL'
@@ -5,7 +6,7 @@ import { sleep, waitForRedirect } from './utils'
 
 test.describe('in TreeGlyph commits page', () => {
   test.beforeEach(async ({ extensionPage }) => {
-    await extensionPage.goto(testURL`https://github.com/EnixCoda/Gitako/commits/develop`)
+    await extensionPage.goto(testURL`https://github.com/${liveFixture.slug}/commits/develop`)
   })
 
   test('should not break go back in history', async ({ extensionPage }) => {

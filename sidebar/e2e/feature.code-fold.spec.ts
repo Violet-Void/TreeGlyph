@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import { expect, test } from './fixtures'
 import { selectors } from './selectors'
 import { testURL } from './testURL'
@@ -27,7 +28,7 @@ import { sleep } from './utils'
  */
 test.describe('feature: code-fold is inert on current github.com blob DOM', () => {
   test.beforeEach(async ({ extensionPage }) => {
-    await extensionPage.goto(testURL`https://github.com/EnixCoda/Gitako/blob/develop/package.json`)
+    await extensionPage.goto(testURL`https://github.com/${liveFixture.slug}/blob/develop/package.json`)
   })
 
   test('renders no fold handler and no legacy table', async ({ extensionPage }) => {

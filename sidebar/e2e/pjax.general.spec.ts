@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { selectors } from './selectors'
@@ -49,7 +50,7 @@ async function navigateAndWait(
 
 test.describe('in TreeGlyph project page', () => {
   test.beforeEach(async ({ extensionPage }) => {
-    await extensionPage.goto(testURL`https://github.com/EnixCoda/Gitako/tree/develop/src`)
+    await extensionPage.goto(testURL`https://github.com/${liveFixture.slug}/tree/develop/src`)
   })
 
   test('should work with PJAX', async ({ extensionPage }) => {

@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import { expect, test } from './fixtures'
 import { selectors } from './selectors'
 import { openSettings } from './sidebar'
@@ -15,7 +16,7 @@ test.describe('keyboard: configured shortcut toggles sidebar', () => {
   test('a saved shortcut flips the sidebar expanded state on press', async ({
     isolatedExtensionPage: page,
   }) => {
-    await page.goto(testURL`https://github.com/EnixCoda/Gitako/tree/develop`)
+    await page.goto(testURL`https://github.com/${liveFixture.slug}/tree/develop`)
     await expect(page.locator(selectors.treeglyph.toggleButton)).toBeAttached({ timeout: 15000 })
 
     await openSettings(page)

@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import { expect, resolveProfilePath, test } from './fixtures'
 import { selectors } from './selectors'
 import { testURL } from './testURL'
@@ -32,7 +33,7 @@ test.describe('feature: defer to GitHub native file tree (signed-in)', () => {
     // Default (deferToNativeFileTree unset → true): TreeGlyph defers to the
     // native tree, so the pinned bar stays collapsed.
     await extensionPage.goto(
-      testURL`https://github.com/EnixCoda/Gitako/blob/develop/README.md?treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=null`,
+      testURL`https://github.com/${liveFixture.slug}/blob/develop/README.md?treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=null`,
     )
     const nativeShown = await expect
       .poll(nativeTreeReallyShown, { timeout: 15000 })
@@ -44,7 +45,7 @@ test.describe('feature: defer to GitHub native file tree (signed-in)', () => {
 
     // deferToNativeFileTree=false: TreeGlyph ignores the native tree and expands.
     await extensionPage.goto(
-      testURL`https://github.com/EnixCoda/Gitako/blob/develop/README.md?treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=null&treeglyph-config-deferToNativeFileTree=false`,
+      testURL`https://github.com/${liveFixture.slug}/blob/develop/README.md?treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=null&treeglyph-config-deferToNativeFileTree=false`,
     )
     await expect.poll(barExpanded, { timeout: 15000 }).toBe(true)
     await expect(extensionPage.locator(selectors.treeglyph.bodyWrapper)).toBeAttached()

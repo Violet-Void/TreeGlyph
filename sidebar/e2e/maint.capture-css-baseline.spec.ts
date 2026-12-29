@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import * as fs from 'fs'
 import { expect, test } from './fixtures'
 import { cssVarsBaselinePath, waitForStableGitHubCssVars } from './githubCssVars'
@@ -7,8 +8,8 @@ import { cssVarsBaselinePath, waitForStableGitHubCssVars } from './githubCssVars
 // e2e suite doesn't accidentally overwrite the baseline, and behind an
 // explicit floor so an ambient-profile run can't write the wrong file. To run:
 //
-//   CAPTURE_CSS_BASELINE=1 TREEGLYPH_PREVIEW_TARGET=off yarn playwright test e2e/maint.capture-css-baseline.spec.ts
-//   CAPTURE_CSS_BASELINE=1 TREEGLYPH_PREVIEW_TARGET=on  yarn playwright test e2e/maint.capture-css-baseline.spec.ts
+//   CAPTURE_CSS_BASELINE=1 TREEGLYPH_PREVIEW_TARGET=off npm exec -- playwright test e2e/maint.capture-css-baseline.spec.ts
+//   CAPTURE_CSS_BASELINE=1 TREEGLYPH_PREVIEW_TARGET=on  npm exec -- playwright test e2e/maint.capture-css-baseline.spec.ts
 //
 // The companion `drift.github-css-vars.spec.ts` then diffs live state
 // against the baseline for the same floor.
@@ -29,7 +30,7 @@ test.skip(
 )
 
 test('refresh CSS custom property baseline', async ({ extensionPage }) => {
-  await extensionPage.goto('https://github.com/EnixCoda/Gitako/tree/develop')
+  await extensionPage.goto(`https://github.com/${liveFixture.slug}/tree/develop`)
   const vars = await waitForStableGitHubCssVars(extensionPage, 500)
   const baselinePath = cssVarsBaselinePath(FLOOR!)
   fs.writeFileSync(baselinePath, vars.join('\n') + '\n')

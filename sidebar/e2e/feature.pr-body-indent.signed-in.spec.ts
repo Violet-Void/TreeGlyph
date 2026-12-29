@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import { expect, resolveProfilePath, test } from './fixtures'
 import { selectors } from './selectors'
 import { detectDockMode, ensureDockMode, ensureSidebarExpanded } from './sidebar'
@@ -23,7 +24,7 @@ test.describe('feature: PR body indent in persistent dock mode', () => {
   test('indents the body in PR changes when the native file tree is not active', async ({
     extensionPage,
   }) => {
-    await extensionPage.goto(testURL`https://github.com/EnixCoda/Gitako/pull/197/files`)
+    await extensionPage.goto(testURL`https://github.com/${liveFixture.slug}/pull/197/files`)
     await extensionPage.locator(selectors.treeglyph.fileItem).first().waitFor({
       state: 'attached',
       timeout: 15000,

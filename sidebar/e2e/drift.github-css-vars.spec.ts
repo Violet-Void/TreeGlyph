@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import * as fs from 'fs'
 import * as path from 'path'
 import { expect, test } from './fixtures'
@@ -64,7 +65,7 @@ test.describe('drift: GitHub CSS design tokens', () => {
         'and TREEGLYPH_PREVIEW_TARGET=<floor>',
     )
 
-    await extensionPage.goto('https://github.com/EnixCoda/Gitako/tree/develop')
+    await extensionPage.goto(`https://github.com/${liveFixture.slug}/tree/develop`)
     const largestBaseline = Math.max(...available.map(b => readBaseline(b.path).length))
     const live = await waitForStableGitHubCssVars(extensionPage, largestBaseline - 25)
 

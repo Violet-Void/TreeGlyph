@@ -1,5 +1,6 @@
 import { ReactElement } from 'react'
-import * as ReactDOM from 'react-dom'
+import { createElement, useLayoutEffect } from 'react'
+import { createRoot } from 'react-dom/client'
 import { is } from './is'
 
 export function subIO<T, K extends keyof T>(io: IO<T>, field: K): IO<T[K]> {
@@ -165,16 +166,18 @@ export function hasUpperCase(input: string) {
 export async function renderReact(element: ReactElement) {
   return new Promise<ChildNode>(resolve => {
     const mount = document.createElement('div')
-    ReactDOM.render(element, mount, () => {
-      resolve(mount.childNodes[0])
-    })
+    function Mounted() {
+      useLayoutEffect(() => { resolve(mount.childNodes[0]) }, [])
+      return element
+    }
+    createRoot(mount).render(createElement(Mounted))
   })
 }
 
 export function safeRegexp(pattern: string | RegExp, flags?: string | undefined) {
   try {
     return new RegExp(pattern, flags)
-  } catch (err) {
+  } catch {
     return null
   }
 }
@@ -227,7 +230,6 @@ export function forOf<T extends Record<string, unknown>, R>(
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-empty-function
 export function noop() {}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import { expect, test } from './fixtures'
 import { assertTreeGlyphAbsent, assertTreeGlyphMounted } from './lifecycle'
 import { selectors } from './selectors'
@@ -27,41 +28,41 @@ type PageCase = {
 }
 
 const repoPages: PageCase[] = [
-  { name: 'repo overview', url: 'https://github.com/EnixCoda/Gitako', expect: 'mounted' },
+  { name: 'repo overview', url: `https://github.com/${liveFixture.slug}`, expect: 'mounted' },
   {
     name: 'tree, default branch with path',
-    url: 'https://github.com/EnixCoda/Gitako/tree/develop/src',
+    url: `https://github.com/${liveFixture.slug}/tree/develop/src`,
     expect: 'mounted',
     branchText: 'develop',
   },
   {
     name: 'tree, simple branch name',
-    url: 'https://github.com/EnixCoda/Gitako/tree/v3',
+    url: `https://github.com/${liveFixture.slug}/tree/v3`,
     expect: 'mounted',
     branchText: 'v3',
   },
   {
     name: 'tree, slashed branch name',
-    url: 'https://github.com/EnixCoda/Gitako/tree/test/200-changed-files-200-lines-each',
+    url: `https://github.com/${liveFixture.slug}/tree/test/200-changed-files-200-lines-each`,
     expect: 'mounted',
     branchText: 'test/200-changed-files-200-lines-each',
   },
   {
     name: 'blob',
-    url: 'https://github.com/EnixCoda/Gitako/blob/develop/src/analytics.ts',
+    url: `https://github.com/${liveFixture.slug}/blob/develop/src/analytics.ts`,
     expect: 'mounted',
     branchText: 'develop',
   },
   {
     name: 'pull request',
-    url: 'https://github.com/EnixCoda/Gitako/pull/1',
+    url: `https://github.com/${liveFixture.slug}/pull/1`,
     expect: 'mounted',
     // PR pages render the PR title in the branch slot, not a ref name;
     // assert non-empty rather than a specific string.
   },
   {
     name: 'commit page',
-    url: 'https://github.com/EnixCoda/Gitako/commit/8adccd9',
+    url: `https://github.com/${liveFixture.slug}/commit/8adccd9`,
     expect: 'mounted',
     // Commit pages render the commit subject in the branch slot
     // (getCurrentBranch falls through to getCommitTitle for commits).

@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import { Page } from '@playwright/test'
 import { expect, resolveProfilePath, test } from './fixtures'
 import { selectors } from './selectors'
@@ -59,7 +60,7 @@ import { sleep } from './utils'
 type Mode = 'persistent' | 'float'
 type Method = 'keyboard' | 'mouse'
 
-const REPO = 'https://github.com/EnixCoda/Gitako'
+const REPO = `https://github.com/${liveFixture.slug}`
 const sources = [
   { name: 'repo-root', path: 'tree/develop' },
   { name: 'blob', path: 'blob/develop/README.md' },

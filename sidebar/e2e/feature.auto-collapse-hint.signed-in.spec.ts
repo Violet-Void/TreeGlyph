@@ -1,3 +1,4 @@
+import { liveFixture } from '../../e2e/live-fixture'
 import { expect, resolveProfilePath, test } from './fixtures'
 import { selectors } from './selectors'
 import { testURL } from './testURL'
@@ -27,7 +28,7 @@ test.describe('feature: sidebar auto-collapse hint (signed-in)', () => {
     // width breakpoint).
     await extensionPage.setViewportSize({ width: 1920, height: 1080 })
     await extensionPage.goto(
-      testURL`https://github.com/EnixCoda/Gitako/blob/develop/README.md?treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=null`,
+      testURL`https://github.com/${liveFixture.slug}/blob/develop/README.md?treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=null`,
     )
 
     // Precondition: the native tree is actually shown. If GitHub stops shipping

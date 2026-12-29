@@ -1,0 +1,74 @@
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const once = process.argv.includes('--once');
+const dirs = ['src', 'sidebar/src', 'scripts'];
+const files = [
+  'package.json',
+  'sidebar/package.json',
+  'sidebar/build.cjs',
+  'sidebar/.swcrc',
+];
+let child;
+let queued = false;
+let timer;
+let closing = false;
+const watchers = [];
+function build() {
+  if (closing) return;
+  if (child) {
+    queued = true;
+    return;
+  }
+  queued = false;
+  child = spawn(process.execPath, [path.join(root, 'scripts/build.mjs')], {
+    cwd: root,
+    stdio: 'inherit',
+  });
+  child.on('error', (error) => console.error(error.message));
+  child.on('close', (code, signal) => {
+    child = undefined;
+    if (closing) return;
+    if (once) {
+      process.exitCode = code ?? 1;
+      return;
+    }
+    if (code !== 0)
+      console.error(
+        'TreeGlyph build failed; watching for the next edit.',
+        signal || code
+      );
+    if (queued) build();
+  });
+}
+function change(name) {
+  // The bundler writes this generated file while building.
+  if (name === 'src/icon-list.json') return;
+  clearTimeout(timer);
+  timer = setTimeout(build, 120);
+}
+if (!once) {
+  for (const name of dirs)
+    watchers.push(
+      fs.watch(path.join(root, name), { recursive: true }, (_, file) => {
+        if (file) change(name + '/' + String(file).split(path.sep).join('/'));
+      })
+    );
+  for (const name of files)
+    watchers.push(fs.watch(path.join(root, name), () => change(name)));
+  const stop = () => {
+    closing = true;
+    clearTimeout(timer);
+    for (const w of watchers) w.close();
+    child?.kill('SIGTERM');
+  };
+  process.once('SIGINT', stop);
+  process.once('SIGTERM', stop);
+  console.log(
+    'TreeGlyph is watching local sources. Load dist/chrome-edge, then reload the extension after edits.'
+  );
+}
+build();

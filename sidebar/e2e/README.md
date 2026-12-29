@@ -18,7 +18,7 @@ and justify it in a comment next to it:
   essential; a user can't "click" a selector count.
 - **Setup that must not pollute the shared profile** — the URL-config channel
   (`?treeglyph-config-…`) and token provisioning (via the OAuth/`chrome.storage`
-  flow in `globalSetup.ts`) are setup, not behavior under test; keep them
+  flow in a disposable fixture) are setup, not behavior under test; keep them
   clearly scoped to setup.
 - **An implementation-level invariant that only exists as such** — e.g. the
   Turbo `body`-swap root-identity test, or a synthetic click where a real

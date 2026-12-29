@@ -40,8 +40,8 @@ function getChunks(text: string, match: RegExp | null): ElementMeta[] {
 
   const max = Math.max(matchedPieces.length, preservedPieces.length)
   for (let i = 0; i < max; ++i) {
-    preservedPieces[i] && push('span', preservedPieces[i])
-    matchedPieces[i] && push('mark', matchedPieces[i])
+    if (preservedPieces[i]) push('span', preservedPieces[i])
+    if (matchedPieces[i]) push('mark', matchedPieces[i])
   }
   return contents
 }

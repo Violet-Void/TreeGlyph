@@ -1,14 +1,15 @@
+import { vi } from 'vitest'
 import { render } from '@testing-library/react'
 import { Node } from 'components/FileExplorer/Node'
 import React from 'react'
 
 const mockConfig: { icons: string } = { icons: 'material' }
 
-jest.mock('containers/ConfigsContext', () => ({
-  useConfigs: () => ({ value: mockConfig, onChange: jest.fn() }),
+vi.mock('containers/ConfigsContext', () => ({
+  useConfigs: () => ({ value: mockConfig, onChange: vi.fn() }),
 }))
-jest.mock('platforms', () => ({ platform: {} }))
-jest.mock('utils/parseIconMapCSV', () => ({
+vi.mock('platforms', () => ({ platform: {} }))
+vi.mock('utils/parseIconMapCSV', () => ({
   getFileIconURL: () => 'file.svg',
   getFolderIconURL: () => 'folder.svg',
 }))
