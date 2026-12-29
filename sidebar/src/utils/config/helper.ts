@@ -78,9 +78,9 @@ export const getDefaultConfigs: () => Config = () => ({
   restoreExpandedFolders: true,
   pjaxMode: platformName === 'GitHub' ? 'native' : 'pjax-api', // use native on GitHub
   showDiffInText: false,
-  sidebarPlacement: 'left',
+  sidebarPlacement: 'right',
   neverShowSidebarAutoCollapseHint: false,
-  deferToNativeFileTree: true,
+  deferToNativeFileTree: false,
 })
 
 const configKeyArray = Object.values(configKeys)

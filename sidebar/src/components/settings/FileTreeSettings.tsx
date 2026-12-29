@@ -44,6 +44,16 @@ const recursiveToggleFolderOptions: Option<Config['recursiveToggleFolder']>[] = 
 export function FileTreeSettings() {
   return (
     <SettingsSection title={'File Tree'}>
+      <button
+        type="button"
+        className="link-button"
+        onClick={event => {
+          if (event.nativeEvent.isTrusted)
+            void browser.runtime.sendMessage({ cmd: 'openTreeGlyphOptions' })
+        }}
+      >
+        Open TreeGlyph icon settings
+      </button>
       <SimpleConfigFieldSelect
         field={{
           key: 'recursiveToggleFolder',
@@ -58,16 +68,6 @@ export function FileTreeSettings() {
         }}
         options={iconOptions}
       />
-      <button
-        type="button"
-        className="link-button"
-        onClick={event => {
-          if (event.nativeEvent.isTrusted)
-            void browser.runtime.sendMessage({ cmd: 'openTreeGlyphOptions' })
-        }}
-      >
-        Open TreeGlyph icon settings
-      </button>
       <SimpleConfigFieldCheckbox
         field={{
           key: 'compressSingletonFolder',

@@ -6,7 +6,7 @@ import { testURL } from './testURL'
 
 // In persistent dock mode TreeGlyph reserves screen space by indenting the
 // document: it sets `data-with-treeglyph-spacing` on <html>, which the stylesheet
-// turns into a `margin-left: var(--treeglyph-width)` on <body>. That's how the
+// turns into a left margin for the measured panel plus its insets on <body>. That's how the
 // sidebar sits beside the page instead of over it.
 //
 // But on a PR's "Files changed" page GitHub may ship its OWN native file-tree
@@ -24,7 +24,7 @@ test.describe('feature: PR body indent in persistent dock mode', () => {
   test('indents the body in PR changes when the native file tree is not active', async ({
     extensionPage,
   }) => {
-    await extensionPage.goto(testURL`https://github.com/${liveFixture.slug}/pull/197/files`)
+    await extensionPage.goto(testURL`https://github.com/${liveFixture.slug}/pull/197/files?treeglyph-config-sidebarPlacement=%22left%22&treeglyph-config-deferToNativeFileTree=true`)
     await extensionPage.locator(selectors.treeglyph.fileItem).first().waitFor({
       state: 'attached',
       timeout: 15000,

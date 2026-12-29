@@ -18,6 +18,7 @@ import { Footer } from '../../shared/footer';
 import { getDomains } from '../api/domains';
 import { ConfirmDialog } from './confirm-dialog';
 import { DomainSettings } from './domain-settings';
+import { PickerLauncher } from './picker-launcher';
 
 function Options() {
   const [customDomains, setCustomDomains] = useState<Domain[]>([]);
@@ -88,6 +89,7 @@ function Options() {
             Use the gear in the repository sidebar for navigation settings. Reload open repository tabs after changing icon visibility or the icon
             pack.
           </Typography>
+          <PickerLauncher />
           <div style={{ width: 'fit-content' }}>
             <InfoPopover
               infoText='The settings of the default domain will be applied to all other domains unless they are overridden.'

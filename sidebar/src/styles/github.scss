@@ -1,4 +1,18 @@
 @mixin github($github-content-width) {
+  // The loaded file explorer is our ownership signal. CSS follows collapse,
+  // errors, unmount and Turbo replacements without clicking GitHub's toggle
+  // or changing its saved preference. Never touch PR/diff or Copilot panes.
+  @media screen {
+    html[data-treeglyph-platform='GitHub']:has(#treeglyph-root .treeglyph-side-bar-body-wrapper:not(.collapsed) .file-explorer) {
+      :is(react-app[app-name='code-view'], react-app[app-name='react-code-view']) {
+        :is(#repos-file-tree-sidebar, #repos-file-tree, [aria-controls='repos-file-tree'],
+          [data-testid='expand-file-tree-button-mobile'], [data-testid='expand-file-tree-button']) {
+          display: none !important;
+        }
+      }
+    }
+  }
+
   @media (min-width: $github-content-width) {
     [data-treeglyph-platform='GitHub'] {
       body {
@@ -7,6 +21,7 @@
 
       &[data-with-treeglyph-spacing='left'],
       &[data-with-treeglyph-spacing='right'] {
+        body { min-width: 0; } // the inset panel reserves its gutter on either side
         #files-bucket,
         .files-bucket {
           & > .position-relative.px-4 {
@@ -21,16 +36,14 @@
 
       &[data-with-treeglyph-spacing='right'] {
         body {
-          min-width: auto; // it will break layout when too narrow, but at least it makes everything visible
-
           .container-xl {
             margin-left: max(
               0,
-              calc((100vw - 1280px - var(--treeglyph-width)) / 2)
+              calc((100vw - 1280px - var(--treeglyph-reserved-width)) / 2)
             ); // override margin-left: auto;
             margin-right: max(
               0,
-              calc((100vw - 1280px - var(--treeglyph-width)) / 2)
+              calc((100vw - 1280px - var(--treeglyph-reserved-width)) / 2)
             ); // override margin-right: auto;
           }
         }

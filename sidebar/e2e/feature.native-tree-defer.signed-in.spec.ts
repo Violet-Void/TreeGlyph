@@ -10,7 +10,7 @@ import { testURL } from './testURL'
 test.describe('feature: defer to GitHub native file tree (signed-in)', () => {
   test.skip(!resolveProfilePath(), "GitHub's native file tree requires a signed-in profile")
 
-  test('collapses when deferring (default); stays expanded with defer off', async ({
+  test('collapses when explicitly deferring; uses TreeGlyph by default', async ({
     extensionPage,
   }) => {
     // Wide enough that GitHub renders the code-view file tree (it hides below a
@@ -30,10 +30,10 @@ test.describe('feature: defer to GitHub native file tree (signed-in)', () => {
         return !(el?.className || '').includes('collapsed')
       })
 
-    // Default (deferToNativeFileTree unset → true): TreeGlyph defers to the
+    // Explicitly opt into the native tree: TreeGlyph defers to the
     // native tree, so the pinned bar stays collapsed.
     await extensionPage.goto(
-      testURL`https://github.com/${liveFixture.slug}/blob/develop/README.md?treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=null`,
+      testURL`https://github.com/${liveFixture.slug}/blob/develop/README.md?treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=null&treeglyph-config-deferToNativeFileTree=true`,
     )
     const nativeShown = await expect
       .poll(nativeTreeReallyShown, { timeout: 15000 })
@@ -45,7 +45,7 @@ test.describe('feature: defer to GitHub native file tree (signed-in)', () => {
 
     // deferToNativeFileTree=false: TreeGlyph ignores the native tree and expands.
     await extensionPage.goto(
-      testURL`https://github.com/${liveFixture.slug}/blob/develop/README.md?treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=null&treeglyph-config-deferToNativeFileTree=false`,
+      testURL`https://github.com/${liveFixture.slug}/blob/develop/README.md?treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=null`,
     )
     await expect.poll(barExpanded, { timeout: 15000 }).toBe(true)
     await expect(extensionPage.locator(selectors.treeglyph.bodyWrapper)).toBeAttached()

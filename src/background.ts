@@ -1,10 +1,5 @@
 import Browser from 'webextension-polyfill';
 import iconFiles from './icon-list.json';
-import {
-  explorerBindingHash,
-  explorerDomain,
-  isExplorerBinding,
-} from './lib/explorer-binding';
 import { startSidebarMenu } from './lib/sidebar-sites';
 import { restoreRegisteredCustomProviderScripts } from './providers';
 
@@ -54,22 +49,6 @@ Browser.runtime.onMessage.addListener(
       sender.frameId === 0
     )
       return Browser.runtime.openOptionsPage();
-    if (
-      !message ||
-      typeof message !== 'object' ||
-      !('cmd' in message) ||
-      message.cmd !== 'openExplorerIconPicker' ||
-      !('target' in message) ||
-      !isExplorerBinding(message.target) ||
-      sender.frameId !== 0 ||
-      !sender.tab ||
-      !sender.url ||
-      new URL(sender.url).origin !== `https://${explorerDomain}`
-    )
-      return undefined;
-    const url =
-      Browser.runtime.getURL('options.html') +
-      explorerBindingHash(message.target);
-    return Browser.tabs.create({ url }).then(() => true);
+    return undefined;
   }
 );

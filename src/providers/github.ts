@@ -1,4 +1,3 @@
-import { attachExplorerButton } from '../lib/github-explorer-button';
 import { Provider } from '../models';
 import { githubBlobPrefix, githubFilePath } from './github-file-path';
 
@@ -145,7 +144,6 @@ export default function github(): Provider {
       }
     },
     onAdd(row, callback) {
-      attachExplorerButton(row, this);
       if (row.hasAttribute('data-treeglyph-material-filename')) {
         // React retains the IMG when a folder opens or a virtualized row is
         // reused. Clear the handled marker so the current name/state resolves.
@@ -182,7 +180,6 @@ export default function github(): Provider {
       // replacing the SVG element entirely. The selector-observer won't fire again
       // for the same row, so we use a MutationObserver to detect these changes.
       const observer = new MutationObserver((mutationsList) => {
-        attachExplorerButton(row, this);
         // Only re-run if a new SVG was added (GitHub swapping the icon),
         // not when we modify the existing SVG (setting background-image, attributes).
         const isNewSvgAdded = mutationsList.some((mutation) =>

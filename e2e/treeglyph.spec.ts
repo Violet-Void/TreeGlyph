@@ -175,6 +175,217 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
   }
 });
 
+test('a usable inset panel replaces only the native code tree, never the listing or review controls', async () => {
+  const context = await chromium.launchPersistentContext('', {
+    channel: 'chromium',
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
+    args: [
+      '--no-proxy-server',
+      '--disable-sync',
+      '--disable-background-networking',
+      '--host-resolver-rules=MAP * ~NOTFOUND',
+      '--disable-extensions-except=' + bundle,
+      '--load-extension=' + bundle,
+    ],
+    viewport: { width: 1280, height: 800 },
+  });
+  context.setDefaultTimeout(5000);
+  const url = 'https://github.com/acme/demo/blob/main/sample.py';
+  const markup = doc.replace(
+    '</main>',
+    `
+    <react-app app-name="code-view">
+      <div id="repos-file-tree-sidebar"><nav id="repos-file-tree">Native files</nav></div>
+      <section id="repos-split-pane-content"><button aria-controls="repos-file-tree">Files</button><article>Native source</article></section>
+    </react-app>
+    <file-tree data-target="diff-layout.fileTree">PR files</file-tree>
+    <button aria-controls="repos-file-tree">Unrelated control</button>
+    </main>`
+  );
+  let allowTree!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    allowTree = resolve;
+  });
+  let deny = false;
+  try {
+    await context.route(/^https?:\/\//, async (route) => {
+      const u = new URL(route.request().url());
+      if (u.origin === 'https://github.com')
+        return route.fulfill({ contentType: 'text/html', body: markup });
+      if (u.origin !== 'https://api.github.com') return route.abort();
+      const json = (data: unknown, status = 200) =>
+        route.fulfill({
+          status,
+          contentType: 'application/json',
+          headers: { 'access-control-allow-origin': '*' },
+          body: JSON.stringify(data),
+        });
+      if (u.pathname === '/repos/acme/demo')
+        // biome-ignore lint/style/useNamingConvention: the fixture mirrors GitHub's API.
+        return json({ default_branch: 'main' });
+      if (u.pathname === '/repos/acme/demo/git/trees/main') {
+        await gate;
+        return deny
+          ? json({ message: 'Not Found' }, 404)
+          : json({ sha: '0'.repeat(40), tree, truncated: false });
+      }
+      return route.abort();
+    });
+    const worker =
+      context.serviceWorkers()[0] ??
+      (await context.waitForEvent('serviceworker'));
+    const options = await context.newPage();
+    await options.goto(new URL('/options.html', worker.url()).href);
+    const page = await context.newPage();
+    await page.goto(url);
+    const panel = page.locator(
+      '#treeglyph-root .treeglyph-side-bar-body-wrapper'
+    );
+    const native = page.locator('#repos-file-tree-sidebar');
+    const shell = page
+      .locator('react-app')
+      .filter({ has: page.locator('#repos-file-tree-sidebar') });
+    const handle = page.locator('.treeglyph-toggle-show-button');
+    const cog = page.getByRole('button', { name: 'Settings', exact: true });
+    await expect(native).toBeVisible();
+    await expect(panel).toHaveClass(/placement-right/);
+    await handle.hover();
+    await expect(panel).not.toHaveClass(/collapsed/);
+    await expect(native).toBeVisible(); // Open, but the replacement is still loading.
+    allowTree();
+    await expect(panel.locator('.node-item').first()).toBeVisible();
+    await expect(native).toBeHidden();
+    await expect(
+      shell.getByRole('button', { name: 'Files', includeHidden: true })
+    ).toBeHidden();
+    await expect(page.getByText('Native source')).toBeVisible();
+    await expect(page.getByText('PR files')).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Unrelated control' })
+    ).toBeVisible();
+    await expect(cog).toHaveCount(1);
+    await expect(page.locator('.treeglyph-pick-binding')).toHaveCount(0);
+    const geometry = () =>
+      panel.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const css = getComputedStyle(el);
+        return {
+          top: r.top,
+          bottom: innerHeight - r.bottom,
+          left: r.left,
+          right: document.documentElement.clientWidth - r.right,
+          radius: parseFloat(css.borderRadius),
+          shadow: css.boxShadow,
+          width: r.width,
+        };
+      });
+    await expect
+      .poll(async () => {
+        const r = await geometry();
+        return Math.abs(r.right - r.top);
+      })
+      .toBeLessThan(0.1);
+    let box = await geometry();
+    expect(box.top).toBeGreaterThanOrEqual(8);
+    expect(box.bottom).toBeCloseTo(box.top);
+    expect(box.right).toBeCloseTo(box.top);
+    expect(box.radius).toBeGreaterThan(0);
+    expect(box.shadow).not.toBe('none');
+    const surface = panel.locator('.treeglyph-side-bar-body');
+    const lightSurface = await surface.evaluate(
+      (el) => getComputedStyle(el).backgroundColor
+    );
+    // Theme changes are driven by GitHub document attributes in production.
+    await page.locator('html').evaluate((el) => {
+      el.setAttribute('data-dark-theme', 'dark');
+      el.setAttribute('data-color-mode', 'dark');
+    });
+    await expect
+      .poll(() =>
+        surface.evaluate((el) => getComputedStyle(el).backgroundColor)
+      )
+      .not.toBe(lightSurface);
+    await expect(native).toBeHidden();
+    // Keep an actual open pinned panel while exercising settings and resize.
+    await panel
+      .getByRole('button', {
+        name: 'Toggle sidebar dock mode between float and persistent',
+      })
+      .click();
+    await expect(panel).toHaveClass(/toggle-mode-persistent/);
+    await cog.click();
+    await expect(cog).toHaveCount(1);
+    await expect(cog).toHaveAttribute('aria-expanded', 'true');
+    await expect(
+      page.getByRole('button', { name: 'Close settings' })
+    ).toBeFocused();
+    await page
+      .getByLabel('Sidebar placement', { exact: true })
+      .selectOption('left');
+    await page.getByRole('button', { name: 'Close settings' }).click();
+    await expect(panel).toHaveClass(/placement-left/);
+    await expect(cog).toHaveAttribute('aria-expanded', 'false');
+    await expect(cog).toBeFocused();
+    await page.setViewportSize({ width: 360, height: 420 });
+    box = await geometry();
+    expect(box.left).toBeGreaterThanOrEqual(8);
+    expect(box.width + 2 * box.left).toBeLessThanOrEqual(360);
+    expect(box.bottom).toBeCloseTo(box.top);
+    await expect(cog).toBeInViewport();
+    await page.reload();
+    await expect(panel).toHaveClass(/placement-left/); // saved explicit placement survives
+    await expect(panel.locator('.node-item').first()).toBeVisible();
+    await expect(native).toBeHidden();
+    await panel
+      .getByRole('button', { name: 'Collapse sidebar', exact: true })
+      .click();
+    await expect(native).toBeVisible();
+    await expect(shell.getByRole('button', { name: 'Files' })).toBeVisible();
+    // A native pane hidden by GitHub itself must stay hidden on restoration.
+    await native.evaluate((el) => {
+      el.hidden = true;
+    });
+    await handle.click();
+    await expect(panel).not.toHaveClass(/collapsed/);
+    await panel
+      .getByRole('button', { name: 'Collapse sidebar', exact: true })
+      .click();
+    await expect(native).toBeHidden();
+    await native.evaluate((el) => {
+      el.hidden = false;
+    });
+    await handle.click();
+    // Simulate host SPA replacement: a newly inserted code pane must be hidden
+    // without disturbing a PR shell with an identically named region.
+    await shell.evaluate((el) => {
+      el.setAttribute('app-name', 'pull-request');
+    });
+    await expect(native).toBeVisible();
+    await shell.evaluate((el) => {
+      el.setAttribute('app-name', 'react-code-view');
+    });
+    await expect(native).toBeHidden();
+    deny = true;
+    await page.reload();
+    await expect(
+      panel.getByRole('heading', { name: 'Access Denied', includeHidden: true })
+    ).toBeAttached();
+    await expect(native).toBeVisible();
+    await expect(panel.locator('.file-explorer')).toHaveCount(0);
+    await options.evaluate(() =>
+      (
+        globalThis as typeof globalThis & { chrome: typeof Browser }
+      ).chrome.storage.local.set({ treeglyphGithubSidebar: false })
+    );
+    await page.reload();
+    await expect(native).toBeVisible();
+    await expect(page.locator('#treeglyph-root')).toHaveCount(0);
+  } finally {
+    allowTree();
+    await context.close();
+  }
+});
+
 test('an image in the sidebar is valid but a native GitHub image replacement is caught', async ({
   page,
 }) => {

@@ -169,10 +169,8 @@ export const GitHub: Platform = {
 
     return getRepositoryTreeData(metaData, path, recursive, accessToken)
   },
-  shouldExpandSideBar(deferToNativeFileTree = true) {
-    // GitHub shows its own file tree on code/PR pages. By default TreeGlyph
-    // defers (stays collapsed) so two trees don't stack; when the user turns
-    // off `deferToNativeFileTree`, ignore the native tree and expand anyway.
+  shouldExpandSideBar(deferToNativeFileTree = false) {
+    // A saved preference to defer to the host tree still wins on auto-expand.
     const nativeTreeShown =
       deferToNativeFileTree &&
       (DOMHelper.isNativeFileTreeShown() || DOMHelper.isNativePRFileTreeShown())
@@ -181,7 +179,7 @@ export const GitHub: Platform = {
       !nativeTreeShown,
     )
   },
-  isSideBarCollapsedByNativeFileTree(deferToNativeFileTree = true) {
+  isSideBarCollapsedByNativeFileTree(deferToNativeFileTree = false) {
     return Boolean(
       (DOMHelper.isInCodePage() || URLHelper.isInCommitPage() || URLHelper.isInPullPage()) &&
       deferToNativeFileTree &&

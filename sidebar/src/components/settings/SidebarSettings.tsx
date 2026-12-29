@@ -34,7 +34,7 @@ export function SidebarSettings() {
           {
             key: 'right',
             value: 'right',
-            label: 'Right (*experimental)',
+            label: 'Right',
           },
         ]}
       />
@@ -57,7 +57,7 @@ export function SidebarSettings() {
           key: 'deferToNativeFileTree',
           label: 'Collapse when GitHub shows its own file tree',
           disabled: sidebarToggleMode === 'float',
-          tooltip: `TreeGlyph stays collapsed on source pages where GitHub already shows its own file tree, so two file trees don't stack. Turn off to keep TreeGlyph's sidebar open even while GitHub shows its own tree.${
+          tooltip: `TreeGlyph stays collapsed on source pages where GitHub already shows its own file tree, so two file trees don't stack. Turn off to keep TreeGlyph open. Its file tree replaces GitHub's code tree until you close it.${
             sidebarToggleMode === 'float' ? '\nNow disabled as sidebar is in float mode.' : ''
           }`,
         }}

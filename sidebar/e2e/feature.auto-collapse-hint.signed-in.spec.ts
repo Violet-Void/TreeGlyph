@@ -28,7 +28,7 @@ test.describe('feature: sidebar auto-collapse hint (signed-in)', () => {
     // width breakpoint).
     await extensionPage.setViewportSize({ width: 1920, height: 1080 })
     await extensionPage.goto(
-      testURL`https://github.com/${liveFixture.slug}/blob/develop/README.md?treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=null`,
+      testURL`https://github.com/${liveFixture.slug}/blob/develop/README.md?treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=null&treeglyph-config-deferToNativeFileTree=true`,
     )
 
     // Precondition: the native tree is actually shown. If GitHub stops shipping
