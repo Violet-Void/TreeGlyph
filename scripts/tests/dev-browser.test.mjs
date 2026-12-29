@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+
+import { stopWatcher } from '../dev-browser.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const cli = path.join(root, 'scripts/dev-browser.mjs');
@@ -41,6 +44,33 @@ test('validates options before starting a watcher or browser', () => {
   });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /absolute path/);
+});
+test('disconnect lets the watcher clean up; force termination is only a fallback', async () => {
+  for (const stuck of [false, true]) {
+    const child = spawn(
+      process.execPath,
+      [
+        '-e',
+        `const active = setInterval(() => {}, 60000);
+         process.once('disconnect', () => {
+           if (!${stuck}) clearInterval(active);
+         });
+         process.send('ready');`,
+      ],
+      { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] }
+    );
+    const exited = once(child, 'exit');
+    try {
+      await once(child, 'message');
+      await stopWatcher(child, exited, stuck ? 80 : 3000);
+      assert.equal(child.killed, stuck);
+      if (!stuck) assert.deepEqual(await exited, [0, null]);
+    } finally {
+      if (child.exitCode === null && child.signalCode === null)
+        child.kill('SIGKILL');
+      await exited;
+    }
+  }
 });
 test('loads the real unpacked extension, displays local settings, and cleans up on Ctrl-C', {
   timeout: 100000,

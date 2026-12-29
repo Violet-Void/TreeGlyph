@@ -53,15 +53,17 @@ specs; a spec that silently can't run under one floor should say so explicitly
 For an explicitly authorized live run, choose a disposable repository with the layout above. From the TreeGlyph root (replace the path and slug with **that** fixture):
 
 ```sh
-fixture=/path/to/your/fixture-checkout
-export TREEGLYPH_LIVE_E2E=1
-export TREEGLYPH_LIVE_FIXTURE_REPO=YOUR-ORG/YOUR-FIXTURE
-export TREEGLYPH_LIVE_FIXTURE_COMMIT="$(git -C "$fixture" rev-parse HEAD)"
-export TREEGLYPH_LIVE_FIXTURE_COMMIT_SUBJECT="$(git -C "$fixture" show -s --format=%s "$TREEGLYPH_LIVE_FIXTURE_COMMIT")"
-(cd sidebar && node node_modules/@playwright/test/cli.js test --workers=1)
+(
+  fixture=/path/to/your/fixture-checkout
+  export TREEGLYPH_LIVE_E2E=1
+  export TREEGLYPH_LIVE_FIXTURE_REPO=YOUR-ORG/YOUR-FIXTURE
+  export TREEGLYPH_LIVE_FIXTURE_COMMIT="$(git -C "$fixture" rev-parse HEAD)"
+  export TREEGLYPH_LIVE_FIXTURE_COMMIT_SUBJECT="$(git -C "$fixture" show -s --format=%s "$TREEGLYPH_LIVE_FIXTURE_COMMIT")"
+  cd sidebar && node node_modules/@playwright/test/cli.js test --workers=1
+)
 ```
 
-Append `--list` for discovery without opening GitHub. No fixture checkout is needed for normal development or offline tests.
+Add `--list` after `--workers=1` for discovery without opening GitHub. No fixture checkout is needed for normal development or offline tests.
 Supply `PLAYWRIGHT_PROFILE` only for an isolated test profile intended for that live run.
 No profile or credential is checked in. The former upstream account/CI bootstrapping,
 second-extension loading, and scheduled Feature Preview changes are not part of this suite.

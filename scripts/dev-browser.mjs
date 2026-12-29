@@ -113,6 +113,21 @@ function environment(home) {
   return env;
 }
 
+// A Windows signal kills the watcher before it can stop the active build.
+export async function stopWatcher(watcher, exited, graceMs = 7000) {
+  if (watcher.connected) watcher.disconnect();
+  const fallback = setTimeout(() => {
+    if (watcher.exitCode === null && watcher.signalCode === null)
+      watcher.kill('SIGKILL');
+  }, graceMs);
+  fallback.unref();
+  try {
+    await exited;
+  } finally {
+    clearTimeout(fallback);
+  }
+}
+
 // Local automation can inspect its own disposable preview without exposing
 // any debugging port or attaching to an existing browser.
 export async function runDevBrowser(argv = process.argv.slice(2), onPreview) {
@@ -159,31 +174,25 @@ export async function runDevBrowser(argv = process.argv.slice(2), onPreview) {
       stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
     }
   );
-  const watcherClosed = new Promise((resolve) =>
-    watcher.once('close', resolve)
-  );
+  const watcherExited = new Promise((resolve) => {
+    const ended = (code, signal) => resolve({ code, signal });
+    // With inherited stdio, explicit IPC disconnect can leave only 'exit'.
+    // A failed spawn instead emits 'close' without an 'exit'.
+    watcher.once('exit', ended);
+    watcher.once('close', ended);
+  });
   async function stop(code = 0) {
     if (stopping) return;
     stopping = true;
     process.exitCode = code;
     try {
-      if (watcher.exitCode === null && watcher.signalCode === null)
-        watcher.kill('SIGTERM');
+      const watcherStopped = stopWatcher(watcher, watcherExited);
       // Stop an established preview immediately. If Chromium is still starting,
       // launchPreview observes stopping and closes its own newly created context.
       if (preview) await preview.close().catch(() => {});
       await opening?.catch(() => {});
       if (preview) await preview.close().catch(() => {});
-      const killTimer = setTimeout(() => {
-        if (watcher.exitCode === null && watcher.signalCode === null)
-          watcher.kill('SIGKILL');
-      }, 7000);
-      killTimer.unref();
-      try {
-        await watcherClosed;
-      } finally {
-        clearTimeout(killTimer);
-      }
+      await watcherStopped;
     } finally {
       try {
         if (scratch)
@@ -346,7 +355,7 @@ export async function runDevBrowser(argv = process.argv.slice(2), onPreview) {
       );
   });
   watcher.once('error', failed);
-  watcher.once('close', (code, signal) => {
+  watcherExited.then(({ code, signal }) => {
     if (!stopping) {
       if (code === 0 || signal === 'SIGINT' || signal === 'SIGTERM')
         void stop(0);
