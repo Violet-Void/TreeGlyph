@@ -1,0 +1,15 @@
+repos:
+  - repo: local
+    hooks:
+      - id: treeglyph-types
+        name: TreeGlyph icon and sidebar type checks
+        language: system
+        entry: npm run check:types
+        pass_filenames: false
+        always_run: true
+      - id: treeglyph-tests
+        name: TreeGlyph icon and sidebar unit tests
+        language: system
+        entry: npm run check:units
+        pass_filenames: false
+        always_run: true

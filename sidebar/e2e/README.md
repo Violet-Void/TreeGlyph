@@ -1,0 +1,127 @@
+# Sidebar browser tests
+
+TreeGlyph's default tests use disposable profiles and synthetic traffic at the repository root. The optional sidebar suite exercises real GitHub UI; it requires `TREEGLYPH_LIVE_E2E=1` and an explicitly supplied disposable profile for signed-in tests. It does not provision OAuth tokens or change GitHub Feature Previews automatically. Historical paired-extension and account maintenance tooling is not part of TreeGlyph.
+
+## Writing specs: user flows first, script only when essential
+
+This suite audits what a real signed-in user experiences. Write each spec as the
+**human operation** — real `click()` / `hover()` / `press()` on the controls a
+user actually sees, real keyboard input, and real navigation the way a user
+navigates (clicking nav tabs, file nodes, the branch picker, "back"). Index
+quality: a maintainer should be able to read the steps and recognize what a
+person did, and anyone watching the video should see those steps.
+
+Use a **script-based step only when it is genuinely essential** for that test,
+and justify it in a comment next to it:
+
+- **Counting structure** (drift tripwires) — `page.evaluate` over selectors is
+  essential; a user can't "click" a selector count.
+- **Setup that must not pollute the shared profile** — the URL-config channel
+  (`?treeglyph-config-…`) and token provisioning (via the OAuth/`chrome.storage`
+  flow in `globalSetup.ts`) are setup, not behavior under test; keep them
+  clearly scoped to setup.
+- **An implementation-level invariant that only exists as such** — e.g. the
+  Turbo `body`-swap root-identity test, or a synthetic click where a real
+  mouse deterministically tears the page down. Say why it's the only way.
+
+Two rules of thumb that prevent both false failures and false confidence:
+
+1. **Don't wait on GitHub internals to drive the test.** Avoid
+   `waitForFunction(() => window.Turbo !== undefined)` and `Turbo.visit(...)`.
+   GitHub only ships soft navigation (Turbo/PJAX) when the account has the
+   modern Feature-Preview cohort enabled; at the all-OFF floor it serves a
+   legacy render with full page loads. Specs should drive the real user action
+   and assert the outcome. If a spec's premise is a soft-nav invariant, detect
+   soft-nav at runtime and skip/branch honestly rather than waiting on a
+   global that may legitimately be absent.
+2. **Detect GitHub's own file tree by visibility, not existence.** When a spec
+   depends on whether GitHub shows its native file tree, require the element
+   to be present **and** have a non-zero bounding box
+   (`getBoundingClientRect()` width×height > 0) — not merely that
+   `#repos-file-tree` or its expand toggle exists. See
+   `feature.auto-collapse-hint.signed-in.spec.ts` for the canonical check. If
+   the native tree is really shown and the spec exercises **TreeGlyph's** tree,
+   open TreeGlyph first (real tentacle click) before continuing; if the spec's
+   goal is the defer/collapse behavior itself, assert that collapse.
+
+The floor-dependence (rule 1) is exactly why the two-pass matrix multiplies
+specs; a spec that silently can't run under one floor should say so explicitly
+(an honest skip) rather than pass vacuously or fail on a missing global.
+
+## Optional live suite
+
+From the repository root, an explicitly authorized local test can run
+`cd sidebar && TREEGLYPH_LIVE_E2E=1 node node_modules/@playwright/test/cli.js test --workers=1`.
+Supply `PLAYWRIGHT_PROFILE` only for an isolated test profile intended for that live run.
+No profile or credential is checked in. The former upstream account/CI bootstrapping,
+second-extension loading, and scheduled Feature Preview changes are not part of this suite.
+The offline one-install acceptance test is the default in TreeGlyph.
+
+## Spec families
+
+- `drift.*` — tripwires for GitHub changing out from under us. They assert
+  structure (selector presence, page shape, CSS vars, the Feature Preview
+  tracker membership), not TreeGlyph behavior. When GitHub ships a change these
+  go red first, pointing at what to re-verify. Floor-dependent structure is
+  asserted against the floor it belongs to (the CSS vars baseline has an
+  `off` variant).
+- `pjax.*` — soft-navigation (pjax/turbo) transitions keep TreeGlyph mounted and
+  correct.
+- `feature.*` — a specific TreeGlyph feature end to end.
+- `nav.*`, `state.*`, `ui.*`, `lifecycle.*`, `theme.*`, `error.*`,
+  `keyboard.*` — the remaining surfaces, grouped by area.
+- `maint.*` — maintenance helpers (e.g. capture a CSS baseline), not asserts.
+- `*.signed-in.*` — requires a disposable test profile; skips without it.
+- `baseline` and `signed-in` are the two intentional family-less anchors:
+  the anonymous and signed-in "sidebar mounts at all" smoke checks. Every
+  other spec carries a `<family>.` prefix.
+
+`selectors.ts` centralizes selectors with a comment per entry explaining why
+it is stable. Prefer adding there over inlining a selector in a spec.
+
+## Feature → coverage map
+
+Keep this current when adding specs or TreeGlyph features. "Covered" means a
+spec actively asserts the behavior — not merely that the page renders.
+
+| TreeGlyph feature / surface        | Spec                                   | Status |
+| ------------------------------- | -------------------------------------- | ------ |
+| Sidebar mounts on repo          | `baseline`, `signed-in`                | ✅ |
+| Absent on github.com home       | `nav.homepage-absent`                  | ✅ |
+| Empty repo handling             | `feature.empty-project`                | ✅ |
+| Branch name resolution / switch | `feature.branch-switch`, `nav.branch-content` | ✅ |
+| Auto-expand to current file     | `feature.expand-to-target`             | ✅ |
+| File search                     | `ui.search`                            | ✅ |
+| Copy-snippet button             | `feature.copy-snippet`                 | ✅ |
+| Keyboard shortcuts              | `keyboard.shortcut`                    | ✅ |
+| File tree keyboard navigation   | `keyboard.tree-navigation`             | ✅ signed-in only. **Matrix: mode × source × method** (2 × 4 × 2 = 16 cells) **+ a PR diff-tree block**. mode ∈ {persistent, float}; source ∈ {repo-root, blob, subfolder, issue}; method ∈ {keyboard, mouse}. Opening a file navigates to `/blob/`. **keyboard** ⇒ focus stays in `.file-explorer`, persistent stays expanded, a final ArrowDown still moves the highlight (continuity). **mouse** is the negative control ⇒ persistent + native tree auto-collapses and releases focus as before the fix; float just smoke-checks the open navigated (no collapse ⇒ nothing dispatches focus away). Non-vacuous: the persistent-keyboard cells FAIL without the fix; float-keyboard + all mouse cells pass either way (coverage/guards). Skips a cell if the bar can't expand or no leaf file is found (drift). **`issue` source** is the cross-context case: an issue page renders the default-branch repo tree, and opening a file changes the committed repo meta, which flashes `RepoContextWrapper`'s `disabled` state and remounts the sidebar — the fix keeps `keyboardNavRef` alive (module singleton) across the remount and re-seeds expand/focus on mount, so the same assertions hold; without it the bar remounts collapsed with focus on `<body>`. **PR diff-tree block** (`pull/<N>/changes`, persistent): the changed-files tree's leaves are diff anchors and opening one is a same-page `#diff-<hash>` scroll (no navigation, no collapse). Asserts focus stays in the tree (the focusout-guard restores it from `<body>`) and arrowing stays live — the highlight may reset (the `#diff` hash re-fires the after-redirect path, which recomputes an empty current-path on a changes page and clears it) so ArrowDown re-anchors rather than necessarily moving off the opened file. Native-tree (GitHub Feature Preview) state is runtime-detected, not toggled; the nightly run flips it externally and re-runs. At the all-OFF floor the open is a full document load, so each keyboard cell drives the open and asserts the destination but skips the focus-continuity half (a module singleton cannot cross a new JS context) |
+| Dock mode (float/persistent)    | `state.toggle-mode-persistence`        | ✅ |
+| Sidebar placement (left/right)  | `state.placement-right`                | ✅ right dock via URL-config (`sidebarPlacement="right"` + `intelligentToggle=true` to pin expanded past the signed-in native repo tree); asserts `.placement-right` body wrapper, absence of `.placement-left`, and the right-side body indent `html[data-with-treeglyph-spacing="right"]`. Left placement is implicitly the default everywhere else |
+| Sidebar auto-collapse hint (persistent + auto, native tree shown) | `feature.auto-collapse-hint.signed-in` | ✅ signed-in only. A blob page is the reliable trigger: github.com renders the code-view file tree (`#repos-file-tree`) by default there, so persistent + auto stays collapsed and `turbo:load` (fires on initial load too) raises the hint. Asserts the bar is collapsed, the hint popover is visible, Dismiss hides it, a reload re-fires it (not one-time-ever), and "Don't show again" gates it off. Skips if the native tree isn't shown (drift / narrow viewport). PR pages also have a native tree but only past a file-count threshold and behind an "Expand file tree" toggle, so they're not used as the fixture |
+| Defer to GitHub native file tree (`deferToNativeFileTree`) | `feature.native-tree-defer.signed-in` | ✅ signed-in only. Verifies the setting: default (unset/true) keeps the pinned bar collapsed when GitHub really shows its own code-view file tree; `?treeglyph-config-deferToNativeFileTree=false` keeps TreeGlyph's sidebar expanded despite the native tree (no hint, no deferral). Same native-tree visibility precondition as the hint spec |
+| No auto-expand on issue pages   | `feature.issue-page.signed-in`         | ✅ signed-in only. `shouldExpandSideBar()` excludes issue pages (isInIssuePage was removed), so persistent + auto stays collapsed on `/issues/<N>` — unlike code/commit/pull pages. Asserts the bar is collapsed, no auto-collapse hint appears (issues have no native tree — this is NOT the native-tree collapse), and the default-branch tree still loads when the user expands manually. Control test: pinned expanded (`intelligentToggle=true`) on the same issue page expands and renders the tree, proving the page is a valid TreeGlyph page that just doesn't auto-expand |
+| Built-in TreeGlyph Material icons | `feature.material-icons` | Tests one installed extension, folder state, decoded icons and live switching to the bundled VSCode theme. |
+| Theme mount                     | `theme.mount`                          | ✅ |
+| pjax/turbo navigation           | `pjax.*`                               | ✅ |
+| Rate-limit error UI             | `error.api-rate-limit`                 | ✅ |
+| PR page mount + file tree       | `nav.pull-request-page`                | ✅ |
+| PR file node click → in-page jump to that file's diff (already on files/changes page) | `nav.pull-request-page` | ✅ same-page hash jump; asserts the page hash becomes `#diff-<hash>` and the matching diff block scrolls into view. Works in **both** experiences (classic `/files` and the New Files Changed `/changes` route), so the full scroll contract holds across the matrix. Relies only on the hash + `#diff-<id>` block (no `[data-path]`) |
+| PR file node click from the conversation page → cross-page nav to the diff | `nav.pull-request-page` | ✅ runtime-branches on the active experience (detected from the node's resolved href: `/files` = classic, `/changes` = new). **Classic:** fragment preserved, scrolls to the diff (full contract). **New experience:** GitHub's React `/changes` router lands on the page but DROPS the `#diff-` fragment, so it does NOT scroll — pins the reduced contract (reached `/changes` + the file's diff block is present in the DOM). The scroll gap is a documented GitHub-SPA limitation, not a TreeGlyph bug (a direct full-load of the same `/changes#diff-…` URL scrolls fine) |
+| PR file node click in single-file mode → selects that file | `feature.pr-single-file-mode.signed-in` | ✅ New Files Changed Experience only: large PRs offer `?mode=single` (one diff at a time in `#diff-comparison-viewer-container`). TreeGlyph carries the `?mode=single` query through the node href, so a click is a same-page hash swap; asserts the target file's diff becomes the visible, in-viewport block. Navigates straight to `?mode=single` and skips when the viewer didn't mount (classic experience / all-OFF pass) |
+| PR body indent in persistent dock mode (native PR tree absent) | `feature.pr-body-indent.signed-in` | ✅ asserts `<html data-with-treeglyph-spacing="left">` (→ body margin) after clicking a node on `/changes`, when GitHub's native PR file tree is not active; skips the native-tree-shown case (TreeGlyph defers the gutter to it) |
+| PR files-page DOM reuse — no redundant page refetch | `feature.pr-files-dom-reuse.signed-in` | ✅ New Files Changed Experience only: on `/changes`, building the tree must reuse the loaded page document, not refetch `github.com/<owner>/<repo>/pull/<N>/files`. Spies on `page.on('request')` and asserts that fetch never fires. Guards `isInPullFilesPage()` (URLHelper.ts), which once matched only `/files` and so dropped the reuse fast path on `/changes` — a perf-only regression invisible to every output assertion (the refetched `/files` doc returns the same new-experience data), which is why the matrix alone never caught it |
+| PR per-file viewed markers (initial render) | `feature.pr-diff-summaries.signed-in` | ✅ (both experiences via matrix) |
+| PR viewed markers — live update + reload persistence | `feature.pr-diff-summaries.signed-in` | ✅ classic `change` path: drives the checkbox, asserts the marker flips live, reloads and asserts the persisted state, then restores; skips on the new experience |
+| PR per-file diff stats (`.node-item-diff`)   | `feature.pr-diff-summaries.signed-in` | ✅ asserts the badge + change-count title |
+| PR per-file comment counts (`node.comments`) | `feature.pr-diff-summaries.signed-in` | ✅ asserts the `.node-item-comment` badge + "N active" title on PR #197's `.babelrc` (a live in-diff comment). Guards the `getCommentsMap` bucketing fix: it now splits on `line === null` (outdated → resolved) instead of `position === null`, which mislabelled every current comment as resolved and rendered no badge. Verified against real PRs — GitHub's line-based review API keeps a non-null `position` on outdated comments but nulls their `line` |
+| OAuth token entry point         | `feature.oauth`                        | ✅ token-less context asserts the OAuth link + manual fallback render |
+| Code folding in blob view       | `feature.code-fold`                    | ✅ disabled on github.com (native gutter folding covers it; legacy DOM gone), preserved for GHE; spec asserts it stays inert |
+| **PR file virtualization DOM**  | —                                      | ❌ gap (`pull_request_files_virtualization`, affectsTreeGlyph: yes) |
+
+When you close a gap, move its row up and cite the spec. When you find a new
+one, add a ❌ row immediately — a written gap is a future test; a silent gap
+is a future incident.
+
+### Built-in TreeGlyph icon coverage
+
+Run the root command `npm run test:e2e -- e2e/treeglyph.spec.ts --workers=1` for the one-install offline Chromium proof. It checks a real native file row, a compressed sidebar folder with a custom association, folder expansion, VSCode fallback and the shared settings page. No companion or account is required.

@@ -1,0 +1,14 @@
+body[data-treeglyph-icons-size="sm"]
+  [data-treeglyph-icons="icon"] {
+  transform: scale(0.875);
+}
+
+body[data-treeglyph-icons-size="lg"]
+  [data-treeglyph-icons="icon"] {
+  transform: scale(1.125);
+}
+
+body[data-treeglyph-icons-size="xl"]
+  [data-treeglyph-icons="icon"] {
+  transform: scale(1.25);
+}

@@ -1,0 +1,65 @@
+/*
+ * Only the active GitHub extension's repository file pane. Use Primer's
+ * native hover, current-path, focus and indent treatments; don't redraw
+ * interactive rows. Leave accessibility, light and dimmed palettes alone.
+ */
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  html[data-treeglyph-icons-provider="github"][data-treeglyph-icons-status="active"]
+    #repos-file-tree-sidebar {
+    --mie-void-canvas: #15101d;
+    --mie-void-raised: #241d30;
+    --mie-void-text: #e7e0ef;
+    --mie-void-muted: #afa3bd;
+    --mie-void-line: #443750;
+    --mie-void-hover: #2e233c;
+    --mie-void-selected: #433054;
+    --mie-void-accent: #bb8df2;
+  }
+
+  html[data-treeglyph-icons-provider="github"][data-treeglyph-icons-status="active"][data-color-mode="dark"][data-dark-theme="dark"]
+    #repos-file-tree-sidebar
+    #repos-file-tree {
+    background: var(--mie-void-canvas);
+    color: var(--mie-void-text);
+    --bgColor-default: var(--mie-void-canvas);
+    --bgColor-muted: var(--mie-void-raised);
+    --button-default-bgColor-rest: var(--mie-void-raised);
+    --button-default-bgColor-hover: var(--mie-void-hover);
+    --button-default-borderColor-rest: var(--mie-void-line);
+    --button-default-borderColor-hover: var(--mie-void-accent);
+    --button-default-fgColor-rest: var(--mie-void-text);
+    --fgColor-default: var(--mie-void-text);
+    --fgColor-muted: var(--mie-void-muted);
+    --borderColor-default: var(--mie-void-line);
+    --borderColor-muted: var(--mie-void-line);
+    --control-transparent-bgColor-hover: var(--mie-void-hover);
+    --control-transparent-bgColor-selected: var(--mie-void-selected);
+    --fgColor-accent: var(--mie-void-accent);
+    --focus-outlineColor: var(--mie-void-accent);
+  }
+
+  /* Follow system switches only when GitHub is set to follow the system. */
+  @media (prefers-color-scheme: dark) {
+    html[data-treeglyph-icons-provider="github"][data-treeglyph-icons-status="active"][data-color-mode="auto"][data-dark-theme="dark"]
+      #repos-file-tree-sidebar
+      #repos-file-tree {
+      background: var(--mie-void-canvas);
+      color: var(--mie-void-text);
+      --bgColor-default: var(--mie-void-canvas);
+      --bgColor-muted: var(--mie-void-raised);
+      --button-default-bgColor-rest: var(--mie-void-raised);
+      --button-default-bgColor-hover: var(--mie-void-hover);
+      --button-default-borderColor-rest: var(--mie-void-line);
+      --button-default-borderColor-hover: var(--mie-void-accent);
+      --button-default-fgColor-rest: var(--mie-void-text);
+      --fgColor-default: var(--mie-void-text);
+      --fgColor-muted: var(--mie-void-muted);
+      --borderColor-default: var(--mie-void-line);
+      --borderColor-muted: var(--mie-void-line);
+      --control-transparent-bgColor-hover: var(--mie-void-hover);
+      --control-transparent-bgColor-selected: var(--mie-void-selected);
+      --fgColor-accent: var(--mie-void-accent);
+      --focus-outlineColor: var(--mie-void-accent);
+    }
+  }
+}

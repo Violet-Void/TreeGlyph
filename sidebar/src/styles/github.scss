@@ -1,0 +1,40 @@
+@mixin github($github-content-width) {
+  @media (min-width: $github-content-width) {
+    [data-treeglyph-platform='GitHub'] {
+      body {
+        min-width: $github-content-width;
+      }
+
+      &[data-with-treeglyph-spacing='left'],
+      &[data-with-treeglyph-spacing='right'] {
+        #files-bucket,
+        .files-bucket {
+          & > .position-relative.px-4 {
+            width: unset !important;
+            left: unset !important;
+            right: unset !important;
+            margin-left: unset !important;
+            margin-right: unset !important;
+          }
+        }
+      }
+
+      &[data-with-treeglyph-spacing='right'] {
+        body {
+          min-width: auto; // it will break layout when too narrow, but at least it makes everything visible
+
+          .container-xl {
+            margin-left: max(
+              0,
+              calc((100vw - 1280px - var(--treeglyph-width)) / 2)
+            ); // override margin-left: auto;
+            margin-right: max(
+              0,
+              calc((100vw - 1280px - var(--treeglyph-width)) / 2)
+            ); // override margin-right: auto;
+          }
+        }
+      }
+    }
+  }
+}

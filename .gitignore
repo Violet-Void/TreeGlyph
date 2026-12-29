@@ -1,0 +1,15 @@
+node_modules/
+dist/
+out/
+.treeglyph-build/
+src/icon-list.json
+test-results/
+playwright-report/
+coverage/
+.env
+.env.*
+!.env.example
+.profile/
+*.pem
+*.crx
+*.log

@@ -1,0 +1,50 @@
+import { expect, resolveProfilePath, test } from './fixtures'
+import { selectors } from './selectors'
+import { revealSidebarBody } from './sidebar'
+import { testURL } from './testURL'
+import { sleep } from './utils'
+
+/**
+ * Search bar filters TreeGlyph's file tree. Failure mode is silent —
+ * user types, sees nothing happen (or sees stale results), assumes
+ * file doesn't exist, gives up. Sentry catches nothing because no
+ * exception was thrown.
+ */
+
+test.describe('ui: search filters file tree', () => {
+  // Needs TreeGlyph to actually load the file tree from GitHub. The signed-in
+  // persistent profile carries a configured access token (in TreeGlyph's
+  // chrome.storage); without it TreeGlyph hits "Access Denied" and renders no
+  // files — there's nothing for search to filter. Skip rather than fail.
+  test.skip(
+    !resolveProfilePath(),
+    'no persistent profile configured; TreeGlyph cannot fetch the file tree, so search has nothing to filter',
+  )
+
+  test('typing narrows the visible file list, clearing restores it', async ({ extensionPage }) => {
+    await extensionPage.goto(testURL`https://github.com/EnixCoda/Gitako/tree/develop`)
+    await revealSidebarBody(extensionPage)
+    await expect(extensionPage.locator(selectors.treeglyph.fileItem).first()).toBeVisible({
+      timeout: 10000,
+    })
+    await sleep(500)
+
+    const initialCount = await extensionPage.locator(selectors.treeglyph.fileItem).count()
+    expect(initialCount, 'initial file count').toBeGreaterThan(3)
+
+    // Type a filter that should match at least one entry but not most
+    const searchInput = extensionPage.locator(selectors.treeglyph.searchInput)
+    await searchInput.fill('package')
+    await sleep(700) // debounce + filter render
+
+    const filteredCount = await extensionPage.locator(selectors.treeglyph.fileItem).count()
+    expect(filteredCount, 'count after typing "package"').toBeLessThan(initialCount)
+    expect(filteredCount, 'at least one match for "package"').toBeGreaterThan(0)
+
+    // Clear the input and verify full list returns
+    await searchInput.fill('')
+    await sleep(700)
+    const restoredCount = await extensionPage.locator(selectors.treeglyph.fileItem).count()
+    expect(restoredCount, 'count restored after clearing search').toBe(initialCount)
+  })
+})

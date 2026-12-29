@@ -1,0 +1,16 @@
+{
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "treeglyph@treeglyph.local"
+    },
+    "gecko_android": {}
+  },
+  "background": {
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "optional_host_permissions": [
+    "*://*/*"
+  ]
+}
