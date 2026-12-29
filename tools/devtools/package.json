@@ -1,0 +1,8 @@
+{
+  "name": "treeglyph-devtools",
+  "private": true,
+  "description": "Optional worktree-only Chrome DevTools inspector; not part of TreeGlyph's build.",
+  "dependencies": {
+    "chrome-devtools-mcp": "1.17.0"
+  }
+}
