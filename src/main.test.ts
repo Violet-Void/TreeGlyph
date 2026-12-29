@@ -17,6 +17,7 @@ const api = vi.hoisted(() => ({
   getProvider: vi.fn(),
   initIconSizes: vi.fn(),
   getStoredConfig: vi.fn(),
+  pageConfig: vi.fn(),
   addConfigListener: vi.fn(),
 }));
 vi.mock('webextension-polyfill', () => ({
@@ -36,7 +37,7 @@ vi.mock('webextension-polyfill', () => ({
 vi.mock('./providers', () => ({ getGitProvider: api.getProvider }));
 vi.mock('./lib/icon-sizes', () => ({ initIconSizes: api.initIconSizes }));
 vi.mock('./lib/page-config', () => ({
-  getResolvedPageConfig: async () => ({ enabled: true, iconPack: 'react' }),
+  getResolvedPageConfig: api.pageConfig,
 }));
 vi.mock('./lib/user-config', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./lib/user-config')>()),
@@ -71,6 +72,7 @@ describe('content script bootstrap', () => {
     api.addListener.mockImplementation((cb: Listener) => api.listeners.add(cb));
     api.hasListener.mockImplementation((cb: Listener) => api.listeners.has(cb));
     api.getProvider.mockResolvedValue(provider);
+    api.pageConfig.mockResolvedValue({ enabled: true, iconPack: 'react' });
     const observe = MutationObserver.prototype.observe;
     vi.spyOn(MutationObserver.prototype, 'observe').mockImplementation(
       function (this: MutationObserver, target, options) {
@@ -88,7 +90,66 @@ describe('content script bootstrap', () => {
       globalThis,
       Symbol.for('treeglyph:content-bootstrap:v1')
     );
+    Reflect.deleteProperty(globalThis, Symbol.for('treeglyph:paint-sidebar'));
+    Reflect.deleteProperty(
+      globalThis,
+      Symbol.for('treeglyph:sidebar-document')
+    );
+    document.body.replaceChildren();
     vi.restoreAllMocks();
+  });
+
+  it.each(['contentScriptReady', 'init'])(
+    'recovers a failed sidebar read on %s without reinstalling native observers',
+    async (cmd) => {
+      const scope = globalThis as typeof globalThis & Record<symbol, unknown>;
+      scope[Symbol.for('treeglyph:sidebar-document')] = document;
+      document.body.innerHTML =
+        '<div id="treeglyph-root"><a class="node-item" title="a.py" data-treeglyph-material-type="blob" data-treeglyph-material-filename="a.py"><img class="node-item-icon" data-treeglyph-material-icon src="fallback.svg"></a></div>';
+      const slot = document.querySelector('img')!;
+      api.pageConfig.mockRejectedValueOnce(
+        new Error('settings temporarily unavailable')
+      );
+      await injectBundle();
+      await flush();
+      expect(slot.getAttribute('src')).toBe('fallback.svg');
+      const before = api.getProvider.mock.calls.length;
+      expect(before).toBe(1);
+      message(cmd);
+      await flush();
+      expect(slot.getAttribute('src')).toBe('chrome-extension://test/file.svg');
+      const observersAfter = observers.size;
+      message(cmd);
+      message('contentScriptReady');
+      await flush();
+      expect(observers.size).toBe(observersAfter);
+      expect(api.addConfigListener).toHaveBeenCalledTimes(2);
+      expect(api.getProvider).toHaveBeenCalledTimes(before);
+    }
+  );
+
+  it('coalesces sidebar recoveries arriving during a settings read that then fails', async () => {
+    (globalThis as typeof globalThis & Record<symbol, unknown>)[
+      Symbol.for('treeglyph:sidebar-document')
+    ] = document;
+    let rejectSidebar!: (error: Error) => void;
+    api.pageConfig.mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          rejectSidebar = reject;
+        })
+    );
+    await injectBundle();
+    await flush();
+    expect(api.pageConfig).toHaveBeenCalledTimes(2);
+    message('contentScriptReady');
+    message('init');
+    message('init');
+    expect(api.pageConfig).toHaveBeenCalledTimes(2);
+    rejectSidebar(new Error('settings temporarily unavailable'));
+    await flush();
+    expect(api.pageConfig).toHaveBeenCalledTimes(3);
+    expect(api.addConfigListener).toHaveBeenCalledTimes(2);
   });
 
   it('bootstraps once when popup and background both miss the ready probe', async () => {
@@ -205,9 +266,7 @@ describe('content script bootstrap', () => {
     };
   }
   const status = () =>
-    document.documentElement.getAttribute(
-      'data-treeglyph-icons-status'
-    );
+    document.documentElement.getAttribute('data-treeglyph-icons-status');
 
   it.each(['live', 'missing'])(
     'recovers a synced mapping after unsupported startup with a %s receiver',
@@ -223,9 +282,7 @@ describe('content script bootstrap', () => {
       await flush();
       expect(status()).toBe('active');
       expect(
-        document.documentElement.getAttribute(
-          'data-treeglyph-icons-provider'
-        )
+        document.documentElement.getAttribute('data-treeglyph-icons-provider')
       ).toBe(window.location.host);
       expect(api.executeScript).toHaveBeenCalledTimes(
         receiver === 'missing' ? 2 : 1
@@ -316,17 +373,13 @@ describe('content script bootstrap', () => {
     await injectBundle();
     await flush();
     expect(
-      document.documentElement.getAttribute(
-        'data-treeglyph-icons-status'
-      )
+      document.documentElement.getAttribute('data-treeglyph-icons-status')
     ).toBe('unsupported');
     expect(message('init')).toBeNull();
     await flush();
     expect(api.getProvider).toHaveBeenCalledTimes(2);
     expect(
-      document.documentElement.getAttribute(
-        'data-treeglyph-icons-status'
-      )
+      document.documentElement.getAttribute('data-treeglyph-icons-status')
     ).toBe('active');
     expect(api.addListener).toHaveBeenCalledTimes(1);
     expect(api.initIconSizes).toHaveBeenCalledTimes(1);
@@ -339,16 +392,12 @@ describe('content script bootstrap', () => {
     await injectBundle();
     await flush();
     expect(
-      document.documentElement.getAttribute(
-        'data-treeglyph-icons-status'
-      )
+      document.documentElement.getAttribute('data-treeglyph-icons-status')
     ).toBe('error');
     expect(message('contentScriptReady')).toBe(true);
     await flush();
     expect(
-      document.documentElement.getAttribute(
-        'data-treeglyph-icons-status'
-      )
+      document.documentElement.getAttribute('data-treeglyph-icons-status')
     ).toBe('active');
     expect(api.getProvider).toHaveBeenCalledTimes(2);
     expect(api.addListener).toHaveBeenCalledTimes(1);

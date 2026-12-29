@@ -8,34 +8,61 @@ import { addConfigChangeListener } from './user-config';
 const install = Symbol.for('treeglyph:paint-sidebar');
 const requested = Symbol.for('treeglyph:sidebar-document');
 type Scope = typeof globalThis & {
-  [install]?: () => void;
+  [install]?: (explicit?: boolean) => void;
   [requested]?: Document;
 };
-export function installSidebarPainter() {
+export function installSidebarPainter(explicit = false) {
   const scope = globalThis as Scope;
-  if (!scope[install]) {
-    let started: Document | undefined;
-    scope[install] = () => {
-      if (scope[requested] !== document || started === document) return;
-      started = document;
-      void getResolvedPageConfig()
-        .then((settings) => {
-          if (!settings.enabled) return;
-          const provider = sidebarProvider();
-          observePage(
-            provider,
-            settings.iconPack,
-            settings.fileBindings,
-            settings.folderBindings
-          );
-          addConfigChangeListener('iconPack', () =>
-            replaceAllIcons(provider, 'sidebar')
-          );
-        })
-        .catch(() => {
-          started = undefined;
-        });
+  scope[install] ??= createPainter(scope);
+  scope[install](explicit);
+}
+
+function createPainter(scope: Scope) {
+  let phase: 'idle' | 'pending' | 'disabled' | 'active' = 'idle';
+  let queued: 'ready' | 'explicit' | undefined;
+  let current: Document | undefined;
+
+  function ensure(explicit = false) {
+    if (scope[requested] !== document) return;
+    if (current !== document) {
+      current = document;
+      phase = 'idle';
+      queued = undefined;
+    }
+    if (phase === 'active' || (phase === 'disabled' && !explicit)) return;
+    if (phase === 'pending') {
+      if (explicit) queued = 'explicit';
+      else queued ??= 'ready';
+      return;
+    }
+    phase = 'pending';
+    const target = document;
+    // At most one extra attempt, and only when a recovery signal arrived
+    // during the failed read. A persistent failure cannot retry on its own.
+    const finish = (result: 'idle' | 'disabled' | 'active') => {
+      if (current !== target) return;
+      phase = result;
+      const next = queued;
+      queued = undefined;
+      if (next) ensure(next === 'explicit');
     };
+    void getResolvedPageConfig()
+      .then((settings) => {
+        if (current !== target || target !== document) return;
+        if (!settings.enabled) return finish('disabled');
+        const provider = sidebarProvider();
+        observePage(
+          provider,
+          settings.iconPack,
+          settings.fileBindings,
+          settings.folderBindings
+        );
+        addConfigChangeListener('iconPack', () =>
+          replaceAllIcons(provider, 'sidebar')
+        );
+        finish('active');
+      })
+      .catch(() => finish('idle'));
   }
-  scope[install]();
+  return ensure;
 }

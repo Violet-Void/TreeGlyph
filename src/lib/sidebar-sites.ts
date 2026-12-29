@@ -47,8 +47,23 @@ export function startSidebarMenu() {
   });
   menus.onClicked.addListener(async (info, tab) => {
     if (info.menuItemId !== addId && info.menuItemId !== removeId) return;
+    if (!tab?.id || !tab.url) return;
+    // GitHub is declared statically in the manifest, not registered via the
+    // scripting API. Its menu controls the sidebar mount on the next load.
+    let url: URL;
+    try {
+      url = new URL(tab.url);
+    } catch {
+      return;
+    }
+    if (url.protocol === 'https:' && url.hostname === 'github.com') {
+      await Browser.storage.local.set({
+        treeglyphGithubSidebar: info.menuItemId === addId,
+      });
+      return;
+    }
     const site = sidebarSite(tab?.url);
-    if (!site || !tab?.id) return;
+    if (!site) return;
     if (info.menuItemId === addId) {
       // Request inside the gesture. Do not request all origins or remove a
       // permission shared with a separately configured icon provider.

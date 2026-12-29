@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { chromium, expect, test } from '@playwright/test';
 import type Browser from 'webextension-polyfill';
+import { nativeIcon } from './native-icons';
 
 const bundle = path.resolve(__dirname, '../dist/chrome-edge');
 const src = 'https://github.com/acme/demo/tree/main';
@@ -100,6 +101,9 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
       'components'
     );
     await expect(slot).toHaveAttribute('src', base + '/folder-images.svg');
+    await expect(
+      page.locator(nativeIcon('img[data-treeglyph-icons="icon"]'))
+    ).toHaveCount(0);
     await expect
       .poll(() =>
         slot.evaluate(
@@ -142,10 +146,49 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
     const linked = await nextOptions;
     await expect(linked).toHaveURL(base + '/options.html');
     await expect(linked).toHaveTitle('TreeGlyph');
+    // Seed the canonical-site menu preference in this disposable extension
+    // profile and reload, exactly as the menu promises. Native icons stay on.
+    for (const enabled of [false, true]) {
+      await linked.evaluate(
+        (value) =>
+          (
+            globalThis as typeof globalThis & { chrome: typeof Browser }
+          ).chrome.storage.local.set({ treeglyphGithubSidebar: value }),
+        enabled
+      );
+      await page.reload();
+      await expect(
+        page.locator(
+          nativeIcon('svg[data-treeglyph-icons-filename="sample.py"]')
+        )
+      ).toHaveAttribute('data-treeglyph-icons-iconname', 'python.svg');
+      if (enabled)
+        await expect(slot).toHaveAttribute('src', base + '/folder-images.svg');
+      else await expect(page.locator('#treeglyph-root')).toHaveCount(0);
+    }
+
     expect(
       context.serviceWorkers().map((w) => new URL(w.url()).hostname)
     ).toEqual([new URL(base).hostname]);
   } finally {
     await context.close();
   }
+});
+
+test('an image in the sidebar is valid but a native GitHub image replacement is caught', async ({
+  page,
+}) => {
+  await page.setContent(
+    '<main><svg data-treeglyph-icons="icon"></svg></main><div id="treeglyph-root"><img data-treeglyph-icons="icon"></div>'
+  );
+  const forbidden = page.locator(
+    nativeIcon('img[data-treeglyph-icons="icon"]')
+  );
+  await expect(page.locator('img[data-treeglyph-icons="icon"]')).toHaveCount(1); // Old, over-broad assertion fails here.
+  await expect(forbidden).toHaveCount(0);
+  // Negative control: simulate an incorrect native SVG replacement.
+  await page.setContent(
+    '<main><img data-treeglyph-icons="icon"></main><div id="treeglyph-root"><img data-treeglyph-icons="icon"></div>'
+  );
+  await expect(forbidden).toHaveCount(1);
 });

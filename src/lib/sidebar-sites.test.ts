@@ -5,6 +5,7 @@ import { sidebarSite, startSidebarMenu } from './sidebar-sites';
 vi.mock('webextension-polyfill', () => ({
   default: {
     contextMenus: { create: vi.fn(), onClicked: { addListener: vi.fn() } },
+    storage: { local: { set: vi.fn() } },
     runtime: { onInstalled: { addListener: vi.fn() } },
     permissions: {
       request: vi.fn(),
@@ -43,6 +44,17 @@ describe('independent sidebar site registrations', () => {
       info: { menuItemId: string },
       tab: { id: number; url: string }
     ) => Promise<void>;
+    const canonical = { id: 1, url: 'https://github.com/acme/demo' };
+    await click({ menuItemId: 'treeglyph-sidebar-disable' }, canonical);
+    await click({ menuItemId: 'treeglyph-sidebar-enable' }, canonical);
+    expect(vi.mocked(Browser.storage.local.set).mock.calls).toEqual([
+      [{ treeglyphGithubSidebar: false }],
+      [{ treeglyphGithubSidebar: true }],
+    ]);
+    expect(Browser.permissions.request).not.toHaveBeenCalled();
+    expect(
+      Browser.scripting.getRegisteredContentScripts
+    ).not.toHaveBeenCalled();
     const tab = { id: 1, url: 'https://example.test/repo' };
     const site = sidebarSite(tab.url)!;
     vi.mocked(Browser.permissions.request).mockResolvedValueOnce(false);

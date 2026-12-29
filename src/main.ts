@@ -84,6 +84,13 @@ const startInit = (explicit = false) => {
     });
 };
 
+// A native observer may already be active while the independent sidebar
+// settings read failed. Readiness and explicit recovery reach both owners.
+function ensurePainters(explicit = false) {
+  installSidebarPainter(explicit);
+  startInit(explicit);
+}
+
 type Handlers = {
   init: () => void;
   contentScriptReady: () => true;
@@ -91,9 +98,9 @@ type Handlers = {
 };
 
 const handlers: Handlers = {
-  init: () => startInit(true),
+  init: () => ensurePainters(true),
   contentScriptReady: () => {
-    startInit();
+    ensurePainters();
     return true;
   },
   guessProvider: (possibilities: Possibilities): string | null => {
@@ -159,11 +166,10 @@ function bootstrap() {
       event.addListener(listener);
       attached = true;
     }
-    startInit();
+    ensurePainters();
   };
   ensure();
   scope[bootstrapKey] = { document, ensure };
 }
 
-installSidebarPainter();
 bootstrap();

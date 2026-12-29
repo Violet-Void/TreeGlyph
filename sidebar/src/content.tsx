@@ -54,7 +54,8 @@ const TreeGlyphMountedEventType = 'TREEGLYPH_MOUNTED_EVENT'
 const requested = Symbol.for('treeglyph:sidebar-document')
 const painter = Symbol.for('treeglyph:paint-sidebar')
 const scope = globalThis as typeof globalThis & { [requested]?: Document; [painter]?: () => void }
-if (platformName && scope[requested] !== document) {
+function mountSidebar() {
+  if (!platformName || scope[requested] === document) return
   scope[requested] = document
   scope[painter]?.()
   Promise.resolve()
@@ -81,4 +82,18 @@ if (platformName && scope[requested] !== document) {
           .then(() => document.dispatchEvent(new CustomEvent(TreeGlyphExclusiveEventType)))
       }
     })
+}
+
+// The GitHub menu cannot unregister a manifest-declared content script. Honor
+// its local preference before mounting any tree, styles, or sidebar painter.
+// If storage is unavailable, do not bypass an opt-out by guessing the value.
+if (location.protocol === 'https:' && location.hostname === 'github.com') {
+  void browser.storage.local.get({ treeglyphGithubSidebar: true }).then(
+    config => {
+      if (config.treeglyphGithubSidebar !== false) mountSidebar()
+    },
+    () => undefined,
+  )
+} else {
+  mountSidebar()
 }

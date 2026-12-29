@@ -1,5 +1,6 @@
-import { test, expect, chromium, type BrowserContext } from '@playwright/test';
+import { type BrowserContext, chromium, expect, test } from '@playwright/test';
 import path from 'path';
+import { nativeIcon } from './native-icons';
 
 const extensionPath = path.resolve(__dirname, '..', 'dist', 'chrome-edge');
 
@@ -31,23 +32,27 @@ test.describe('GitHub icon replacement', () => {
 
     // Wait for at least one icon to be replaced
     await page
-      .locator('[data-treeglyph-icons="icon"]')
+      .locator(nativeIcon('[data-treeglyph-icons="icon"]'))
       .first()
       .waitFor({ state: 'attached', timeout: 15000 });
 
     // Check that multiple icons have been replaced
     const replacedIcons = await page
-      .locator('[data-treeglyph-icons="icon"]')
+      .locator(nativeIcon('[data-treeglyph-icons="icon"]'))
       .count();
     expect(replacedIcons).toBeGreaterThan(5);
 
     // Verify specific known files have correct icons
     await expect(
-      page.locator('[data-treeglyph-icons-filename="tsconfig.json"]').first()
+      page
+        .locator(nativeIcon('[data-treeglyph-icons-filename="tsconfig.json"]'))
+        .first()
     ).toBeAttached();
 
     await expect(
-      page.locator('[data-treeglyph-icons-filename="package.json"]').first()
+      page
+        .locator(nativeIcon('[data-treeglyph-icons-filename="package.json"]'))
+        .first()
     ).toBeAttached();
 
     await page.close();
@@ -61,14 +66,14 @@ test.describe('GitHub icon replacement', () => {
     );
 
     await page
-      .locator('[data-treeglyph-icons="icon"]')
+      .locator(nativeIcon('[data-treeglyph-icons="icon"]'))
       .first()
       .waitFor({ state: 'attached', timeout: 15000 });
 
     // Check that the src folder has a material icon with background-image
-    const srcIcon = page.locator(
-      '[data-treeglyph-icons-filename="src"]'
-    ).first();
+    const srcIcon = page
+      .locator(nativeIcon('[data-treeglyph-icons-filename="src"]'))
+      .first();
     await expect(srcIcon).toBeAttached();
 
     const bgImage = await srcIcon.evaluate(
@@ -87,19 +92,19 @@ test.describe('GitHub icon replacement', () => {
     );
 
     await page
-      .locator('[data-treeglyph-icons="icon"]')
+      .locator(nativeIcon('[data-treeglyph-icons="icon"]'))
       .first()
       .waitFor({ state: 'attached', timeout: 15000 });
 
-    // Ensure no <img> elements from the extension exist in the tree view
+    // No native GitHub SVG may be replaced by an IMG. TreeGlyph itself uses IMG slots.
     const treeImgs = await page
-      .locator('img[data-treeglyph-icons="icon"]')
+      .locator(nativeIcon('img[data-treeglyph-icons="icon"]'))
       .count();
     expect(treeImgs).toBe(0);
 
     // Ensure SVGs have background-image set
     const bgImage = await page
-      .locator('svg[data-treeglyph-icons="icon"]')
+      .locator(nativeIcon('svg[data-treeglyph-icons="icon"]'))
       .first()
       .evaluate((el) => (el as HTMLElement).style.backgroundImage);
     expect(bgImage).toContain('url(');
@@ -115,14 +120,14 @@ test.describe('GitHub icon replacement', () => {
     );
 
     await page
-      .locator('[data-treeglyph-icons="icon"]')
+      .locator(nativeIcon('[data-treeglyph-icons="icon"]'))
       .first()
       .waitFor({ state: 'attached', timeout: 15000 });
 
     // Find any collapsed folder and click to expand it
-    const collapsedFolder = page.locator(
-      '[role="treeitem"][aria-expanded="false"]'
-    ).first();
+    const collapsedFolder = page
+      .locator('[role="treeitem"][aria-expanded="false"]')
+      .first();
 
     if ((await collapsedFolder.count()) > 0) {
       await collapsedFolder.click();
@@ -131,7 +136,7 @@ test.describe('GitHub icon replacement', () => {
 
       // Look for any open folder icon
       const openIcons = page.locator(
-        '[data-treeglyph-icons-iconname*="-open.svg"]'
+        nativeIcon('[data-treeglyph-icons-iconname*="-open.svg"]')
       );
       const count = await openIcons.count();
       expect(count).toBeGreaterThanOrEqual(1);
