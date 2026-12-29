@@ -47,7 +47,9 @@
     "lint": "biome lint src e2e scripts && npm --prefix sidebar run lint",
     "check": "npm run lint && npm run typecheck && npm test && npm run build && npm run check:bundles",
     "precheck-type-safety": "node scripts/icon-list.mjs",
-    "pretest:icons": "node scripts/icon-list.mjs"
+    "pretest:icons": "node scripts/icon-list.mjs",
+    "dev:browser": "node scripts/dev-browser.mjs",
+    "test:dev-browser": "node --test scripts/tests/dev-browser.test.mjs"
   },
   "allowScripts": {
     "esbuild@0.28.2": true

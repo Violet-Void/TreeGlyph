@@ -35,3 +35,15 @@ The E2E smoke test uses a new temporary profile and synthetic GitHub/API respons
 - Chromium managed settings retain the existing `fileIconBindings` / `folderIconBindings` object keys. Set policy for **TreeGlyph’s actual extension ID**, not one of the source extensions. User bindings take precedence.
 - One root package owns the public manifest, worker, popup, options and browser builds. `sidebar/` is an internal React/webpack component with its own locked dependencies so its React version does not affect the options UI. It has no installable manifest and no separate background. No sibling checkouts are needed to build.
 - The sidebar ships VSCode and native themes as alternatives to its default Material theme. See [source snapshots](licenses/SOURCES.md) and [third-party notices](licenses/THIRD-PARTY-NOTICES.md) for provenance and icon licenses.
+
+## See changes in the browser
+
+From this repository run `npm run dev:browser`. It builds TreeGlyph, starts the normal file watcher, opens a **separate Chromium window** with just the unpacked extension, and shows its local settings page. Navigate to a repository in that window to see the file tree and icons, or choose the initial page explicitly:
+
+```sh
+npm run dev:browser -- --url https://github.com/OWNER/REPO
+```
+
+After an edit the terminal reports a rebuild. In the **preview window**, open `chrome://extensions`, enable Developer mode if needed, click **Reload** on TreeGlyph, then refresh the repository tab. Builds are automatic; the extension reload is deliberately manual.
+
+Close the preview browser or press Ctrl-C in its terminal to stop the watcher and discard its temporary profile. It does not use or change your normal browser profile, sign-in or extensions. The launcher uses an already-installed Playwright Chromium or system Chromium; set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to an absolute executable path if needed. No browser is installed automatically. `--offline` opens local settings and blocks HTTP(S); `--headless` is available for smoke tests. Run `npm run test:dev-browser` for the real local, headless launcher and cleanup check.

@@ -33,6 +33,8 @@ function build() {
   child.on('close', (code, signal) => {
     child = undefined;
     if (closing) return;
+    if (code === 0 && process.connected)
+      process.send?.({ type: 'treeglyph-build-complete' }, () => {});
     if (once) {
       process.exitCode = code ?? 1;
       return;
@@ -67,11 +69,23 @@ if (!once) {
       })
     );
   const stop = () => {
+    if (closing) return;
     closing = true;
+    if (process.connected) process.disconnect();
     clearTimeout(timer);
     for (const w of watchers) w.close();
-    child?.kill('SIGTERM');
+    const active = child;
+    if (active) {
+      active.kill('SIGTERM');
+      const timer = setTimeout(() => {
+        if (active.exitCode === null && active.signalCode === null)
+          active.kill('SIGKILL');
+      }, 4000);
+      timer.unref();
+      active.once('close', () => clearTimeout(timer));
+    }
   };
+  if (typeof process.send === 'function') process.once('disconnect', stop);
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
   console.log(
