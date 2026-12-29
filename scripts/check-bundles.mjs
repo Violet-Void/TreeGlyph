@@ -20,6 +20,21 @@ for (const target of ["chrome-edge", "firefox", "safari"]) {
   )
   assert.equal(m.name, "TreeGlyph")
   assert.equal(m.version, pkg.version)
+  const notice = await fs.readFile(
+    path.join(dir, "licenses/THIRD-PARTY-NOTICES.md"),
+    "utf8",
+  )
+  const themeNotice = notice
+    .split(/\r?\n/)
+    .find((line) => line.startsWith("- [Material Icon Theme]("))
+  assert(
+    themeNotice?.includes(
+      "npm version `" + pkg.dependencies["material-icon-theme"] + "`",
+    ),
+    target +
+      ": Material Icon Theme notice does not match the pinned dependency",
+  )
+
   assert.equal(m.manifest_version, 3)
   assert(!m.key && !m.update_url && !m.externally_connectable)
   assert(

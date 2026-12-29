@@ -62,13 +62,17 @@ const repoPages: PageCase[] = [
   },
   {
     name: 'commit page',
-    url: `https://github.com/${liveFixture.slug}/commit/8adccd9`,
+    get url() {
+      return `https://github.com/${liveFixture.slug}/commit/${liveFixture.commit}`
+    },
     expect: 'mounted',
     // Commit pages render the commit subject in the branch slot
     // (getCurrentBranch falls through to getCommitTitle for commits).
-    // Asserts the literal subject from a known stable commit so a
+    // Asserts the subject of the operator's selected fixture commit so a
     // regression in the commit-title extraction surfaces here.
-    branchText: 'test: support persistent browser profile for signed-in e2e runs',
+    get branchText() {
+      return liveFixture.commitSubject
+    },
   },
 ]
 
@@ -82,6 +86,7 @@ test.describe('drift: page matrix', () => {
     test(`${c.expect === 'mounted' ? 'mounts' : 'absent'} on ${c.name}`, async ({
       extensionPage,
     }) => {
+      const expectedBranch = c.branchText // validate fixture inputs before a live navigation
       await extensionPage.goto(testURL([c.url] as unknown as TemplateStringsArray), {
         timeout: 20000,
       })
@@ -98,8 +103,8 @@ test.describe('drift: page matrix', () => {
       // non-empty (catches meta resolution returning null). If the case
       // has a literal expectation, also assert the exact text.
       const branchLocator = extensionPage.locator(selectors.treeglyph.branchName)
-      if (c.branchText !== undefined) {
-        await expect(branchLocator, `${c.name}: branch-name text`).toHaveText(c.branchText, {
+      if (expectedBranch !== undefined) {
+        await expect(branchLocator, `${c.name}: branch-name text`).toHaveText(expectedBranch, {
           timeout: 10000,
         })
       } else {

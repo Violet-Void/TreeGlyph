@@ -107,7 +107,9 @@ const probes: Probe[] = [
   // resolves to exactly one on either page.
   {
     label: 'commits embedded JSON exists on commit page',
-    url: `https://github.com/${liveFixture.slug}/commit/8adccd9`,
+    get url() {
+      return `https://github.com/${liveFixture.slug}/commit/${liveFixture.commit}`
+    },
     selector:
       'react-app[app-name="repo"] script[type="application/json"][data-target="react-app.embeddedData"], ' +
       'react-app[app-name="commits"] script[type="application/json"][data-target="react-app.embeddedData"]',

@@ -1,6 +1,6 @@
 # Sidebar browser tests
 
-TreeGlyph's default tests use disposable profiles and synthetic traffic at the repository root. The optional sidebar suite exercises real GitHub UI; it requires `TREEGLYPH_LIVE_E2E=1` and an explicitly supplied disposable profile for signed-in tests. It does not provision OAuth tokens or change GitHub Feature Previews automatically. Historical paired-extension and account maintenance tooling is not part of TreeGlyph.
+TreeGlyph's default tests use disposable profiles and synthetic traffic at the repository root. The optional sidebar suite exercises real GitHub UI; it requires `TREEGLYPH_LIVE_E2E=1` and an explicitly supplied disposable profile for signed-in tests. The commit-page probes use the fixture repository’s own `TREEGLYPH_LIVE_FIXTURE_COMMIT` and `TREEGLYPH_LIVE_FIXTURE_COMMIT_SUBJECT`. It does not provision OAuth tokens or change GitHub Feature Previews automatically. Historical paired-extension and account maintenance tooling is not part of TreeGlyph.
 
 ## Writing specs: user flows first, script only when essential
 

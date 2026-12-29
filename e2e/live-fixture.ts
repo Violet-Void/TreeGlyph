@@ -12,4 +12,20 @@ export const liveFixture = {
       );
     return slug;
   },
+  get commit(): string {
+    const sha = process.env.TREEGLYPH_LIVE_FIXTURE_COMMIT || '';
+    if (!/^[0-9a-f]{40}$/i.test(sha))
+      throw Error(
+        'Set TREEGLYPH_LIVE_FIXTURE_COMMIT to a full commit SHA from the selected fixture repository.'
+      );
+    return sha.toLowerCase();
+  },
+  get commitSubject(): string {
+    const subject = process.env.TREEGLYPH_LIVE_FIXTURE_COMMIT_SUBJECT || '';
+    if (!subject.trim() || /[\r\n]/.test(subject))
+      throw Error(
+        'Set TREEGLYPH_LIVE_FIXTURE_COMMIT_SUBJECT to the selected commit’s actual one-line subject.'
+      );
+    return subject.trim();
+  },
 };

@@ -18,10 +18,15 @@ module.exports = function buildSidebar(output, options) {
     check: CheckIcon,
     x: XIcon,
   })) {
-    fs.writeFileSync(
-      path.join(options.cssIcons, name + '-16.svg'),
-      renderToStaticMarkup(React.createElement(Icon, { size: 16 })),
-    )
+    const markup = renderToStaticMarkup(React.createElement(Icon, { size: 16 }))
+    const rootTag = markup.match(/^<svg\b[^>]*>/)?.[0]
+    if (!rootTag) throw new Error('Expected an SVG for ' + name)
+    // React's HTML markup can omit xmlns on inline SVG, but CSS data URLs
+    // are standalone image documents, not children of an HTML document.
+    const image = /\sxmlns=/.test(rootTag)
+      ? markup
+      : markup.replace(/^<svg\b/, '<svg xmlns="http://www.w3.org/2000/svg"')
+    fs.writeFileSync(path.join(options.cssIcons, name + '-16.svg'), image)
   }
   const compiler = webpack({
     context: root,

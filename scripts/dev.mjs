@@ -5,13 +5,14 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const once = process.argv.includes('--once');
-const dirs = ['src', 'sidebar/src', 'scripts'];
-const files = [
-  'package.json',
-  'sidebar/package.json',
-  'sidebar/build.cjs',
-  'sidebar/.swcrc',
-];
+const dirs = ['src', 'sidebar/src', 'scripts', 'sidebar/icons', 'licenses'];
+const files = new Map([
+  ['', new Set(['LICENSE', 'package.json', 'tsconfig.json'])],
+  [
+    'sidebar',
+    new Set(['package.json', 'build.cjs', '.swcrc', 'tsconfig.json']),
+  ],
+]);
 let child;
 let queued = false;
 let timer;
@@ -57,8 +58,14 @@ if (!once) {
         if (file) change(name + '/' + String(file).split(path.sep).join('/'));
       })
     );
-  for (const name of files)
-    watchers.push(fs.watch(path.join(root, name), () => change(name)));
+  // Watch containing directories: editors often replace an entire file on save.
+  for (const [dir, names] of files)
+    watchers.push(
+      fs.watch(path.join(root, dir), (_, file) => {
+        if (file && names.has(String(file)))
+          change(path.posix.join(dir, String(file)));
+      })
+    );
   const stop = () => {
     closing = true;
     clearTimeout(timer);

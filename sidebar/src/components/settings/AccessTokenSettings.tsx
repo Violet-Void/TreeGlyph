@@ -54,17 +54,23 @@ export function AccessTokenSettings() {
       title={
         <>
           Access Token{' '}
-          <a
-            href="https://docs.github.com/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens"
-            title="A token is required to access private repositories or bypass API rate limits"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            (?)
-          </a>
+          {location.origin === 'https://github.com' && (
+            <a
+              href="https://docs.github.com/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens"
+              title="A token is required to access private repositories or bypass API rate limits"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              (?)
+            </a>
+          )}
         </>
       }
     >
+      <Text as="p">
+        Use only a token issued by <strong>{location.host}</strong> for this repository. Never paste
+        a token from another host.
+      </Text>
       {sidebarState === 'getting-access-token' ? (
         <Box display="inline-flex" alignItems="center" sx={{ gap: 2 }}>
           <Spinner size="small" />
