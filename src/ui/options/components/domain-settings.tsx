@@ -2,6 +2,7 @@ import { Box, Button, Paper, Typography } from '@mui/material';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import {
   clearConfig,
+  clearDisplayOverrides,
   type DisplaySetting,
   displaySettings,
   setConfig,
@@ -53,9 +54,7 @@ export function DomainSettings({
       const reportFailure = beginWrite('reset');
       const attemptsAtStart = { ...latestWrite.current };
       try {
-        await clearConfig('iconSize', domain.name);
-        await clearConfig('iconPack', domain.name);
-        await clearConfig('extEnabled', domain.name);
+        await clearDisplayOverrides(domain.name);
         await clearConfig('fileIconBindings', domain.name);
         await clearConfig('folderIconBindings', domain.name);
         // Supersede failed or pending saves only if no newer edit has started.

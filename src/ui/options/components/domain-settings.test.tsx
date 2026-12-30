@@ -6,12 +6,15 @@ import { DomainSettings } from './domain-settings';
 
 type Changes = Record<string, { newValue?: unknown }>;
 type Listener = (changes: Changes, areaName: string) => void;
-const { values, listeners, readDelay, writeDelay } = vi.hoisted(() => ({
-  writeDelay: new Map<string, Promise<void>>(),
-  readDelay: { promise: undefined as Promise<void> | undefined },
-  values: {} as Record<string, unknown>,
-  listeners: new Set<Listener>(),
-}));
+const { values, listeners, readDelay, writeDelay, removeAck } = vi.hoisted(
+  () => ({
+    writeDelay: new Map<string, Promise<void>>(),
+    removeAck: new Map<string, Promise<void>>(),
+    readDelay: { promise: undefined as Promise<void> | undefined },
+    values: {} as Record<string, unknown>,
+    listeners: new Set<Listener>(),
+  })
+);
 
 vi.mock('webextension-polyfill', () => ({
   default: {
@@ -43,6 +46,9 @@ vi.mock('webextension-polyfill', () => ({
             delete values[key];
             for (const listener of listeners) listener({ [key]: {} }, 'sync');
           }
+          // Underlying storage changes immediately; only its response is delayed.
+          for (const key of [keys].flat())
+            if (removeAck.has(key)) await removeAck.get(key);
         },
       },
       onChanged: {
@@ -78,6 +84,7 @@ beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   readDelay.promise = undefined;
   writeDelay.clear();
+  removeAck.clear();
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
@@ -387,6 +394,44 @@ describe('options per-domain inheritance', () => {
     await act(async () => {
       reset();
     });
+    expect(within(container).queryByRole('alert')).toBeNull();
+  });
+
+  it('keeps a later pack choice when an earlier reset has not acknowledged its first removal', async () => {
+    vi.stubGlobal('navigator', {
+      userAgent: navigator.userAgent,
+      locks: { request: (_name: string, run: () => Promise<void>) => run() },
+    });
+    const packKey = `${domain}:iconPack`;
+    const sizeKey = `${domain}:iconSize`;
+    values[sizeKey] = 'sm';
+    values[packKey] = 'angular';
+    let acknowledge!: () => void;
+    removeAck.set(
+      sizeKey,
+      new Promise<void>((resolve) => {
+        acknowledge = resolve;
+      })
+    );
+    await render();
+    await act(async () => {
+      window.dispatchEvent(new CustomEvent('RESET_ALL_DOMAINS'));
+    });
+    expect(values[sizeKey]).toBeUndefined();
+    await act(async () =>
+      fireEvent.mouseDown(
+        within(container).getByRole('combobox', { name: 'Icon Pack' }),
+        { button: 0 }
+      )
+    );
+    await act(async () =>
+      fireEvent.click(
+        within(document.body).getByRole('option', { name: 'Vue' })
+      )
+    );
+    expect(values[packKey]).toBe('vue');
+    await act(async () => acknowledge());
+    expect(values[packKey]).toBe('vue');
     expect(within(container).queryByRole('alert')).toBeNull();
   });
 

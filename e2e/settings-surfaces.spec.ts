@@ -73,6 +73,15 @@ test('global popup controls work on extension pages and Options previews the eff
     await expect(
       popup.getByRole('group', { name: /^Settings for / })
     ).toHaveCount(0);
+    // A short popup has one scroll owner; a wheel gesture over its settings
+    // must reach the footer, without switching the pointer to a second rail.
+    await popup.setViewportSize({ width: 352, height: 300 });
+    const footer = popup.getByRole('link', { name: 'Help and credits' });
+    await expect(footer).not.toBeInViewport();
+    await popup.mouse.move(120, 160);
+    await popup.mouse.wheel(0, 1500);
+    await expect(footer).toBeInViewport({ ratio: 1 });
+    await popup.setViewportSize({ width: 352, height: 580 });
     const visibility = defaults.getByRole('checkbox', { name: 'Enable icons' });
     await expect(visibility).toBeChecked();
     await visibility.click();

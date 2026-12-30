@@ -75,10 +75,9 @@ function SettingsPopup() {
   return (
     <Box
       sx={{
+        // Let the browser size its toolbar and scroll the document. An inner
+        // scroll box can hide the last controls on a short display.
         width: '22rem',
-        // The toolbar's viewport is sized from this content, not vice versa.
-        maxHeight: 580,
-        overflowY: 'auto',
         color: 'text.primary',
         bgcolor: 'background.default',
         p: 1.5,

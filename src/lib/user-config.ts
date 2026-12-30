@@ -54,6 +54,11 @@ export const setConfig = <T extends keyof UserConfig>(
     [`${domain}:${configName}`]: value,
   });
 
+// Submit all display removals as one storage operation at reset time; a new
+// edit must not be erased by the continuation of an older, partial reset.
+export const clearDisplayOverrides = (domain: string) =>
+  Browser.storage.sync.remove(displaySettings.map((key) => `${domain}:${key}`));
+
 export const clearConfig = (
   configName: keyof UserConfig,
   domain = window.location.hostname
