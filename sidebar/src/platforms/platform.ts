@@ -29,6 +29,7 @@ export type Platform = {
   // deferral (when false, TreeGlyph does not collapse for the native tree).
   isSideBarCollapsedByNativeFileTree?(deferToNativeFileTree?: boolean | null): boolean
   markNativeCodeTreeParts?(): () => void
+  dockInNativeCodeColumn?(panel: HTMLElement, onDock: (docked: boolean) => void): () => void
   shouldExpandAll?(): boolean
   getCurrentPath(branchName: string): string[] | null
   setOAuth(code: string): Promise<string | null>

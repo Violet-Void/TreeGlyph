@@ -1,6 +1,7 @@
 import { SimpleConfigFieldCheckbox } from 'components/settings/SimpleConfigField/Checkbox'
 import { useConfigs } from 'containers/ConfigsContext'
 import React, { useRef, useState } from 'react'
+import { platform } from 'platforms'
 import { SelectInput } from 'components/Inputs/SelectInput'
 import { appearanceStore, useAppearance } from 'containers/Theme'
 import { appearanceLabels, appearanceOptions } from '../../../../src/shared/appearance'
@@ -61,6 +62,13 @@ export function SidebarSettings() {
           },
         ]}
       />
+      {platform.dockInNativeCodeColumn && (
+        <SimpleConfigFieldCheckbox field={{
+          key: 'useNativeCodeColumn',
+          label: 'Use GitHub’s file column (experimental)',
+          tooltip: 'Fit the open panel inside GitHub’s visible file-tree column. Elsewhere, use your normal sidebar placement.',
+        }} />
+      )}
       <SimpleConfigFieldCheckbox
         field={{
           key: 'intelligentToggle',

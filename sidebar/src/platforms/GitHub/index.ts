@@ -192,6 +192,7 @@ export const GitHub: Platform = {
     )
   },
   markNativeCodeTreeParts: DOMHelper.markNativeCodeTreeParts,
+  dockInNativeCodeColumn: DOMHelper.dockInNativeCodeColumn,
   shouldExpandAll() {
     return Boolean(URLHelper.isInPullPage() || URLHelper.isInCommitPage())
   },

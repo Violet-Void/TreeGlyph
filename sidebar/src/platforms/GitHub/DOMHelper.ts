@@ -519,3 +519,101 @@ export function getPRDiffTotalStat() {
     removed,
   }
 }
+
+// GitHub owns both split panes, their state, and their resize handle. Anchor
+// our existing themed mount to the visible tree rectangle without moving or
+// reparenting React-owned DOM or clicking GitHub's controls.
+export function dockInNativeCodeColumn(panel: HTMLElement, onDock: (docked: boolean) => void) {
+  const page = document.documentElement
+  const root = panel.closest('#treeglyph-root')
+  const sourceAttr = 'data-treeglyph-column-source'
+  const panelAttr = 'data-treeglyph-column-panel'
+  const pageAttr = 'data-treeglyph-column-docked'
+  let source: HTMLElement | null = null
+  let observed: (HTMLElement | null)[] = []
+  let lastBounds = ''
+  let frame = 0
+
+  function release() {
+    if (!source) return
+    source.removeAttribute(sourceAttr)
+    source = null
+    panel.removeAttribute(panelAttr)
+    page.removeAttribute(pageAttr)
+    for (const key of ['left', 'top', 'width', 'height'])
+      panel.style.removeProperty('--treeglyph-column-' + key)
+    lastBounds = ''
+    onDock(false)
+  }
+  function update() {
+    frame = 0
+    const tree = document.getElementById('repos-file-tree')
+    const column = document.getElementById('repos-file-tree-sidebar')
+    const content = document.getElementById('repos-split-pane-content')
+    const elements = [tree, column, content, document.body]
+    if (elements.some((el, i) => observed[i] !== el)) {
+      observed = elements
+      resize.disconnect()
+      for (const el of observed) if (el) resize.observe(el)
+    }
+    const route = location.pathname.split('/')[3]
+    const shell = column?.closest('react-app')
+    if ((route && route !== 'tree' && route !== 'blob') || !tree || !column || !content ||
+      !column.contains(tree) || !column.parentElement?.contains(content) ||
+      !shell?.matches(codeShell) || content.closest('react-app') !== shell || tree.closest('react-app') !== shell ||
+      tree.closest(prTree) ||
+      tree.closest('[hidden],[inert],[aria-hidden="true"]') || getComputedStyle(tree).visibility !== 'visible')
+      return release()
+    const c = column.getBoundingClientRect()
+    const code = content.getBoundingClientRect()
+    const rect = tree.getBoundingClientRect()
+    // A mobile slide-over may have real dimensions but reserves no column.
+    if (!c.width || !code.width || !(c.right <= code.left + 1 || code.right <= c.left + 1))
+      return release()
+    const left = Math.max(0, c.left, rect.left)
+    const right = Math.min(page.clientWidth, c.right, rect.right)
+    const top = Math.max(0, c.top, rect.top)
+    const bottom = Math.min(page.clientHeight, c.bottom, rect.bottom)
+    if (!rect.height || right <= left || bottom <= top) return release()
+    if (source !== tree) {
+      source?.removeAttribute(sourceAttr)
+      source = tree
+      source.setAttribute(sourceAttr, '')
+      page.setAttribute(pageAttr, '')
+      panel.setAttribute(panelAttr, '')
+      onDock(true)
+    }
+    const bounds = [left, top, right - left, bottom - top]
+    const signature = bounds.join(',')
+    if (signature !== lastBounds) {
+      lastBounds = signature
+      ;['left', 'top', 'width', 'height'].forEach((key, index) =>
+        panel.style.setProperty('--treeglyph-column-' + key, bounds[index] + 'px'))
+    }
+  }
+  function schedule() {
+    if (!frame) frame = requestAnimationFrame(update)
+  }
+  const resize = new ResizeObserver(schedule)
+  const mutations = new MutationObserver(records => {
+    // Widget changes (virtualized rows, our own coordinates) are irrelevant.
+    if (records.some(record => !root?.contains(record.target))) schedule()
+  })
+  mutations.observe(document, { subtree: true, childList: true, attributes: true,
+    attributeFilter: ['id', 'class', 'style', 'hidden', 'inert', 'aria-hidden', 'app-name', 'data-target'] })
+  window.addEventListener('resize', schedule)
+  document.addEventListener('scroll', schedule, { capture: true, passive: true })
+  document.addEventListener('turbo:load', schedule)
+  window.addEventListener('popstate', schedule)
+  update()
+  return () => {
+    mutations.disconnect()
+    resize.disconnect()
+    window.removeEventListener('resize', schedule)
+    document.removeEventListener('scroll', schedule, true)
+    document.removeEventListener('turbo:load', schedule)
+    window.removeEventListener('popstate', schedule)
+    cancelAnimationFrame(frame)
+    release()
+  }
+}

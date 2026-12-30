@@ -35,6 +35,16 @@ For a local install or ZIP handoff, run `npm run bundle` after source changes. T
 For a one-shot development smoke build use `npm run dev -- --once`. Sidebar and icon settings keep separate React major versions and npm locks; root scripts manage both. The sidebar pins compatible React 18 typings and four patched dependency versions. Its package version tracks internal storage-schema migrations; only the root version identifies the installable extension. Optional live tests require `TREEGLYPH_LIVE_E2E=1` and an explicitly chosen `TREEGLYPH_LIVE_FIXTURE_REPO=owner/repo` with the expected fixture files/branches/PRs. Commit-page drift probes also read `TREEGLYPH_LIVE_FIXTURE_COMMIT` (the full 40-character SHA of a commit in that repository) and `TREEGLYPH_LIVE_FIXTURE_COMMIT_SUBJECT` (its actual subject, e.g. from `git show -s --format=%s <sha>`). Any subject works; these checks verify display, not a title format. The default tests never need that repository.
 The E2E smoke test uses a new temporary profile and synthetic GitHub/API responses. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to an available Chromium binary or use Playwright’s Chromium. The Chromium build is also the Edge target. On a Mac, run `npm run package-safari` after building to create a local Xcode wrapper. No release, upload, remote account, or installed browser profile is required for the local build.
 
+### Experimental GitHub file column
+
+In the file tree's gear, enable **Use GitHub’s file column (experimental)** to
+fit the open TreeGlyph panel inside GitHub’s existing code-view file column.
+The inset panel follows GitHub’s width and scroll position, without overlaying
+the source, adding another gutter or changing GitHub’s saved pane preference.
+Collapse TreeGlyph to see the original Files pane again. Pages without a visible
+side-by-side code tree (including PRs and mobile drawers) keep your normal
+sidebar placement. The existing right-floating layout remains the default.
+
 ## Features and permissions
 
 - The sidebar starts enabled on HTTPS GitHub. Its toolbar action context menu can disable it there or enable it again without changing native icons. On a supported enterprise, Gitea or Gitee site the same menu requests a site grant. Reload after changing it. The icon engine also supports GitLab, Bitbucket, Azure and other existing providers. Map a custom icon provider from the popup. A site grant for icons alone does **not** enable the sidebar. Neither control removes the other component’s grant.

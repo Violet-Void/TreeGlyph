@@ -102,12 +102,22 @@ export function SideBar() {
 
   const panelRef = useRef<HTMLDivElement>(null)
   const collapsed = Boolean(error || !shouldExpand)
+  const preferColumn = Boolean(configContext.value.useNativeCodeColumn && platform.dockInNativeCodeColumn)
+  const [docked, setDocked] = useState(false)
+  const state = useLoadedContext(SideBarStateContext).value
   useLayoutEffect(() => {
     // During float exit the panel is still painted, but must immediately
     // leave the keyboard/accessibility tree and give the native UI back.
     if (panelRef.current) panelRef.current.inert = collapsed
-    if (!collapsed) return platform.markNativeCodeTreeParts?.()
-  }, [collapsed])
+    if (!collapsed && !preferColumn) return platform.markNativeCodeTreeParts?.()
+  }, [collapsed, preferColumn])
+  // Reserve only GitHub's space even while loading; CSS hands over visibility
+  // when the usable explorer actually exists. Keep the ordinary auth recovery UI.
+  const readyForColumn = preferColumn && !collapsed && state !== 'error-due-to-auth'
+  useLayoutEffect(() => {
+    if (readyForColumn && panelRef.current)
+      return platform.dockInNativeCodeColumn?.(panelRef.current, setDocked)
+  }, [readyForColumn])
 
   const gearRef = useRef<HTMLButtonElement>(null)
   const treeRef = useRef<HTMLDivElement>(null)
@@ -127,7 +137,7 @@ export function SideBar() {
   return (
     <Theme>
       <ToggleShowButtonWrapper
-        shouldExpand={shouldExpand}
+        shouldExpand={shouldExpand && (!docked || state === 'tree-rendered')}
         setShouldExpand={setShouldExpand}
         toggleShowSideBar={toggleShowSideBar}
         showCollapseHint={showCollapseHint}
@@ -140,15 +150,15 @@ export function SideBar() {
             className={cx(
               'treeglyph-side-bar-body-wrapper',
               `toggle-mode-${sidebarToggleMode}`,
-              `placement-${placement}`,
+              `placement-${docked ? 'left' : placement}`,
               { collapsed },
             )}
             onMouseLeave={() => {
               if (blockLeaveRef.current) return
-              if (sidebarToggleMode === 'float') setShouldExpand(false)
+              if (sidebarToggleMode === 'float' && !docked) setShouldExpand(false)
             }}
           >
-            {features.resize && placement === 'right' && (
+            {features.resize && !docked && placement === 'right' && (
               <SideBarResizeHandler onResizeStateChange={onResizeStateChange} />
             )}
             <div className={'treeglyph-side-bar-body'}>
@@ -156,14 +166,14 @@ export function SideBar() {
                 <div ref={treeRef} className={'treeglyph-side-bar-content'}>
                   <div className={'header'}>
                     <div className={'side-bar-position-controls'}>
-                      {sidebarToggleMode === 'persistent' && (
+                      {(docked || sidebarToggleMode === 'persistent') && (
                         <RoundIconButton
                           icon={CollapsePanelIcon}
                           aria-label={formatWithShortcut('Collapse sidebar', shortcut)}
                           onClick={toggleShowSideBar}
                         />
                       )}
-                      {platformName !== 'Gitee' && (
+                      {!docked && platformName !== 'Gitee' && (
                         <RoundIconButton
                           icon={PinIcon}
                           aria-label={'Toggle sidebar dock mode between float and persistent'}
@@ -184,7 +194,7 @@ export function SideBar() {
                   </div>
                   <IIFC>
                     {() => {
-                      switch (useLoadedContext(SideBarStateContext).value) {
+                      switch (state) {
                         case 'getting-access-token':
                           return <LoadingIndicator text={'Getting access token...'} />
                         case 'after-getting-access-token':
@@ -209,7 +219,7 @@ export function SideBar() {
                 toggleShowSettings={toggleSettings}
               />
             </div>
-            {features.resize && placement === 'left' && (
+            {features.resize && !docked && placement === 'left' && (
               <SideBarResizeHandler onResizeStateChange={onResizeStateChange} />
             )}
           </div>

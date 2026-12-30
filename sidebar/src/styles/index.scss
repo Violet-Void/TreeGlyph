@@ -43,7 +43,7 @@ $minimal-z-index: max(
 html {
   --treeglyph-panel-gap: clamp(8px, 1vw, 14px);
   --treeglyph-reserved-width: calc(var(--treeglyph-width, 260px) + 2 * var(--treeglyph-panel-gap));
-  &[data-with-treeglyph-spacing='left'] {
+  &:not([data-treeglyph-column-docked])[data-with-treeglyph-spacing='left'] {
     body,
   .AppHeader deferred-side-panel div[data-modal-dialog-overlay] // side panel opened via clicking github top-left icon in global navigation mode
     {
@@ -53,7 +53,7 @@ html {
     }
   }
 
-  &[data-with-treeglyph-spacing='right'] {
+  &:not([data-treeglyph-column-docked])[data-with-treeglyph-spacing='right'] {
     body,
     .AppHeader deferred-side-panel div[data-modal-dialog-overlay] {
       @media screen and (min-width: 640px) {
@@ -224,6 +224,17 @@ html {
     &.placement-left { left: var(--treeglyph-panel-gap); }
     &.placement-left .treeglyph-collapse-panel-icon { transform: scaleX(-1); }
     &.placement-right { right: var(--treeglyph-panel-gap); }
+    // Only the verified, visible split is measured. The native resizer owns
+    // its width; our rounded panel floats inside, with no second gutter.
+    &[data-treeglyph-column-panel] {
+      &:not(:has(.file-explorer)) { visibility: hidden; pointer-events: none; }
+      left: calc(var(--treeglyph-column-left) + var(--treeglyph-panel-gap));
+      right: auto;
+      top: calc(var(--treeglyph-column-top) + var(--treeglyph-panel-gap));
+      bottom: auto;
+      width: max(0px, calc(var(--treeglyph-column-width) - 2 * var(--treeglyph-panel-gap)));
+      height: max(0px, calc(var(--treeglyph-column-height) - 2 * var(--treeglyph-panel-gap)));
+    }
     &.collapsed { visibility: hidden; pointer-events: none; }
     &.toggle-mode-persistent.collapsed { display: none; }
     &.toggle-mode-float {

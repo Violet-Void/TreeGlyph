@@ -23,6 +23,7 @@ export type Config = {
   pjaxMode: 'native' | 'pjax-api'
   showDiffInText: boolean
   sidebarPlacement: 'left' | 'right'
+  useNativeCodeColumn: boolean
   neverShowSidebarAutoCollapseHint: boolean
   deferToNativeFileTree: boolean | null // null: replace the code tree, defer to PR review navigation
   __showInspector?: boolean
@@ -50,6 +51,7 @@ enum configKeys {
   pjaxMode = 'pjaxMode',
   showDiffInText = 'showDiffInText',
   sidebarPlacement = 'sidebarPlacement',
+  useNativeCodeColumn = 'useNativeCodeColumn',
   neverShowSidebarAutoCollapseHint = 'neverShowSidebarAutoCollapseHint',
   deferToNativeFileTree = 'deferToNativeFileTree',
   __showInspector = '__showInspector',
@@ -79,6 +81,7 @@ export const getDefaultConfigs: () => Config = () => ({
   pjaxMode: platformName === 'GitHub' ? 'native' : 'pjax-api', // use native on GitHub
   showDiffInText: false,
   sidebarPlacement: 'right',
+  useNativeCodeColumn: false,
   neverShowSidebarAutoCollapseHint: false,
   deferToNativeFileTree: null,
 })
