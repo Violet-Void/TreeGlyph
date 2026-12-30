@@ -1,6 +1,11 @@
 import { Box, Button, Paper, Typography } from '@mui/material';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { clearConfig, type DisplaySetting, setConfig } from '@/lib/user-config';
+import {
+  clearConfig,
+  type DisplaySetting,
+  displaySettings,
+  setConfig,
+} from '@/lib/user-config';
 import { Domain } from '@/models';
 import { DomainSettingsControls } from '../../shared/domain-settings-controls';
 import { PackPreview } from '../../shared/pack-preview';
@@ -45,12 +50,22 @@ export function DomainSettings({
     if (domain.isDefault || reservedHost) return;
     const resetAll = async () => {
       const reportFailure = beginWrite('reset');
+      const attemptsAtStart = { ...latestWrite.current };
       try {
         await clearConfig('iconSize', domain.name);
         await clearConfig('iconPack', domain.name);
         await clearConfig('extEnabled', domain.name);
         await clearConfig('fileIconBindings', domain.name);
         await clearConfig('folderIconBindings', domain.name);
+        // Supersede failed or pending saves only if no newer edit has started.
+        for (const field of displaySettings) {
+          if (
+            attemptsAtStart[field] !== undefined &&
+            attemptsAtStart[field] === latestWrite.current[field]
+          ) {
+            beginWrite(field);
+          }
+        }
       } catch {
         reportFailure();
       }

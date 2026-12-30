@@ -3,6 +3,7 @@ dist/
 out/
 .treeglyph-build/
 src/icon-list.json
+src/pack-previews.json
 test-results/
 playwright-report/
 coverage/

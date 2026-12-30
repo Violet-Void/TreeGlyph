@@ -76,8 +76,8 @@ function SettingsPopup() {
     <Box
       sx={{
         width: '22rem',
-        maxWidth: '100vw',
-        maxHeight: 'min(580px, 100vh)',
+        // The toolbar's viewport is sized from this content, not vice versa.
+        maxHeight: 580,
         overflowY: 'auto',
         color: 'text.primary',
         bgcolor: 'background.default',

@@ -1,5 +1,8 @@
 import path from 'node:path';
 import { chromium, expect, test } from '@playwright/test';
+import type Browser from 'webextension-polyfill';
+
+type ExtensionPage = typeof globalThis & { chrome: typeof Browser };
 
 const bundle = path.resolve(__dirname, '../dist/chrome-edge');
 
@@ -24,6 +27,33 @@ test('global popup controls work on extension pages and Options previews the eff
     const base = worker.url().split('/').slice(0, 3).join('/');
     const options = await context.newPage();
     await options.goto(base + '/options.html');
+    // A normal tab has a predefined viewport. Ask Chrome to size its toolbar
+    // popup from the extension content, as it does when clicking the icon.
+    await options.bringToFront();
+    await options.evaluate(() =>
+      (globalThis as ExtensionPage).chrome.action.openPopup()
+    );
+    await expect
+      .poll(() =>
+        options.evaluate(() => {
+          const view = (globalThis as ExtensionPage).chrome.extension.getViews({
+            type: 'popup',
+          })[0];
+          return Boolean(
+            view?.document.querySelector(
+              '[aria-label="Settings for default"]'
+            ) &&
+              view.innerWidth >= 320 &&
+              view.innerHeight >= 300
+          );
+        })
+      )
+      .toBe(true);
+    await options.evaluate(() =>
+      (globalThis as ExtensionPage).chrome.extension
+        .getViews({ type: 'popup' })[0]
+        ?.close()
+    );
     const popup = await context.newPage();
     await popup.setViewportSize({ width: 352, height: 580 });
     // Opening the extension page in a temporary browser tab is deliberately

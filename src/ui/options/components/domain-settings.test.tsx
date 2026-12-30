@@ -38,9 +38,11 @@ vi.mock('webextension-polyfill', () => ({
           );
           for (const listener of listeners) listener(changes, 'sync');
         },
-        remove: async (key: string) => {
-          delete values[key];
-          for (const listener of listeners) listener({ [key]: {} }, 'sync');
+        remove: async (keys: string | string[]) => {
+          for (const key of [keys].flat()) {
+            delete values[key];
+            for (const listener of listeners) listener({ [key]: {} }, 'sync');
+          }
         },
       },
       onChanged: {
@@ -334,6 +336,55 @@ describe('options per-domain inheritance', () => {
     writeDelay.delete(`${domain}:extEnabled`);
     await act(async () => fireEvent.click(checkbox()));
     expect(checkbox().checked).toBe(false);
+    expect(within(container).queryByRole('alert')).toBeNull();
+  });
+
+  it('a successful reset supersedes earlier failures but not a later edit', async () => {
+    let finishReset!: () => void;
+    const finalClear = new Promise<void>((resolve) => {
+      finishReset = resolve;
+    });
+    // Pause the final binding clear so a new edit can arrive during reset.
+    vi.stubGlobal(
+      'navigator',
+      Object.create(navigator, {
+        locks: {
+          value: {
+            request: async (name: string, run: () => Promise<void>) => {
+              if (name.endsWith(':folderIconBindings')) await finalClear;
+              return run();
+            },
+          },
+        },
+      })
+    );
+    const failedEdit = async () => {
+      let reject!: (err: Error) => void;
+      writeDelay.set(
+        `${domain}:extEnabled`,
+        new Promise<void>((_, fail) => {
+          reject = fail;
+        })
+      );
+      await act(async () => fireEvent.click(checkbox()));
+      await act(async () => reject(new Error('save failed')));
+      expect(within(container).getByRole('alert')).toBeTruthy();
+    };
+    const reset = () =>
+      window.dispatchEvent(new CustomEvent('RESET_ALL_DOMAINS'));
+    values[`${domain}:folderIconBindings`] = { old: 'folder-db' };
+    await render();
+    await failedEdit();
+    await act(async () => {
+      reset();
+    });
+    await failedEdit();
+    await act(async () => finishReset());
+    expect(values[`${domain}:folderIconBindings`]).toBeUndefined();
+    expect(within(container).getByRole('alert')).toBeTruthy();
+    await act(async () => {
+      reset();
+    });
     expect(within(container).queryByRole('alert')).toBeNull();
   });
 
