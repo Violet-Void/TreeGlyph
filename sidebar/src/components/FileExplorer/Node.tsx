@@ -1,3 +1,5 @@
+import { useTheme } from '@primer/react'
+import { TreeChevron } from 'components/TreeChevron'
 import { useConfigs } from 'containers/ConfigsContext'
 import { platform } from 'platforms'
 import React, { useMemo, useRef } from 'react'
@@ -58,6 +60,7 @@ export const Node = React.memo(function Node({
       className={cx(`node-item`, { focused, disabled: node.accessDenied, expanded, compact })}
       style={{ ...style, paddingLeft: `${10 + (compact ? 10 : 20) * depth}px` }}
       title={node.path}
+      aria-expanded={node.type === 'tree' ? expanded : undefined}
       data-treeglyph-material-filename={materialFileName}
       data-treeglyph-material-type={materialIconEnabled ? node.type : undefined}
       data-treeglyph-material-expanded={materialIconEnabled ? String(expanded) : undefined}
@@ -95,6 +98,7 @@ const NodeItemIcon = React.memo(function NodeItemIcon({
   loading?: boolean
 }) {
   const { icons } = useConfigs().value
+  const { resolvedColorScheme } = useTheme()
 
   const src = useMemo(
     () => (node.type === 'tree' ? getFolderIconURL(node, open) : getFileIconURL(node)),
@@ -102,19 +106,20 @@ const NodeItemIcon = React.memo(function NodeItemIcon({
   )
   const iconType = useMemo(() => getIconType(node), [node])
 
-  if (icons === 'native') return <Icon type={iconType} />
+  const disclosure = node.type === 'tree' ? (
+    <span className="node-item-disclosure" aria-hidden="true">
+      {loading ? <Icon type="loading" /> : <TreeChevron />}
+    </span>
+  ) : null
+  if (icons === 'native') return disclosure || <Icon type={iconType} />
   return (
     <>
-      <Icon
-        className={'node-item-type-icon'}
-        placeholder={node.type !== 'tree'}
-        type={loading ? 'loading' : iconType}
-      />
+      {disclosure || <span className="node-item-disclosure" aria-hidden="true" />}
       {node.type === 'commit' ? (
         <Icon type={iconType} />
       ) : (
         <img
-          key={icons}
+          key={icons === 'material' ? icons + resolvedColorScheme : icons}
           alt={node.name}
           className={cx('node-item-icon', { dim: icons === 'dim' })}
           data-treeglyph-material-icon={icons === 'material' ? 'true' : undefined}

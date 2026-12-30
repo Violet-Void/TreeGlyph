@@ -194,6 +194,7 @@ html {
     box-shadow: 0 8px 32px rgb(0 0 0 / 14%), 0 2px 6px rgb(0 0 0 / 7%);
 
     &.placement-left { left: var(--treeglyph-panel-gap); }
+    &.placement-left .treeglyph-collapse-panel-icon { transform: scaleX(-1); }
     &.placement-right { right: var(--treeglyph-panel-gap); }
     &.collapsed { visibility: hidden; pointer-events: none; }
     &.toggle-mode-persistent.collapsed { display: none; }
@@ -407,7 +408,7 @@ html {
           cursor: pointer;
           white-space: nowrap;
           transition: padding 0.3s ease; // on toggle expansion in search results
-          color: var(--color-accent-fg);
+          color: var(--color-fg-default);
 
           // Hover and keyboard selection distinguish rows without a grid of rules.
           border: 0;
@@ -422,22 +423,24 @@ html {
             margin-right: 6px;
           }
 
-          &-type-icon {
-            margin-right: 4px;
-            width: 16px;
-            // not specify height here, it'll break vertical alignment
+          &-disclosure {
+            display: inline-flex;
+            width: 14px;
+            justify-content: center;
+            align-items: center;
+            margin-right: 5px;
+            vertical-align: middle;
+            color: var(--color-fg-muted);
 
-            .octicon.ChevronRight {
-              // smooth rotation animation
-              transition: transform 0.3s ease;
-            }
-
-            & + .octicon-wrapper,
-            & + .node-item-icon {
-              margin-right: 6px;
-            }
+            .treeglyph-chevron { display: block; flex: none; }
+            & + .octicon-wrapper, & + .node-item-icon { margin-right: 6px; }
           }
 
+          &:is(:hover, :focus-visible, .focused) .node-item-disclosure { color: var(--color-fg-default); }
+          &[aria-expanded='true'] .node-item-disclosure .treeglyph-chevron { transform: rotate(90deg); }
+          @media (prefers-reduced-motion: no-preference) {
+            .node-item-disclosure .treeglyph-chevron { transition: transform 110ms ease-out; }
+          }
           &-icon {
             @include icon-size();
             object-fit: contain;
@@ -447,11 +450,6 @@ html {
             &.dim {
               filter: sepia(1) hue-rotate(180deg);
             }
-          }
-
-          // folder icon rotate when expand
-          &.expanded .octicon.ChevronRight {
-            transform: rotate(90deg);
           }
 
           .node-item-label {

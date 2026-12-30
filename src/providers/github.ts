@@ -265,10 +265,10 @@ export default function github(): Provider {
 // to the rest of a custom host.
 export function sidebarProvider(): Provider {
   const provider = github();
+  // The sidebar and host are independent surfaces. The sidebar replaces its
+  // Material image slots on palette changes, just as on icon-mode changes.
   const readTheme = () =>
-    document.documentElement.hasAttribute('data-color-mode')
-      ? provider.getIsLightTheme()
-      : !!window.matchMedia?.('(prefers-color-scheme: light)').matches;
+    document.getElementById('treeglyph-root')?.dataset.treeglyphScheme?.startsWith('light') ?? false;
   return {
     ...provider,
     name: 'treeglyph-sidebar',
@@ -285,7 +285,6 @@ export function sidebarProvider(): Provider {
     filePaths: {
       context: () => null,
       fromRow: githubFilePath,
-      watchTheme: (refresh) => watchGithubTheme(refresh, readTheme),
     },
   };
 }

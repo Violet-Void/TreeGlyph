@@ -9,7 +9,10 @@ import { checkPageState, PageState } from './page-state';
 
 const browser = vi.hoisted(() => ({
   permissions: { contains: vi.fn(), request: vi.fn() },
-  storage: { sync: { get: vi.fn() } },
+  storage: {
+    sync: { get: vi.fn() },
+    onChanged: { addListener: vi.fn(), removeListener: vi.fn() },
+  },
   scripting: {
     getRegisteredContentScripts: vi.fn(),
     registerContentScripts: vi.fn(),

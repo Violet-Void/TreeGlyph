@@ -1,6 +1,9 @@
 import { SimpleConfigFieldCheckbox } from 'components/settings/SimpleConfigField/Checkbox'
 import { useConfigs } from 'containers/ConfigsContext'
-import React from 'react'
+import React, { useState } from 'react'
+import { SelectInput } from 'components/Inputs/SelectInput'
+import { appearanceStore, useAppearance } from 'containers/Theme'
+import { appearanceOptions } from '../../../../src/shared/appearance'
 import { subIO } from 'utils/general'
 import { KeyboardShortcutSetting } from './KeyboardShortcutSetting'
 import { SettingsSection } from './SettingsSection'
@@ -9,8 +12,24 @@ import { SimpleConfigFieldSelect } from './SimpleConfigField/SelectInput'
 export function SidebarSettings() {
   const { sidebarToggleMode } = useConfigs().value
 
+  const appearance = useAppearance()
+  const [failedToSave, setFailedToSave] = useState(false)
   return (
     <SettingsSection title={'Sidebar'}>
+      <SelectInput
+        label="TreeGlyph appearance"
+        value={appearance}
+        onChange={value => {
+          setFailedToSave(false)
+          void appearanceStore.set(value).catch(() => setFailedToSave(true))
+        }}
+        options={appearanceOptions.map(key => ({
+          key,
+          value: key,
+          label: key === 'system' ? 'Follow system' : key === 'dark' ? 'Dark' : 'Light',
+        }))}
+      />
+      {failedToSave && <span role="alert">Could not save your appearance. Try again.</span>}
       <KeyboardShortcutSetting
         label={'Keyboard shortcut for toggle sidebar'}
         {...subIO(useConfigs(), 'shortcut')}

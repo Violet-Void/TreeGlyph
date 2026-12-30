@@ -1,4 +1,4 @@
-import { ChevronDownIcon } from '@primer/octicons-react'
+import { BackChevron } from 'components/TreeChevron'
 import { Box } from '@primer/react'
 import { RoundIconButton } from 'components/RoundIconButton'
 import { ReloadContext } from 'containers/ReloadContext'
@@ -62,8 +62,7 @@ export function SettingsBarContent({ toggleShow }: { toggleShow: () => void }) {
           aria-label="Close settings"
           onClick={toggleShow}
           size="medium"
-          iconSize={20}
-          icon={ChevronDownIcon}
+          icon={BackChevron}
           color="fg.default"
         />
       </div>

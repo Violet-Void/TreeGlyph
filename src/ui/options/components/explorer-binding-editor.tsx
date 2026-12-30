@@ -1,5 +1,4 @@
 import { CssBaseline } from '@mui/material';
-import { ThemeProvider } from '@mui/material/styles';
 import { useEffect, useMemo, useState } from 'react';
 import { type ExplorerBinding, explorerDomain } from '@/lib/explorer-binding';
 import {
@@ -7,7 +6,7 @@ import {
   resetExplorerSetting,
   saveBindingChanges,
 } from '@/lib/icon-binding-config';
-import { theme } from '@/ui/shared/theme';
+import { TreeGlyphTheme } from '@/ui/shared/theme';
 import { getListOfFileIcons, getListOfFolderIcons } from '../api/icons';
 import { IconPreview } from './icon-settings/icon-preview';
 
@@ -93,8 +92,8 @@ export function ExplorerBindingEditor({ target }: { target: ExplorerBinding }) {
       ? initial?.currentValue
       : icon;
   return (
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
+    <TreeGlyphTheme>
+      <CssBaseline enableColorScheme />
       <main className='icon-workbench'>
         <header className='picker-heading'>
           <div>
@@ -253,6 +252,6 @@ export function ExplorerBindingEditor({ target }: { target: ExplorerBinding }) {
           </>
         )}
       </main>
-    </ThemeProvider>
+    </TreeGlyphTheme>
   );
 }

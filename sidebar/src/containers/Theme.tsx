@@ -1,8 +1,10 @@
 import primitives from '@primer/primitives'
-import { BaseStyles, ThemeProvider } from '@primer/react'
+import { BaseStyles, ThemeProvider, useTheme } from '@primer/react'
 import theme from '@primer/react/lib-esm/theme'
 import { PropsWithChildren } from 'common'
-import React, { useEffect, useState } from 'react'
+import React, { useLayoutEffect, useSyncExternalStore } from 'react'
+import { insertMountPoint } from 'utils/DOMHelper'
+import { createAppearanceStore } from '../../../src/shared/appearance'
 
 // Temporary color fix for out-of-date embedded @primer/primitives in @primer/react
 // The `*_tritanopia` themes are actually not bundled within @primer/react@35.2.2
@@ -20,40 +22,54 @@ const validColorSchemes = Object.keys(fixedTheme.colorSchemes) as EnumString<
   keyof (typeof primitives)['colors']
 >[]
 
-const colorModeMap: Record<string, 'night' | 'day'> = {
-  dark: 'night',
-  light: 'day',
+export const appearanceStore = createAppearanceStore(() => browser.storage)
+
+export function useAppearance() {
+  return useSyncExternalStore(appearanceStore.subscribe, appearanceStore.snapshot)
 }
 
-const getPreferenceFromDOM = () => {
-  // <html lang="en" data-color-mode="auto" data-light-theme="light" data-dark-theme="dark" ...
-  // <html lang="en" data-color-mode="light" data-light-theme="light" data-dark-theme="dark" ...
-  // <html lang="en" data-color-mode="dark" data-light-theme="light" data-dark-theme="dark" ...
-  const { colorMode, lightTheme, darkTheme } = document.documentElement.dataset
-
-  return {
-    colorMode: (colorMode && colorModeMap[colorMode]) || 'auto',
-    dayScheme: lightTheme && validColorSchemes.includes(lightTheme) ? lightTheme : 'light',
-    nightScheme: darkTheme && validColorSchemes.includes(darkTheme) ? darkTheme : 'dark',
-  } as const
+// The reveal handle is a portal into a sibling of the sidebar's React mount.
+// Paint their common extension-owned root, never the surrounding site's html.
+function Palette({ children }: PropsWithChildren) {
+  const { resolvedColorScheme = 'dark' } = useTheme()
+  useLayoutEffect(() => {
+    const target = insertMountPoint()
+    target.dataset.treeglyphScheme = resolvedColorScheme
+    return () => { delete target.dataset.treeglyphScheme }
+  }, [resolvedColorScheme])
+  return <BaseStyles>{children}</BaseStyles>
 }
 
-function useThemePreference() {
-  const [prefer, setPrefer] = useState(getPreferenceFromDOM)
-  useEffect(() => {
-    const match = window.matchMedia('(prefers-color-scheme: dark)')
-    const update = () => setPrefer(getPreferenceFromDOM)
-    match.addEventListener('change', update)
-    return () => match.removeEventListener('change', update)
-  }, [])
-  return prefer
+function subscribePalette(notify: () => void) {
+  const observer = new MutationObserver(notify)
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-light-theme', 'data-dark-theme'],
+  })
+  return () => observer.disconnect()
+}
+
+function getPalettePair() {
+  const { lightTheme, darkTheme } = document.documentElement.dataset
+  // Only accept palette names supported by this bundled Primer version.
+  const day = validColorSchemes.find(name => name === lightTheme && name.startsWith('light')) || 'light'
+  const night = validColorSchemes.find(name => name === darkTheme && name.startsWith('dark')) || 'dark'
+  return day + ':' + night
 }
 
 export function Theme({ children }: PropsWithChildren) {
-  const themePreference = useThemePreference()
+  const mode = useAppearance()
+  // The chosen mode is ours, but a change to the matching accessibility
+  // palette on GitHub (e.g. high contrast) still reaches Primer and our CSS.
+  const [dayScheme, nightScheme] = useSyncExternalStore(subscribePalette, getPalettePair).split(':')
   return (
-    <ThemeProvider {...themePreference} theme={fixedTheme}>
-      <BaseStyles>{children}</BaseStyles>
+    <ThemeProvider
+      colorMode={mode === 'system' ? 'auto' : mode === 'dark' ? 'night' : 'day'}
+      dayScheme={dayScheme}
+      nightScheme={nightScheme}
+      theme={fixedTheme}
+    >
+      <Palette>{children}</Palette>
     </ThemeProvider>
   )
 }

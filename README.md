@@ -2,6 +2,10 @@
 
 TreeGlyph puts a navigable repository sidebar and a configurable file-icon theme in **one browser extension**. Install one build, not a sidebar plus a companion.
 
+TreeGlyph starts dark without changing the site's theme. Choose **TreeGlyph appearance**
+in the sidebar gear or extension settings to use Light or Follow system instead.
+The choice applies to TreeGlyph's sidebar, popup, icon picker and settings.
+
 ## Load the local build
 
 In Chromium or Edge, open the extensions page, enable developer mode, click **Load unpacked**, and select **`dist/chrome-edge`**. Reload a repository page. The TreeGlyph handle opens a floating panel on the right by default. A saved left-side preference still wins. While TreeGlyph’s own tree is open and available, the GitHub code-view tree gets out of the way; closing TreeGlyph restores GitHub’s original state. Auto-expand leaves a visible GitHub pull-request review tree in place; you can open TreeGlyph manually or override the preference in Settings. Its gear controls navigation, search, folder compression and the sidebar theme; **Open TreeGlyph icon settings** opens the same extension’s icon options. The toolbar popup controls the current site’s icons, sizes, pack and file/folder bindings. For a GitHub name override, use the sidebar gear → **Open TreeGlyph icon settings** → **GitHub icon picker**. The host file listing stays free of TreeGlyph action buttons. A compressed row such as `src/components` keeps its full visible label but resolves its icon from `components`.

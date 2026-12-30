@@ -116,6 +116,11 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
         '.react-directory-filename-column [data-treeglyph-icons-filename="sample.py"]'
       )
     ).toHaveAttribute('data-treeglyph-icons-iconname', 'python.svg');
+    const chevron = folder.locator('.node-item-disclosure svg');
+    await expect(folder).toHaveAttribute('aria-expanded', 'false');
+    await expect(chevron).toHaveAttribute('aria-hidden', 'true');
+    await expect(chevron).toHaveCSS('stroke-linecap', 'round');
+    await expect(chevron).toHaveCSS('transform', 'none');
     await folder.click();
     await expect(slot).toHaveAttribute('src', base + '/folder-images-open.svg');
     await expect(
@@ -123,6 +128,13 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
         '#treeglyph-root .node-item[title="src/components/Button.tsx"]'
       )
     ).toBeVisible();
+    await expect(folder).toHaveAttribute('aria-expanded', 'true');
+    await expect(chevron).toHaveCSS('transform', 'matrix(0, 1, -1, 0, 0, 0)');
+    await page.keyboard.press('ArrowLeft');
+    await expect(folder).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('ArrowRight');
+    await expect(folder).toHaveAttribute('aria-expanded', 'true');
+    await expect(slot).toHaveAttribute('src', base + '/folder-images-open.svg');
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await page.keyboard.press('Alt+k');
     await expect(page.getByRole('textbox', { name: 'Search files' })).toBeFocused();
@@ -296,19 +308,17 @@ test('a usable inset panel replaces only the native code tree, never the listing
     expect(box.radius).toBeGreaterThan(0);
     expect(box.shadow).not.toBe('none');
     const surface = panel.locator('.treeglyph-side-bar-body');
-    const lightSurface = await surface.evaluate(
-      (el) => getComputedStyle(el).backgroundColor
-    );
-    // Theme changes are driven by GitHub document attributes in production.
-    await page.locator('html').evaluate((el) => {
-      el.setAttribute('data-dark-theme', 'dark');
-      el.setAttribute('data-color-mode', 'dark');
-    });
-    await expect
-      .poll(() =>
-        surface.evaluate((el) => getComputedStyle(el).backgroundColor)
-      )
-      .not.toBe(lightSurface);
+    const root = page.locator('#treeglyph-root');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect(root).toHaveAttribute('data-treeglyph-scheme', 'dark');
+    await expect(surface).toHaveCSS('background-color', 'rgb(22, 27, 34)');
+    await expect(page.locator('html')).toHaveAttribute('data-color-mode', 'light');
+    await expect(options.locator('html')).toHaveAttribute('data-treeglyph-scheme', 'dark');
+    // Simulate GitHub changing its accessible dark palette, not its selected mode.
+    await page.locator('html').evaluate((el) => { el.dataset.darkTheme = 'dark_high_contrast'; });
+    await expect(root).toHaveAttribute('data-treeglyph-scheme', 'dark_high_contrast');
+    await page.locator('html').evaluate((el) => { delete el.dataset.darkTheme; });
+    await expect(root).toHaveAttribute('data-treeglyph-scheme', 'dark');
     await expect(native).toBeHidden();
     // Keep an actual open pinned panel while exercising settings and resize.
     await panel
@@ -323,6 +333,18 @@ test('a usable inset panel replaces only the native code tree, never the listing
     await expect(
       page.getByRole('button', { name: 'Close settings' })
     ).toBeFocused();
+    const appearance = page.getByLabel('TreeGlyph appearance', { exact: true });
+    const optionsAppearance = options.getByLabel('TreeGlyph appearance', { exact: true });
+    await expect(appearance).toHaveValue('dark');
+    await appearance.selectOption('system');
+    await expect(root).toHaveAttribute('data-treeglyph-scheme', 'light');
+    await expect(optionsAppearance).toHaveValue('system');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect(root).toHaveAttribute('data-treeglyph-scheme', 'dark');
+    await optionsAppearance.selectOption('light');
+    await expect(appearance).toHaveValue('light');
+    await expect(surface).toHaveCSS('background-color', 'rgb(246, 248, 250)');
+    await expect(page.locator('html')).toHaveAttribute('data-color-mode', 'light');
     await page
       .getByLabel('Sidebar placement', { exact: true })
       .selectOption('left');
@@ -338,6 +360,7 @@ test('a usable inset panel replaces only the native code tree, never the listing
     await expect(cog).toBeInViewport();
     await page.reload();
     await expect(panel).toHaveClass(/placement-left/); // saved explicit placement survives
+    await expect(root).toHaveAttribute('data-treeglyph-scheme', 'light'); // saved, even with a dark OS
     await expect(panel.locator('.node-item').first()).toBeVisible();
     await expect(native).toBeHidden();
     await panel
@@ -386,6 +409,48 @@ test('a usable inset panel replaces only the native code tree, never the listing
     await expect(page.locator('#treeglyph-root')).toHaveCount(0);
   } finally {
     allowTree();
+    await context.close();
+  }
+});
+
+test('TreeGlyph extension surfaces honor a previous page preference and the shared saved choice', async () => {
+  const context = await chromium.launchPersistentContext('', {
+    channel: 'chromium',
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
+    args: [
+      '--no-proxy-server', '--disable-sync', '--disable-background-networking',
+      '--host-resolver-rules=MAP * ~NOTFOUND',
+      '--disable-extensions-except=' + bundle, '--load-extension=' + bundle,
+    ],
+    colorScheme: 'light',
+  });
+  try {
+    const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+    const base = worker.url().split('/').slice(0, 3).join('/');
+    const options = await context.newPage();
+    await options.goto(base + '/options.html');
+    const choice = options.getByLabel('TreeGlyph appearance', {exact: true});
+    await expect(choice).toHaveValue('dark');
+    // Simulate a saved preference from the previous extension pages only.
+    await options.evaluate(() => localStorage.setItem('mui-mode', 'system'));
+    await options.reload();
+    await expect(choice).toHaveValue('system');
+    await expect(options.locator('html')).toHaveCSS('color-scheme', 'light');
+    const picker = await context.newPage();
+    await picker.goto(base + '/options.html#pick=file&name=README.md');
+    const popup = await context.newPage();
+    await popup.goto(base + '/settings-popup.html');
+    for (const mode of ['dark', 'light'] as const) {
+      await choice.selectOption(mode);
+      for (const tab of [options, popup, picker]) {
+        await expect(tab.locator('html')).toHaveAttribute('data-treeglyph-scheme', mode);
+        await expect(tab.locator('html')).toHaveCSS('color-scheme', mode);
+      }
+      await expect(picker.locator('body')).toHaveCSS('color-scheme', mode);
+      await picker.reload();
+      await expect(picker.locator('html')).toHaveAttribute('data-treeglyph-scheme', mode);
+    }
+  } finally {
     await context.close();
   }
 });

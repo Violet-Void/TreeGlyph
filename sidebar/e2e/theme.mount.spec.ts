@@ -1,70 +1,20 @@
 import { liveFixture } from '../../e2e/live-fixture'
 import { expect, test } from './fixtures'
 import { testURL } from './testURL'
-import { sleep } from './utils'
 
-/**
- * TreeGlyph reads `data-color-mode` from the document once at mount and
- * passes it to @primer/react's ThemeProvider. Per the project owner:
- * theme tracking is mount-time only — there's no live recomputation
- * on theme change after mount.
- *
- * GitHub respects `data-color-mode="auto"` (the default) by deferring
- * to the OS preference via `prefers-color-scheme`. Playwright's
- * `emulateMedia` controls that, giving us a deterministic way to
- * exercise both branches of the theme code path.
- *
- * We don't pin to specific colors (those couple to Primer's palette
- * and break on refactor). Instead we assert that the computed text
- * color of the same TreeGlyph element actually differs between the two
- * modes — that's the contract that matters: theme tracking does
- * something measurable at mount.
- */
-
-async function captureTreeGlyphThemeSignature(
-  extensionPage: import('@playwright/test').Page,
-  scheme: 'light' | 'dark',
-) {
-  await extensionPage.emulateMedia({ colorScheme: scheme })
-  await extensionPage.goto(testURL`https://github.com/${liveFixture.slug}/tree/develop`)
-  await sleep(2500)
-  return extensionPage.evaluate(() => {
-    const sb = document.querySelector('.treeglyph-side-bar')
-    if (!sb) return null
-    // Sample a few descendants that ThemeProvider's CSS variables touch.
-    // Take the first one with a non-transparent background — that's a
-    // surface element whose colors come from the theme.
-    const themed = Array.from(sb.querySelectorAll('*'))
-      .map(e => getComputedStyle(e))
-      .find(s => s.backgroundColor && s.backgroundColor !== 'rgba(0, 0, 0, 0)')
-    return {
-      sidebarColor: getComputedStyle(sb).color,
-      surfaceBg: themed?.backgroundColor ?? null,
-      surfaceColor: themed?.color ?? null,
-    }
-  })
-}
-
-test.describe('theme: on-mount tracking', () => {
-  test('TreeGlyph renders differently in dark vs light system theme', async ({ extensionPage }) => {
-    const light = await captureTreeGlyphThemeSignature(extensionPage, 'light')
-    const dark = await captureTreeGlyphThemeSignature(extensionPage, 'dark')
-
-    expect(light, 'light mount captured').not.toBeNull()
-    expect(dark, 'dark mount captured').not.toBeNull()
-    expect(light!.surfaceBg, 'light has a themed surface').not.toBeNull()
-    expect(dark!.surfaceBg, 'dark has a themed surface').not.toBeNull()
-
-    // The real assertion: at least one of the captured properties must
-    // differ between the two themes. Asserts theme tracking is wired,
-    // without coupling to specific RGB values.
-    const anyDiff =
-      light!.sidebarColor !== dark!.sidebarColor ||
-      light!.surfaceBg !== dark!.surfaceBg ||
-      light!.surfaceColor !== dark!.surfaceColor
-    expect(
-      anyDiff,
-      `theme tracking produced no observable difference: light=${JSON.stringify(light)} dark=${JSON.stringify(dark)}`,
-    ).toBe(true)
-  })
+// This optional fixture may already have an explicit appearance preference.
+// Don't replace it in a real test profile. The offline suite exercises a clean
+// install, real settings changes, persistence and live OS/media transitions.
+test('mounts the selected TreeGlyph palette on the actual sidebar', async ({ extensionPage }) => {
+  await extensionPage.goto(testURL`https://github.com/${liveFixture.slug}`)
+  const root = extensionPage.locator('#treeglyph-root')
+  await expect(root).toHaveAttribute('data-treeglyph-scheme', /^(dark|light)/)
+  const scheme = await root.getAttribute('data-treeglyph-scheme')
+  await expect(root).toHaveCSS('color-scheme', scheme?.startsWith('dark') ? 'dark' : 'light')
+  const surface = root.locator('.treeglyph-side-bar-body')
+  // An attribute alone isn't evidence that the actual surface was painted.
+  const rgb = await surface.evaluate(element => getComputedStyle(element).backgroundColor)
+  const channels = rgb.match(/[0-9.]+/g)?.slice(0, 3).map(Number)
+  expect(channels).toHaveLength(3)
+  expect(Math.max(...channels!) < 128).toBe(scheme?.startsWith('dark'))
 })

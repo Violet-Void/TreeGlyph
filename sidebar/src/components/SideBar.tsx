@@ -1,6 +1,7 @@
-import { PinIcon, TabIcon } from '@primer/octicons-react'
+import { PinIcon } from '@primer/octicons-react'
 import { Box, Button, Checkbox, Popover, Text } from '@primer/react'
 import { AccessDeniedDescription } from 'components/AccessDeniedDescription'
+import { CollapsePanelIcon } from 'components/TreeChevron'
 import { FileExplorer } from 'components/FileExplorer'
 import { Footer } from 'components/Footer'
 import { MetaBar } from 'components/MetaBar'
@@ -149,11 +150,8 @@ export function SideBar() {
                     <div className={'side-bar-position-controls'}>
                       {sidebarToggleMode === 'persistent' && (
                         <RoundIconButton
-                          icon={TabIcon}
+                          icon={CollapsePanelIcon}
                           aria-label={formatWithShortcut('Collapse sidebar', shortcut)}
-                          sx={{
-                            transform: 'rotateY(180deg)',
-                          }}
                           onClick={toggleShowSideBar}
                         />
                       )}

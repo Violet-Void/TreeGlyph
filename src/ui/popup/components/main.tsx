@@ -8,11 +8,11 @@ import {
   Typography,
 } from '@mui/material';
 import Box from '@mui/material/Box';
-import { SxProps, Theme, ThemeProvider } from '@mui/material/styles';
+import { SxProps, Theme } from '@mui/material/styles';
 import { useEffect, useState } from 'react';
 import Browser from 'webextension-polyfill';
 import { Logo } from '@/ui/shared/logo';
-import { theme } from '@/ui/shared/theme';
+import { TreeGlyphTheme } from '@/ui/shared/theme';
 import { Footer } from '../../shared/footer';
 import { getCurrentTab } from '../api/helper';
 import { checkPageState, PageState } from '../api/page-state';
@@ -130,9 +130,9 @@ function SettingsPopup() {
 
 export default function Main() {
   return (
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
+    <TreeGlyphTheme>
+      <CssBaseline enableColorScheme />
       <SettingsPopup />
-    </ThemeProvider>
+    </TreeGlyphTheme>
   );
 }

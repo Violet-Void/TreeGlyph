@@ -3,17 +3,18 @@ import {
   Button,
   CssBaseline,
   Toolbar,
+  TextField,
   Typography,
 } from '@mui/material';
 import Box from '@mui/material/Box';
-import { ThemeProvider } from '@mui/material/styles';
 import { useEffect, useState } from 'react';
 import { removeCustomProvider } from '@/lib/custom-providers';
 import { Domain } from '@/models';
 import { removeGitProvider } from '@/providers';
 import { InfoPopover } from '@/ui/shared/info-popover';
 import { Logo } from '@/ui/shared/logo';
-import { theme } from '@/ui/shared/theme';
+import { appearanceOptions, isAppearance } from '@/shared/appearance';
+import { appearanceStore, TreeGlyphTheme, useAppearance } from '@/ui/shared/theme';
 import { Footer } from '../../shared/footer';
 import { getDomains } from '../api/domains';
 import { ConfirmDialog } from './confirm-dialog';
@@ -21,6 +22,8 @@ import { DomainSettings } from './domain-settings';
 import { PickerLauncher } from './picker-launcher';
 
 function Options() {
+  const appearance = useAppearance();
+  const [appearanceError, setAppearanceError] = useState(false);
   const [customDomains, setCustomDomains] = useState<Domain[]>([]);
   const [defaultDomain, setDefaultDomain] = useState<Domain>();
   const [initialDomains, setInitialDomains] = useState<Domain[]>([]);
@@ -89,6 +92,29 @@ function Options() {
             Use the gear in the repository sidebar for navigation settings. Reload open repository tabs after changing icon visibility or the icon
             pack.
           </Typography>
+          <TextField
+            select
+            label='TreeGlyph appearance'
+            size='small'
+            value={appearance}
+            slotProps={{ select: { native: true } }}
+            sx={{ mt: 2 }}
+            error={appearanceError}
+            helperText={appearanceError ? 'Could not save your appearance. Try again.' : undefined}
+            onChange={(event) => {
+              const value = event.target.value;
+              if (isAppearance(value)) {
+                setAppearanceError(false);
+                void appearanceStore.set(value).catch(() => setAppearanceError(true));
+              }
+            }}
+          >
+            {appearanceOptions.map((key) => (
+              <option key={key} value={key}>
+                {key === 'system' ? 'Follow system' : key === 'dark' ? 'Dark' : 'Light'}
+              </option>
+            ))}
+          </TextField>
           <PickerLauncher />
           <div style={{ width: 'fit-content' }}>
             <InfoPopover
@@ -136,9 +162,9 @@ function Options() {
 
 export default function Main() {
   return (
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
+    <TreeGlyphTheme>
+      <CssBaseline enableColorScheme />
       <Options />
-    </ThemeProvider>
+    </TreeGlyphTheme>
   );
 }
