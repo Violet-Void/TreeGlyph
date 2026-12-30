@@ -41,7 +41,7 @@
   &[data-treeglyph-scheme='dark_dimmed'] {
     @include primer-colors-dark_dimmed;
   }
-  &[data-treeglyph-scheme='light'] {
+  &[data-treeglyph-scheme='light'], &[data-treeglyph-scheme^='light-'] {
     @include primer-colors-light;
   }
   &[data-treeglyph-scheme='light_tritanopia'] {

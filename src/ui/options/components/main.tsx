@@ -13,7 +13,7 @@ import { Domain } from '@/models';
 import { removeGitProvider } from '@/providers';
 import { InfoPopover } from '@/ui/shared/info-popover';
 import { Logo } from '@/ui/shared/logo';
-import { appearanceOptions, isAppearance } from '@/shared/appearance';
+import { appearanceLabels, appearanceOptions, isAppearance } from '@/shared/appearance';
 import { appearanceStore, TreeGlyphTheme, useAppearance } from '@/ui/shared/theme';
 import { Footer } from '../../shared/footer';
 import { getDomains } from '../api/domains';
@@ -111,7 +111,7 @@ function Options() {
           >
             {appearanceOptions.map((key) => (
               <option key={key} value={key}>
-                {key === 'system' ? 'Follow system' : key === 'dark' ? 'Dark' : 'Light'}
+                {appearanceLabels[key]}
               </option>
             ))}
           </TextField>

@@ -11,6 +11,7 @@ const tree = [
   'src/components',
   'src/components/Button.tsx',
   'sample.py',
+  'sample.toml',
 ].map((name, i) => ({
   path: name,
   mode: i < 2 ? '040000' : '100644',
@@ -18,6 +19,11 @@ const tree = [
   sha: String(i + 1).repeat(40),
   url: 'https://api.github.com/fixture/' + i,
 }));
+// These are the rendered design values, independent of production theme tokens.
+const whitePalettes = [
+  { id: 'light-snow', label: 'Snow', surface: [241, 247, 253, 255], card: [251, 253, 255, 255] },
+  { id: 'light-paper', label: 'Paper', surface: [246, 237, 220, 255], card: [255, 250, 240, 255] },
+] as const;
 const doc =
   '<!doctype html><html lang="en" data-color-mode="light"><head><meta name="octolytics-dimension-repository_nwo" content="acme/demo"></head><body><div data-turbo-body><main><span itemprop="author"><a rel="author">acme</a></span><strong itemprop="name"><a href="/acme/demo">demo</a></strong><button id="branch-picker-repos-header-ref-selector">main</button><div class="react-directory-filename-column"><svg class="octicon-file"></svg><div><a href="/acme/demo/blob/main/sample.py">sample.py</a></div></div></main></div></body></html>';
 
@@ -352,6 +358,21 @@ test('a usable inset panel replaces only the native code tree, never the listing
     await optionsAppearance.selectOption('light');
     await expect(appearance).toHaveValue('light');
     await expect.poll(() => surface.evaluate(readSurfacePixel)).toEqual([246, 248, 250, 255]);
+    // Operate the native select with its keyboard typeahead. The GitHub page
+    // remains Light; the sidebar's TOML glyph follows its own chosen surface.
+    for (const { id, label, surface: expected } of whitePalettes) {
+      await appearance.focus();
+      await appearance.press(label[0]);
+      await expect(appearance).toHaveValue(id);
+      await expect(optionsAppearance).toHaveValue(id);
+      await expect.poll(() => surface.evaluate(readSurfacePixel)).toEqual(expected);
+      await expect(appearance).toBeFocused();
+      await page.getByRole('button', { name: 'Close settings' }).click();
+      await expect(panel.locator('.node-item[title="sample.toml"] img')).toHaveAttribute('src', /\/toml_light\.svg$/);
+      await expect(page.locator('html')).toHaveAttribute('data-color-mode', 'light');
+      await cog.click();
+    }
+    await optionsAppearance.selectOption('light');
     await expect(page.locator('html')).toHaveAttribute('data-color-mode', 'light');
     await page
       .getByLabel('Sidebar placement', { exact: true })
@@ -457,6 +478,18 @@ test('TreeGlyph extension surfaces honor a previous page preference and the shar
       await expect(picker.locator('body')).toHaveCSS('color-scheme', mode);
       await picker.reload();
       await expect(picker.locator('html')).toHaveAttribute('data-treeglyph-scheme', mode);
+    }
+    for (const { id, label, surface, card } of whitePalettes) {
+      await choice.selectOption({ label });
+      for (const tab of [options, popup, picker]) {
+        await expect(tab.locator('html')).toHaveAttribute('data-treeglyph-scheme', id);
+        await expect(tab.locator('html')).toHaveCSS('color-scheme', 'light');
+        await expect.poll(() => tab.locator('body').evaluate(readSurfacePixel)).toEqual(surface);
+      }
+      await expect.poll(() => picker.locator('.picker-preview').evaluate(readSurfacePixel)).toEqual(card);
+      await options.reload();
+      await expect(choice).toHaveValue(id);
+      await expect.poll(() => options.locator('body').evaluate(readSurfacePixel)).toEqual(surface);
     }
   } finally {
     await context.close();

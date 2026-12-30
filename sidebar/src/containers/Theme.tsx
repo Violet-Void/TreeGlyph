@@ -5,6 +5,34 @@ import { PropsWithChildren } from 'common'
 import React, { useLayoutEffect, useSyncExternalStore } from 'react'
 import { insertMountPoint } from 'utils/DOMHelper'
 import { createAppearanceStore } from '../../../src/shared/appearance'
+import { isLightPalette, LightPalette, lightPalettes } from '../../../src/shared/light-palettes'
+
+// Primer React reads nested tokens while the older SCSS reads CSS variables.
+// Derive both from the same overrides; retain all other standard light tokens.
+function lightEdition(p: LightPalette) {
+  const base = theme.colorSchemes.light
+  const overrides = {
+    canvas: { default: p.canvas, subtle: p.surface, inset: p.tint, overlay: p.canvas },
+    fg: { default: p.ink, muted: p.muted, subtle: p.muted },
+    border: { default: p.edge, muted: p.edge },
+    accent: { fg: p.accent, emphasis: p.accent, subtle: p.tint },
+    btn: { text: p.ink, bg: p.canvas, border: p.edge, hoverBg: p.tint, activeBg: p.tint, focusBorder: p.accent },
+  }
+  const colors = { ...base.colors }
+  const variables: [string, string][] = []
+  for (const group of Object.keys(overrides) as (keyof typeof overrides)[]) {
+    Object.assign(colors, { [group]: { ...base.colors[group], ...overrides[group] } })
+    for (const [name, value] of Object.entries(overrides[group])) {
+      const css = name.replace(/[A-Z]/g, upper => '-' + upper.toLowerCase())
+      variables.push(['--color-' + group + '-' + css, value])
+    }
+  }
+  return { scheme: { ...base, colors }, variables }
+}
+const editions = {
+  'light-snow': lightEdition(lightPalettes['light-snow']),
+  'light-paper': lightEdition(lightPalettes['light-paper']),
+}
 
 // Temporary color fix for out-of-date embedded @primer/primitives in @primer/react
 // The `*_tritanopia` themes are actually not bundled within @primer/react@35.2.2
@@ -13,12 +41,14 @@ const fixedTheme = {
   ...theme,
   colorSchemes: {
     ...theme.colorSchemes,
+    'light-snow': editions['light-snow'].scheme,
+    'light-paper': editions['light-paper'].scheme,
     light_tritanopia: theme.colorSchemes.light,
     dark_tritanopia: theme.colorSchemes.dark,
   },
 }
 
-const validColorSchemes = Object.keys(fixedTheme.colorSchemes) as EnumString<
+const validColorSchemes = Object.keys(fixedTheme.colorSchemes).filter(name => !isLightPalette(name)) as EnumString<
   keyof (typeof primitives)['colors']
 >[]
 
@@ -35,7 +65,12 @@ function Palette({ children }: PropsWithChildren) {
   useLayoutEffect(() => {
     const target = insertMountPoint()
     target.dataset.treeglyphScheme = resolvedColorScheme
-    return () => { delete target.dataset.treeglyphScheme }
+    const chroma = isLightPalette(resolvedColorScheme) ? editions[resolvedColorScheme].variables : []
+    for (const [key, value] of chroma) target.style.setProperty(key, value)
+    return () => {
+      delete target.dataset.treeglyphScheme
+      for (const [key] of chroma) target.style.removeProperty(key)
+    }
   }, [resolvedColorScheme])
   return <BaseStyles>{children}</BaseStyles>
 }
@@ -65,7 +100,7 @@ export function Theme({ children }: PropsWithChildren) {
   return (
     <ThemeProvider
       colorMode={mode === 'system' ? 'auto' : mode === 'dark' ? 'night' : 'day'}
-      dayScheme={dayScheme}
+      dayScheme={isLightPalette(mode) ? mode : dayScheme}
       nightScheme={nightScheme}
       theme={fixedTheme}
     >

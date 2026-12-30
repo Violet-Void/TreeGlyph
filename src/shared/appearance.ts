@@ -1,10 +1,17 @@
 // Shared between both React runtimes without importing either of them.
 // Subscribe before reading: a late storage read must never undo a newer choice.
-export type Appearance = 'dark' | 'light' | 'system';
+export const appearanceLabels = {
+  dark: 'Dark',
+  light: 'Light',
+  'light-snow': 'Snow',
+  'light-paper': 'Paper',
+  system: 'Follow system',
+} as const;
+export type Appearance = keyof typeof appearanceLabels;
 export const appearanceKey = 'treeglyphAppearance';
-export const appearanceOptions = ['dark', 'light', 'system'] as const;
+export const appearanceOptions = Object.keys(appearanceLabels) as Appearance[];
 export function isAppearance(value: unknown): value is Appearance {
-  return value === 'dark' || value === 'light' || value === 'system';
+  return appearanceOptions.some((key) => key === value);
 }
 // A migrated, device-local value is deliberately a *fallback*. A migration
 // racing an explicit sync write therefore cannot overwrite the user's choice.

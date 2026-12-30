@@ -3,7 +3,7 @@ import { useConfigs } from 'containers/ConfigsContext'
 import React, { useState } from 'react'
 import { SelectInput } from 'components/Inputs/SelectInput'
 import { appearanceStore, useAppearance } from 'containers/Theme'
-import { appearanceOptions } from '../../../../src/shared/appearance'
+import { appearanceLabels, appearanceOptions } from '../../../../src/shared/appearance'
 import { subIO } from 'utils/general'
 import { KeyboardShortcutSetting } from './KeyboardShortcutSetting'
 import { SettingsSection } from './SettingsSection'
@@ -26,7 +26,7 @@ export function SidebarSettings() {
         options={appearanceOptions.map(key => ({
           key,
           value: key,
-          label: key === 'system' ? 'Follow system' : key === 'dark' ? 'Dark' : 'Light',
+          label: appearanceLabels[key],
         }))}
       />
       {failedToSave && <span role="alert">Could not save your appearance. Try again.</span>}
