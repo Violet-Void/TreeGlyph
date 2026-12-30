@@ -48,8 +48,9 @@ function build() {
   });
 }
 function change(name) {
-  // The bundler writes this generated file while building.
-  if (name === 'src/icon-list.json') return;
+  // The bundler writes these generated indexes while building.
+  if (name === 'src/icon-list.json' || name === 'src/pack-previews.json')
+    return;
   clearTimeout(timer);
   timer = setTimeout(build, 120);
 }

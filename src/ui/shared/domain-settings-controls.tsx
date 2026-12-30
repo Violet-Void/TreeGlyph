@@ -1,4 +1,5 @@
 import {
+  Box,
   Checkbox,
   FormControl,
   FormControlLabel,
@@ -10,6 +11,7 @@ import { availableIconPacks, IconPackValue } from 'material-icon-theme';
 import { type ReactNode, useId } from 'react';
 import { IconSize, iconSizes } from '@/lib/icon-sizes';
 import { type DisplaySetting, hardDefaults } from '@/lib/user-config';
+import { PackSwatches } from './pack-preview';
 import { snakeToTitleCase } from './utils';
 
 type DomainSettingsControls = {
@@ -117,16 +119,19 @@ export function DomainSettingsControls({
             label='Icon Pack'
             value={inheritedPack ? '' : iconPack}
             displayEmpty={inheritedPack}
-            renderValue={
-              inheritedPack
-                ? () => snakeToTitleCase(iconPack ?? hardDefaults.iconPack)
-                : undefined
+            // Swatches stay in the menu and the live preview, not the narrow
+            // closed select; every pack name must remain readable.
+            renderValue={() =>
+              snakeToTitleCase(iconPack ?? hardDefaults.iconPack)
             }
             onChange={(e) => changeIconPack(e.target.value as IconPackValue)}
           >
             {availableIconPacks.map((pack) => (
               <MenuItem key={pack} value={pack}>
-                {snakeToTitleCase(pack)}
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <PackSwatches pack={pack} />
+                  <span>{snakeToTitleCase(pack)}</span>
+                </Box>
               </MenuItem>
             ))}
           </Select>

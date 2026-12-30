@@ -1,8 +1,14 @@
-import { createTheme, ThemeProvider, useMediaQuery } from '@mui/material';
+import {
+  createTheme,
+  type ThemeOptions,
+  ThemeProvider,
+  useMediaQuery,
+} from '@mui/material';
 import { type ReactNode, useLayoutEffect, useSyncExternalStore } from 'react';
 import Browser from 'webextension-polyfill';
 import { createAppearanceStore } from '@/shared/appearance';
 import { type LightPalette, lightPalettes } from '@/shared/light-palettes';
+import { voidPalette } from '@/shared/void-palette';
 
 // Only extension pages read their previous MUI preference. Never touch the
 // host page's localStorage or change its CSS/OS color mode.
@@ -20,8 +26,26 @@ export const appearanceStore = createAppearanceStore(
   () => Browser.storage,
   initialPageMode()
 );
+const rounded: ThemeOptions = {
+  shape: { borderRadius: 10 },
+  components: {
+    // biome-ignore lint/style/useNamingConvention: MUI component theme slot.
+    MuiPaper: { styleOverrides: { root: { backgroundImage: 'none' } } },
+    // biome-ignore lint/style/useNamingConvention: MUI component theme slot.
+    MuiButton: {
+      styleOverrides: {
+        root: { textTransform: 'none', borderRadius: 10, fontWeight: 600 },
+      },
+    },
+    // biome-ignore lint/style/useNamingConvention: MUI component theme slot.
+    MuiIconButton: { styleOverrides: { root: { borderRadius: 10 } } },
+    // biome-ignore lint/style/useNamingConvention: MUI component theme slot.
+    MuiOutlinedInput: { styleOverrides: { root: { borderRadius: 10 } } },
+  },
+};
 function lightEdition(p: LightPalette) {
   return createTheme({
+    ...rounded,
     palette: {
       mode: 'light',
       primary: { main: p.accent, contrastText: '#fff' },
@@ -31,6 +55,7 @@ function lightEdition(p: LightPalette) {
       action: { hover: p.tint, selected: p.tint },
     },
     components: {
+      ...rounded.components,
       // biome-ignore lint/style/useNamingConvention: MUI component theme slot.
       MuiCssBaseline: {
         styleOverrides: {
@@ -49,11 +74,52 @@ function lightEdition(p: LightPalette) {
     },
   });
 }
+const voidThemeOptions: ThemeOptions = {
+  ...rounded,
+  palette: {
+    mode: 'dark',
+    primary: { main: voidPalette.accent, contrastText: voidPalette.onAccent },
+    background: { default: voidPalette.surface, paper: voidPalette.canvas },
+    text: { primary: voidPalette.ink, secondary: voidPalette.muted },
+    divider: voidPalette.edge,
+    action: { hover: voidPalette.hover, selected: voidPalette.tint },
+  },
+};
 const themes = {
   'light-snow': lightEdition(lightPalettes['light-snow']),
   'light-paper': lightEdition(lightPalettes['light-paper']),
-  dark: createTheme({ palette: { mode: 'dark' } }),
-  light: createTheme({ palette: { mode: 'light' } }),
+  dark: createTheme({ ...rounded, palette: { mode: 'dark' } }),
+  'dark-void': createTheme({
+    ...voidThemeOptions,
+    components: {
+      ...rounded.components,
+      // biome-ignore lint/style/useNamingConvention: MUI component theme slot.
+      MuiOutlinedInput: {
+        styleOverrides: {
+          root: { borderRadius: 10 },
+          notchedOutline: { borderColor: voidPalette.controlEdge },
+        },
+      },
+      // biome-ignore lint/style/useNamingConvention: MUI component theme slot.
+      MuiCssBaseline: {
+        styleOverrides: {
+          ':root[data-treeglyph-scheme="dark-void"] body:has(.icon-workbench)':
+            { backgroundColor: voidPalette.surface, colorScheme: 'dark' },
+          ':root[data-treeglyph-scheme="dark-void"] .icon-workbench': {
+            '--ink': voidPalette.ink,
+            '--muted': voidPalette.muted,
+            '--edge': voidPalette.edge,
+            '--control-edge': voidPalette.controlEdge,
+            '--panel': voidPalette.canvas,
+            '--active': voidPalette.accent,
+            '--tint': voidPalette.tint,
+            '--on-active': voidPalette.onAccent,
+          },
+        },
+      },
+    },
+  }),
+  light: createTheme({ ...rounded, palette: { mode: 'light' } }),
 };
 export function useAppearance() {
   return useSyncExternalStore(

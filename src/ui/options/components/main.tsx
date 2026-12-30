@@ -1,20 +1,12 @@
-import {
-  AppBar,
-  Button,
-  CssBaseline,
-  Toolbar,
-  TextField,
-  Typography,
-} from '@mui/material';
+import { Button, CssBaseline, Paper, Typography } from '@mui/material';
 import Box from '@mui/material/Box';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { removeCustomProvider } from '@/lib/custom-providers';
 import { Domain } from '@/models';
 import { removeGitProvider } from '@/providers';
-import { InfoPopover } from '@/ui/shared/info-popover';
 import { Logo } from '@/ui/shared/logo';
-import { appearanceLabels, appearanceOptions, isAppearance } from '@/shared/appearance';
-import { appearanceStore, TreeGlyphTheme, useAppearance } from '@/ui/shared/theme';
+import { AppearanceControl } from '@/ui/shared/appearance-control';
+import { TreeGlyphTheme } from '@/ui/shared/theme';
 import { Footer } from '../../shared/footer';
 import { getDomains } from '../api/domains';
 import { ConfirmDialog } from './confirm-dialog';
@@ -22,9 +14,6 @@ import { DomainSettings } from './domain-settings';
 import { PickerLauncher } from './picker-launcher';
 
 function Options() {
-  const appearance = useAppearance();
-  const latestSave = useRef(0);
-  const [appearanceError, setAppearanceError] = useState(false);
   const [customDomains, setCustomDomains] = useState<Domain[]>([]);
   const [defaultDomain, setDefaultDomain] = useState<Domain>();
   const [initialDomains, setInitialDomains] = useState<Domain[]>([]);
@@ -59,90 +48,123 @@ function Options() {
     await updateDomains();
   };
 
-  const containerStyling = {
-    width: '100%',
-    bgcolor: 'background.default',
-    borderRadius: 0,
-    color: 'text.primary',
+  const domainGrid = {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 400px), 1fr))',
+    gap: 1.5,
   };
   return (
     <>
-      <Box sx={containerStyling}>
-        <AppBar position='sticky'>
-          <Toolbar>
-            <Logo />
+      <Box
+        sx={{
+          maxWidth: 1160,
+          mx: 'auto',
+          px: { xs: 2, sm: 3 },
+          py: 2,
+          color: 'text.primary',
+        }}
+      >
+        <Paper
+          component='header'
+          variant='outlined'
+          sx={{
+            position: 'sticky',
+            top: 8,
+            zIndex: 2,
+            borderRadius: 3,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1.25,
+            px: 2,
+            py: 1.25,
+            mb: 3,
+          }}
+        >
+          <Logo />
+          <Box sx={{ flex: 1, minWidth: 0 }}>
             <Typography
               variant='h6'
-              component='div'
-              style={{ paddingLeft: '.5rem' }}
+              component='h1'
+              sx={{
+                fontWeight: 700,
+                letterSpacing: '-.025em',
+                lineHeight: 1.25,
+              }}
             >
               TreeGlyph
             </Typography>
-            <span className='toolbar-spacer'></span>
-            <Button
-              onClick={() => setShowResetConfirmDialog(true)}
-              sx={{ color: 'white' }}
-            >
-              Reset all
-            </Button>
-          </Toolbar>
-        </AppBar>
-
-        <Box sx={{ p: 4 }}>
-          <Typography variant='body2' color='text.secondary'>
-            Use the gear in the repository sidebar for navigation settings. Reload open repository tabs after changing icon visibility or the icon
-            pack.
-          </Typography>
-          <TextField
-            select
-            label='TreeGlyph appearance'
+            <Typography variant='caption' color='text.secondary'>
+              Extension settings
+            </Typography>
+          </Box>
+          <Button
+            variant='outlined'
             size='small'
-            value={appearance}
-            slotProps={{ select: { native: true } }}
-            sx={{ mt: 2 }}
-            error={appearanceError}
-            helperText={appearanceError ? 'Could not save your appearance. Try again.' : undefined}
-            onChange={(event) => {
-              const value = event.target.value;
-              if (isAppearance(value)) {
-                const attempt = ++latestSave.current;
-                setAppearanceError(false);
-                void appearanceStore.set(value).catch(() => {
-                  if (latestSave.current === attempt) setAppearanceError(true);
-                });
-              }
-            }}
+            onClick={() => setShowResetConfirmDialog(true)}
           >
-            {appearanceOptions.map((key) => (
-              <option key={key} value={key}>
-                {appearanceLabels[key]}
-              </option>
+            Reset all
+          </Button>
+        </Paper>
+
+        <Box sx={{ display: 'grid', gap: 2 }}>
+          <Box sx={{ ...domainGrid, alignItems: 'stretch' }}>
+            <Paper
+              variant='outlined'
+              sx={{
+                borderRadius: 3,
+                p: { xs: 2, sm: 2.5 },
+                display: 'grid',
+                gap: 1.5,
+              }}
+            >
+              <Typography component='h2' variant='h6' sx={{ fontWeight: 650 }}>
+                Appearance
+              </Typography>
+              <Typography variant='body2' color='text.secondary'>
+                Choose the palette for TreeGlyph across its extension surfaces
+                and repository sidebar.
+              </Typography>
+              <Box sx={{ width: { xs: '100%', sm: 300 } }}>
+                <AppearanceControl />
+              </Box>
+              <PickerLauncher />
+            </Paper>
+            {defaultDomain && <DomainSettings domain={defaultDomain} />}
+          </Box>
+          <Box>
+            <Typography component='h2' variant='h6' sx={{ mb: 0.5 }}>
+              Supported sites
+            </Typography>
+            <Typography variant='body2' color='text.secondary'>
+              Override the defaults for individual sites. Reload open repository
+              tabs after changing visibility or the icon pack.
+            </Typography>
+          </Box>
+          <Box sx={domainGrid}>
+            {initialDomains.map((domain) => (
+              <DomainSettings key={domain.name} domain={domain} />
             ))}
-          </TextField>
-          <PickerLauncher />
-          <div style={{ width: 'fit-content' }}>
-            <InfoPopover
-              infoText='The settings of the default domain will be applied to all other domains unless they are overridden.'
-              renderContent={() => <h3>Default domain</h3>}
-            />
-          </div>
-          {defaultDomain && <DomainSettings domain={defaultDomain} />}
-
-          <h3>Other domains</h3>
-          {initialDomains.map((domain) => (
-            <DomainSettings key={domain.name} domain={domain} />
-          ))}
-
-          {customDomains.length > 0 && <h3>Custom domains</h3>}
-          {customDomains.map((domain) => (
-            <DomainSettings
-              key={domain.name}
-              domain={domain}
-              deleteDomain={() => deleteDomain(domain)}
-            />
-          ))}
+          </Box>
+          {customDomains.length > 0 && (
+            <Typography component='h2' variant='h6'>
+              Custom domains
+            </Typography>
+          )}
+          {customDomains.length > 0 && (
+            <Box sx={domainGrid}>
+              {customDomains.map((domain) => (
+                <DomainSettings
+                  key={domain.name}
+                  domain={domain}
+                  deleteDomain={() => deleteDomain(domain)}
+                />
+              ))}
+            </Box>
+          )}
+          <Typography variant='body2' color='text.secondary'>
+            Use the gear in the repository sidebar for navigation settings.
+          </Typography>
         </Box>
-
         <Footer />
       </Box>
 

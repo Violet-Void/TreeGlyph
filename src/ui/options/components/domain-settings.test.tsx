@@ -6,11 +6,15 @@ import { DomainSettings } from './domain-settings';
 
 type Changes = Record<string, { newValue?: unknown }>;
 type Listener = (changes: Changes, areaName: string) => void;
-const { values, listeners, readDelay } = vi.hoisted(() => ({
-  readDelay: { promise: undefined as Promise<void> | undefined },
-  values: {} as Record<string, unknown>,
-  listeners: new Set<Listener>(),
-}));
+const { values, listeners, readDelay, writeDelay, removeAck } = vi.hoisted(
+  () => ({
+    writeDelay: new Map<string, Promise<void>>(),
+    removeAck: new Map<string, Promise<void>>(),
+    readDelay: { promise: undefined as Promise<void> | undefined },
+    values: {} as Record<string, unknown>,
+    listeners: new Set<Listener>(),
+  })
+);
 
 vi.mock('webextension-polyfill', () => ({
   default: {
@@ -27,15 +31,24 @@ vi.mock('webextension-polyfill', () => ({
           return defaults;
         },
         set: async (items: Record<string, unknown>) => {
+          for (const key of Object.keys(items)) {
+            const pending = writeDelay.get(key);
+            if (pending) await pending;
+          }
           Object.assign(values, items);
           const changes = Object.fromEntries(
             Object.entries(items).map(([key, newValue]) => [key, { newValue }])
           );
           for (const listener of listeners) listener(changes, 'sync');
         },
-        remove: async (key: string) => {
-          delete values[key];
-          for (const listener of listeners) listener({ [key]: {} }, 'sync');
+        remove: async (keys: string | string[]) => {
+          for (const key of [keys].flat()) {
+            delete values[key];
+            for (const listener of listeners) listener({ [key]: {} }, 'sync');
+          }
+          // Underlying storage changes immediately; only its response is delayed.
+          for (const key of [keys].flat())
+            if (removeAck.has(key)) await removeAck.get(key);
         },
       },
       onChanged: {
@@ -70,6 +83,8 @@ const checkbox = () =>
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   readDelay.promise = undefined;
+  writeDelay.clear();
+  removeAck.clear();
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
@@ -264,7 +279,9 @@ describe('options per-domain inheritance', () => {
     });
     const checkboxFor = (name: string) =>
       within(
-        within(container).getByRole('group', { name: `Settings for ${name}` })
+        within(container).getByRole('group', {
+          name: name === 'default' ? 'Global defaults' : `Settings for ${name}`,
+        })
       ).getByRole('checkbox', { name: 'Enable icons' }) as HTMLInputElement;
     await act(async () => fireEvent.click(checkboxFor('default')));
     expect(checkboxFor(domain).checked).toBe(true);
@@ -294,6 +311,128 @@ describe('options per-domain inheritance', () => {
     });
     expect(checkbox().checked).toBe(false);
     expect(within(container).getAllByText('Using default')).toHaveLength(3);
+  });
+
+  it('reports an earlier failed setting even when an independent later save succeeds', async () => {
+    await render();
+    let reject!: (error: Error) => void;
+    writeDelay.set(
+      `${domain}:extEnabled`,
+      new Promise<void>((_, fail) => {
+        reject = fail;
+      })
+    );
+    await act(async () => fireEvent.click(checkbox()));
+    await act(async () =>
+      fireEvent.mouseDown(
+        within(container).getByRole('combobox', { name: 'Icon Pack' }),
+        { button: 0 }
+      )
+    );
+    await act(async () =>
+      fireEvent.click(
+        within(document.body).getByRole('option', { name: 'Vue' })
+      )
+    );
+    expect(values[`${domain}:iconPack`]).toBe('vue');
+    await act(async () => {
+      reject(new Error('storage error'));
+    });
+    expect(within(container).getByRole('alert').textContent).toContain(
+      'Could not save settings'
+    );
+    expect(checkbox().checked).toBe(true);
+    writeDelay.delete(`${domain}:extEnabled`);
+    await act(async () => fireEvent.click(checkbox()));
+    expect(checkbox().checked).toBe(false);
+    expect(within(container).queryByRole('alert')).toBeNull();
+  });
+
+  it('a successful reset supersedes earlier failures but not a later edit', async () => {
+    let finishReset!: () => void;
+    const finalClear = new Promise<void>((resolve) => {
+      finishReset = resolve;
+    });
+    // Pause the final binding clear so a new edit can arrive during reset.
+    vi.stubGlobal(
+      'navigator',
+      Object.create(navigator, {
+        locks: {
+          value: {
+            request: async (name: string, run: () => Promise<void>) => {
+              if (name.endsWith(':folderIconBindings')) await finalClear;
+              return run();
+            },
+          },
+        },
+      })
+    );
+    const failedEdit = async () => {
+      let reject!: (err: Error) => void;
+      writeDelay.set(
+        `${domain}:extEnabled`,
+        new Promise<void>((_, fail) => {
+          reject = fail;
+        })
+      );
+      await act(async () => fireEvent.click(checkbox()));
+      await act(async () => reject(new Error('save failed')));
+      expect(within(container).getByRole('alert')).toBeTruthy();
+    };
+    const reset = () =>
+      window.dispatchEvent(new CustomEvent('RESET_ALL_DOMAINS'));
+    values[`${domain}:folderIconBindings`] = { old: 'folder-db' };
+    await render();
+    await failedEdit();
+    await act(async () => {
+      reset();
+    });
+    await failedEdit();
+    await act(async () => finishReset());
+    expect(values[`${domain}:folderIconBindings`]).toBeUndefined();
+    expect(within(container).getByRole('alert')).toBeTruthy();
+    await act(async () => {
+      reset();
+    });
+    expect(within(container).queryByRole('alert')).toBeNull();
+  });
+
+  it('keeps a later pack choice when an earlier reset has not acknowledged its first removal', async () => {
+    vi.stubGlobal('navigator', {
+      userAgent: navigator.userAgent,
+      locks: { request: (_name: string, run: () => Promise<void>) => run() },
+    });
+    const packKey = `${domain}:iconPack`;
+    const sizeKey = `${domain}:iconSize`;
+    values[sizeKey] = 'sm';
+    values[packKey] = 'angular';
+    let acknowledge!: () => void;
+    removeAck.set(
+      sizeKey,
+      new Promise<void>((resolve) => {
+        acknowledge = resolve;
+      })
+    );
+    await render();
+    await act(async () => {
+      window.dispatchEvent(new CustomEvent('RESET_ALL_DOMAINS'));
+    });
+    expect(values[sizeKey]).toBeUndefined();
+    await act(async () =>
+      fireEvent.mouseDown(
+        within(container).getByRole('combobox', { name: 'Icon Pack' }),
+        { button: 0 }
+      )
+    );
+    await act(async () =>
+      fireEvent.click(
+        within(document.body).getByRole('option', { name: 'Vue' })
+      )
+    );
+    expect(values[packKey]).toBe('vue');
+    await act(async () => acknowledge());
+    expect(values[packKey]).toBe('vue');
+    expect(within(container).queryByRole('alert')).toBeNull();
   });
 
   it('keeps the default editor editable without offering host-only reset actions', async () => {

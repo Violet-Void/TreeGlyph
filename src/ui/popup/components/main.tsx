@@ -1,17 +1,16 @@
 import SettingsIcon from '@mui/icons-material/Settings';
 import {
-  AppBar,
   CssBaseline,
   IconButton,
-  Toolbar,
+  Paper,
   Tooltip,
   Typography,
 } from '@mui/material';
 import Box from '@mui/material/Box';
-import { SxProps, Theme } from '@mui/material/styles';
 import { useEffect, useState } from 'react';
 import Browser from 'webextension-polyfill';
 import { Logo } from '@/ui/shared/logo';
+import { AppearanceControl } from '@/ui/shared/appearance-control';
 import { TreeGlyphTheme } from '@/ui/shared/theme';
 import { Footer } from '../../shared/footer';
 import { getCurrentTab } from '../api/helper';
@@ -19,9 +18,8 @@ import { checkPageState, PageState } from '../api/page-state';
 import { guessProvider } from '../api/provider';
 import { AddProvider } from './add-provider';
 import { AskForAccess } from './ask-for-access';
-import { DomainSettings } from './domain-settings';
+import { DomainSettings } from '@/ui/options/components/domain-settings';
 import { LoadingSpinner } from './loading-spinner';
-import { NotSupported } from './not-supported';
 
 function SettingsPopup() {
   const [page, setPage] = useState<{
@@ -74,55 +72,106 @@ function SettingsPopup() {
     Browser.runtime.openOptionsPage();
   };
 
-  const containerStyles: SxProps<Theme> = {
-    width: '20rem',
-    color: 'text.primary',
-    borderRadius: 0,
-    bgcolor: 'background.default',
-    minHeight: '10rem',
-  };
-
-  const toolbarStyles: SxProps<Theme> = {
-    display: 'flex',
-    justifyContent: 'space-between',
-    width: '100%',
-    alignItems: 'center',
-    boxSizing: 'border-box',
-  };
-
   return (
-    <Box sx={containerStyles}>
-      <AppBar position='static'>
-        <Toolbar sx={toolbarStyles}>
-          <Logo />
-          <Typography variant='h6' component='div'>
+    <Box
+      sx={{
+        // Let the browser size its toolbar and scroll the document. An inner
+        // scroll box can hide the last controls on a short display.
+        width: '22rem',
+        color: 'text.primary',
+        bgcolor: 'background.default',
+        p: 1.5,
+      }}
+    >
+      <Paper
+        variant='outlined'
+        sx={{
+          position: 'sticky',
+          top: 0,
+          zIndex: 2,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1,
+          borderRadius: 3,
+          px: 1.25,
+          py: 0.75,
+          mb: 1.5,
+        }}
+      >
+        <Logo />
+        <Box sx={{ flex: 1 }}>
+          <Typography
+            variant='subtitle1'
+            component='h1'
+            sx={{ fontWeight: 700, lineHeight: 1.25 }}
+          >
             TreeGlyph
           </Typography>
-          <Tooltip title='Configure Domains'>
-            <IconButton aria-label='Open options' onClick={openOptions}>
-              <SettingsIcon style={{ color: 'white' }} />
-            </IconButton>
-          </Tooltip>
-        </Toolbar>
-      </AppBar>
+          <Typography variant='caption' color='text.secondary'>
+            Quick settings
+          </Typography>
+        </Box>
+        <Tooltip title='Open all settings'>
+          <IconButton
+            aria-label='Open options'
+            onClick={openOptions}
+            size='small'
+          >
+            <SettingsIcon />
+          </IconButton>
+        </Tooltip>
+      </Paper>
 
-      {page?.state === PageState.Supported && (
-        <DomainSettings domain={page.domain} />
-      )}
-      {(page?.state === PageState.NotSupported || loadError) && (
-        <NotSupported />
-      )}
-      {page?.state === PageState.AskForAccess && (
-        <AskForAccess tab={page.tab} onAccessGranted={reload} />
-      )}
-      {page?.state === PageState.HasAccess && (
-        <AddProvider
-          domain={page.domain}
-          suggestedProvider={page.suggestedProvider}
+      <Box sx={{ display: 'grid', gap: 1.5 }}>
+        {page?.state === PageState.Supported && (
+          <DomainSettings
+            key={page.domain}
+            domain={{ name: page.domain, isDefault: false, isCustom: false }}
+            compact
+          />
+        )}
+        {(page?.state === PageState.NotSupported || loadError) && (
+          <Box sx={{ px: 1, py: 0.5 }} role='status'>
+            <Typography variant='subtitle2'>
+              {loadError
+                ? 'Could not read the active page'
+                : 'No site controls on this page'}
+            </Typography>
+            <Typography variant='caption' color='text.secondary'>
+              Global settings still apply to supported sites.
+            </Typography>
+          </Box>
+        )}
+        {page?.state === PageState.AskForAccess && (
+          <Paper variant='outlined' sx={{ borderRadius: 3 }}>
+            <AskForAccess tab={page.tab} onAccessGranted={reload} />
+          </Paper>
+        )}
+        {page?.state === PageState.HasAccess && (
+          <Paper variant='outlined' sx={{ borderRadius: 3 }}>
+            <AddProvider
+              domain={page.domain}
+              suggestedProvider={page.suggestedProvider}
+            />
+          </Paper>
+        )}
+        {!page && !loadError && <LoadingSpinner />}
+        <Paper
+          variant='outlined'
+          sx={{ p: 1.5, borderRadius: 3, display: 'grid', gap: 1 }}
+        >
+          <Typography variant='subtitle2'>Appearance</Typography>
+          <AppearanceControl />
+        </Paper>
+        <DomainSettings
+          domain={{ name: 'default', isDefault: true, isCustom: false }}
+          compact
         />
-      )}
-      {!page && !loadError && <LoadingSpinner />}
-
+        <Typography variant='caption' color='text.secondary' sx={{ px: 1 }}>
+          Global icon defaults apply on any supported site unless you override
+          them. Reload open tabs after changing visibility or the icon pack.
+        </Typography>
+      </Box>
       <Footer />
     </Box>
   );

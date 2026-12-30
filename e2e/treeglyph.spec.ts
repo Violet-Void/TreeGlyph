@@ -3,7 +3,7 @@ import { chromium, expect, test } from '@playwright/test';
 import type Browser from 'webextension-polyfill';
 import { makeAppearanceFaultBundle } from './appearance-fault';
 import { nativeIcon } from './native-icons';
-import { readSurfacePixel } from './surface-color';
+import { readBorderContrast, readSurfacePixel } from './surface-color';
 
 const bundle = path.resolve(__dirname, '../dist/chrome-edge');
 const src = 'https://github.com/acme/demo/tree/main';
@@ -509,6 +509,10 @@ test('a usable inset panel replaces only the native code tree, never the listing
       })
       .click();
     await expect(panel).toHaveClass(/toggle-mode-persistent/);
+    const filesCanvas = panel.locator('.file-explorer .files');
+    // The short pinned light tree has empty space below its virtualized rows.
+    // The whole viewport, not just individual rows, must use the same canvas.
+    await expect.poll(() => filesCanvas.evaluate(readSurfacePixel)).toEqual([255, 255, 255, 255]);
     const container = page.locator('main.container-xl');
     await page.setViewportSize({ width: 1920, height: 800 });
     await expect(page.locator('html')).toHaveAttribute('data-with-treeglyph-spacing', 'right');
@@ -544,7 +548,7 @@ test('a usable inset panel replaces only the native code tree, never the listing
     await expect.poll(() => surface.evaluate(readSurfacePixel)).toEqual([246, 248, 250, 255]);
     // Operate the native select with its keyboard typeahead. The GitHub page
     // remains Light; the sidebar's TOML glyph follows its own chosen surface.
-    for (const { id, label, surface: expected } of whitePalettes) {
+    for (const { id, label, surface: expected, card } of whitePalettes) {
       await appearance.focus();
       await appearance.press(label[0]);
       await expect(appearance).toHaveValue(id);
@@ -553,6 +557,7 @@ test('a usable inset panel replaces only the native code tree, never the listing
       await expect(appearance).toBeFocused();
       await page.getByRole('button', { name: 'Close settings' }).click();
       await expect(native).toBeHidden();
+      await expect.poll(() => filesCanvas.evaluate(readSurfacePixel)).toEqual(card);
       await expect(panel.locator('.node-item[title="sample.toml"] img')).toHaveAttribute('src', /\/toml_light\.svg$/);
       const row = panel.locator('.node-item[title="sample.toml"]');
       await row.hover();
@@ -568,6 +573,20 @@ test('a usable inset panel replaces only the native code tree, never the listing
       await expect(page.locator('html')).toHaveAttribute('data-color-mode', 'light');
       await cog.click();
     }
+    await optionsAppearance.selectOption('dark-void');
+    await expect(appearance).toHaveValue('dark-void');
+    await expect(root).toHaveAttribute('data-treeglyph-scheme', 'dark-void');
+    await expect.poll(() => surface.evaluate(readSurfacePixel)).toEqual([16, 16, 20, 255]);
+    await page.getByRole('button', { name: 'Close settings' }).click();
+    await expect.poll(() => filesCanvas.evaluate(readSurfacePixel)).toEqual([25, 24, 32, 255]);
+    await expect(panel).toHaveCSS('border-radius', '18px');
+    await expect.poll(() => panel.locator('.search-input').evaluate(readBorderContrast)).toBeGreaterThanOrEqual(3);
+    await expect(panel).toHaveCSS('border-top-color', 'rgb(53, 50, 61)'); // Decorative shell remains soft.
+    await expect(panel.locator('.branch-name')).toHaveCSS('background-color', 'rgb(48, 40, 61)');
+    await expect(panel.locator('.branch-name')).toHaveCSS('color', 'rgb(203, 166, 247)');
+    await expect(panel.locator('.node-item[title="sample.toml"] img')).toHaveAttribute('src', /\/toml\.svg$/);
+    await expect(page.locator('html')).toHaveAttribute('data-color-mode', 'light');
+    await cog.click();
     await optionsAppearance.selectOption('light');
     await expect(page.locator('html')).toHaveAttribute('data-color-mode', 'light');
     await page
@@ -691,13 +710,22 @@ test('TreeGlyph extension surfaces honor a previous page preference and the shar
     await picker.goto(base + '/options.html#pick=file&name=README.md');
     const popup = await context.newPage();
     await popup.goto(base + '/settings-popup.html');
-    for (const mode of ['dark', 'light'] as const) {
+    for (const mode of ['dark', 'light', 'dark-void'] as const) {
       await choice.selectOption(mode);
       for (const tab of [options, popup, picker]) {
         await expect(tab.locator('html')).toHaveAttribute('data-treeglyph-scheme', mode);
-        await expect(tab.locator('html')).toHaveCSS('color-scheme', mode);
+        await expect(tab.locator('html')).toHaveCSS('color-scheme', mode === 'dark-void' ? 'dark' : mode);
       }
-      await expect(picker.locator('body')).toHaveCSS('color-scheme', mode);
+      await expect(picker.locator('body')).toHaveCSS('color-scheme', mode === 'dark-void' ? 'dark' : mode);
+      if (mode === 'dark-void') {
+        for (const control of [picker.getByRole('searchbox'), picker.getByRole('button', { name: 'Next', exact: true }), options.locator('.MuiOutlinedInput-notchedOutline').last()]) {
+          await expect.poll(() => control.evaluate(readBorderContrast)).toBeGreaterThanOrEqual(3);
+        }
+      }
+      if (mode === 'dark' || mode === 'dark-void') {
+        const expected = mode === 'dark' ? [18, 18, 18, 255] : [16, 16, 20, 255];
+        for (const tab of [options, popup]) await expect.poll(() => tab.locator('body').evaluate(readSurfacePixel)).toEqual(expected);
+      }
       await picker.reload();
       await expect(picker.locator('html')).toHaveAttribute('data-treeglyph-scheme', mode);
     }

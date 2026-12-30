@@ -1,9 +1,8 @@
 import PublicIcon from '@mui/icons-material/Public';
 import { Typography } from '@mui/material';
 import { CSSProperties } from 'react';
-import { Domain } from '@/models';
 
-export function DomainName({ domain }: { domain: Domain }) {
+export function DomainName({ name }: { name: string }) {
   const styles: CSSProperties = {
     display: 'flex',
     alignItems: 'center',
@@ -12,10 +11,14 @@ export function DomainName({ domain }: { domain: Domain }) {
   };
 
   return (
-    <Typography color='textPrimary'>
+    <Typography
+      component='div'
+      color='textPrimary'
+      sx={{ minWidth: 0, overflowWrap: 'anywhere' }}
+    >
       <div style={styles}>
         <PublicIcon />
-        <span>{domain.name}</span>
+        <span>{name}</span>
       </div>
     </Typography>
   );

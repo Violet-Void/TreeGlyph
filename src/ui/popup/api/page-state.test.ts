@@ -1,4 +1,4 @@
-import { getByRole, queryByRole } from '@testing-library/dom';
+import { getByRole, queryByRole, within } from '@testing-library/dom';
 import { act, createElement, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,7 +10,7 @@ import { checkPageState, PageState } from './page-state';
 const browser = vi.hoisted(() => ({
   permissions: { contains: vi.fn(), request: vi.fn() },
   storage: {
-    sync: { get: vi.fn() },
+    sync: { get: vi.fn(), set: vi.fn(async () => {}) },
     local: { get: vi.fn(async () => ({})), set: vi.fn(async () => {}) },
     onChanged: { addListener: vi.fn(), removeListener: vi.fn() },
   },
@@ -130,7 +130,9 @@ it.each([false, true])(
     browser.storage.sync.get.mockImplementation(async (keys: unknown) =>
       keys === 'customProviders'
         ? { customProviders: { 'git.example.test': 'gitlab' } }
-        : keys
+        : Array.isArray(keys)
+          ? {}
+          : keys
     );
     browser.permissions.contains.mockImplementation(async () => granted);
     browser.permissions.request.mockImplementation(async () => {
@@ -163,11 +165,29 @@ it.each([false, true])(
       await act(async () => {
         root.render(createElement(StrictMode, null, createElement(Popup)));
       });
+      const defaults = getByRole(container, 'group', {
+        name: 'Global defaults',
+      });
+      expect(
+        within(defaults).getByRole('checkbox', { name: 'Enable icons' })
+      ).toBeTruthy();
       if (!initialGrant) {
         const grant = getByRole(container, 'button', { name: 'Grant Access' });
         expect(
-          queryByRole(container, 'checkbox', { name: 'Enable icons' })
+          queryByRole(container, 'group', {
+            name: 'Settings for git.example.test',
+          })
         ).toBeNull();
+        await act(async () => {
+          within(defaults)
+            .getByRole('checkbox', { name: 'Enable icons' })
+            .click();
+        });
+        expect(browser.storage.sync.set).toHaveBeenCalledWith({
+          'default:extEnabled': false,
+        });
+        expect(browser.scripting.executeScript).not.toHaveBeenCalled();
+        expect(browser.permissions.request).not.toHaveBeenCalled();
         expect(browser.permissions.request).not.toHaveBeenCalled();
         browser.permissions.request.mockResolvedValueOnce(false);
         await act(async () => {
@@ -184,7 +204,11 @@ it.each([false, true])(
         expect(browser.permissions.request).not.toHaveBeenCalled();
       }
       expect(
-        getByRole(container, 'checkbox', { name: 'Enable icons' })
+        within(
+          getByRole(container, 'group', {
+            name: 'Settings for git.example.test',
+          })
+        ).getByRole('checkbox', { name: 'Enable icons' })
       ).toBeTruthy();
       expect(
         queryByRole(container, 'button', { name: 'Add custom provider' })
