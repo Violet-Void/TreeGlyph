@@ -2,6 +2,7 @@
 // Subscribe before reading: a late storage read must never undo a newer choice.
 export const appearanceLabels = {
   dark: 'Dark',
+  'dark-void': 'Void',
   light: 'Light',
   'light-snow': 'Snow',
   'light-paper': 'Paper',

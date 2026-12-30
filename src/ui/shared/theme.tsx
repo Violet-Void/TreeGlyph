@@ -8,6 +8,7 @@ import { type ReactNode, useLayoutEffect, useSyncExternalStore } from 'react';
 import Browser from 'webextension-polyfill';
 import { createAppearanceStore } from '@/shared/appearance';
 import { type LightPalette, lightPalettes } from '@/shared/light-palettes';
+import { voidPalette } from '@/shared/void-palette';
 
 // Only extension pages read their previous MUI preference. Never touch the
 // host page's localStorage or change its CSS/OS color mode.
@@ -73,18 +74,41 @@ function lightEdition(p: LightPalette) {
     },
   });
 }
+const voidThemeOptions: ThemeOptions = {
+  ...rounded,
+  palette: {
+    mode: 'dark',
+    primary: { main: voidPalette.accent, contrastText: voidPalette.onAccent },
+    background: { default: voidPalette.surface, paper: voidPalette.canvas },
+    text: { primary: voidPalette.ink, secondary: voidPalette.muted },
+    divider: voidPalette.edge,
+    action: { hover: voidPalette.hover, selected: voidPalette.tint },
+  },
+};
 const themes = {
   'light-snow': lightEdition(lightPalettes['light-snow']),
   'light-paper': lightEdition(lightPalettes['light-paper']),
-  dark: createTheme({
-    ...rounded,
-    palette: {
-      mode: 'dark',
-      primary: { main: '#cba6f7', contrastText: '#17121c' },
-      background: { default: '#101014', paper: '#191820' },
-      text: { primary: '#d8d9dd', secondary: '#a8a6b0' },
-      divider: '#35323d',
-      action: { hover: '#252231', selected: '#30283d' },
+  dark: createTheme(voidThemeOptions),
+  'dark-void': createTheme({
+    ...voidThemeOptions,
+    components: {
+      ...rounded.components,
+      // biome-ignore lint/style/useNamingConvention: MUI component theme slot.
+      MuiCssBaseline: {
+        styleOverrides: {
+          ':root[data-treeglyph-scheme="dark-void"] body:has(.icon-workbench)':
+            { backgroundColor: voidPalette.surface, colorScheme: 'dark' },
+          ':root[data-treeglyph-scheme="dark-void"] .icon-workbench': {
+            '--ink': voidPalette.ink,
+            '--muted': voidPalette.muted,
+            '--edge': voidPalette.edge,
+            '--panel': voidPalette.canvas,
+            '--active': voidPalette.accent,
+            '--tint': voidPalette.tint,
+            '--on-active': voidPalette.onAccent,
+          },
+        },
+      },
     },
   }),
   light: createTheme({ ...rounded, palette: { mode: 'light' } }),

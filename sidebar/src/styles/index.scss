@@ -63,6 +63,33 @@ html {
   }
 }
 
+// Keep the virtualized tree canvas continuous across the entire scrollport.
+// The subtle header/footer color must not appear as a large empty block below
+// the final row in a light tree. Classic Dark remains unchanged.
+#treeglyph-root:is([data-treeglyph-scheme^='light'], [data-treeglyph-scheme='dark-void']) .treeglyph-side-bar .file-explorer .files {
+  background: var(--color-canvas-default);
+}
+
+#treeglyph-root[data-treeglyph-scheme='dark-void'] .treeglyph-side-bar {
+  .treeglyph-side-bar-body-wrapper {
+    border-radius: 18px;
+    border-color: var(--color-border-default);
+    box-shadow: 0 12px 36px rgb(0 0 0 / 26%);
+  }
+  .branch-name {
+    color: var(--color-accent-fg);
+    background: var(--color-accent-subtle);
+    border-radius: 8px;
+  }
+  .file-explorer {
+    .search-input {
+      border-radius: 10px;
+      input::placeholder { color: var(--color-fg-muted); opacity: 1; }
+    }
+    .node-item { border-radius: 8px; }
+  }
+}
+
 // platform-specific overrides
 @include gitee($name);
 @include github($github-content-width);

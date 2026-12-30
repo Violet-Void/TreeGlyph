@@ -141,3 +141,5 @@ Run the root command `npm run test:e2e -- e2e/treeglyph.spec.ts --workers=1` for
 The root offline Chromium suite also exercises one settings cog, the inset panel on either side, float exit with and without motion, immediate keyboard/native handoff, and replacement/restoration across a new GitHub code-view shell without hiding nested review controls.
 
 The root `e2e/settings-surfaces.spec.ts` uses a disposable extension profile to verify that global popup settings work on unsupported pages, synchronize to Options, and render real inherited/per-site icon pack and size previews.
+
+The root `e2e/treeglyph.spec.ts` also verifies the continuous pinned light/Snow/Paper file viewport canvas and the selectable Void dark palette, including rounded panel geometry, sidebar icon theme, and host palette isolation.

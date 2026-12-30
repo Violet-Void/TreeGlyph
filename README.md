@@ -3,7 +3,7 @@
 TreeGlyph puts a navigable repository sidebar and a configurable file-icon theme in **one browser extension**. Install one build, not a sidebar plus a companion.
 
 TreeGlyph starts dark without changing the site's theme. Choose **TreeGlyph appearance**
-in the sidebar gear or extension settings to choose **Dark**, **Light**, **Snow** (cool white and slate blue),
+in the sidebar gear or extension settings to choose **Dark**, **Void** (deep violet-black with lavender accents), **Light**, **Snow** (cool white and slate blue),
 **Paper** (warm ivory and umber), or **Follow system** instead.
 The choice applies to TreeGlyph's sidebar, popup, icon picker and settings.
 

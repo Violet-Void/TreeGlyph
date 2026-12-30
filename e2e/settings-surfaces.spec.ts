@@ -44,13 +44,17 @@ test('global popup controls work on extension pages and Options previews the eff
     await expect(
       popup.getByRole('group', { name: /Settings for/ })
     ).toHaveCount(1);
-    await defaults.getByRole('checkbox', { name: 'Enable icons' }).uncheck();
+    const visibility = defaults.getByRole('checkbox', { name: 'Enable icons' });
+    await expect(visibility).toBeChecked();
+    await visibility.click();
+    await expect(visibility).not.toBeChecked();
     await expect(
       options
         .getByRole('group', { name: 'Settings for github.com', exact: true })
         .getByRole('checkbox', { name: 'Enable icons' })
     ).not.toBeChecked();
-    await defaults.getByRole('checkbox', { name: 'Enable icons' }).check();
+    await visibility.click();
+    await expect(visibility).toBeChecked();
     await expect(
       options
         .getByRole('group', { name: 'Settings for github.com', exact: true })
