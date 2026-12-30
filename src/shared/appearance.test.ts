@@ -92,8 +92,16 @@ it('recovers after a transient read and reconciles a successful no-event same-va
   await vi.waitFor(() => expect(y.storage.sync.get).toHaveBeenCalledTimes(2));
   expect(y.store.snapshot()).toBe('dark');
   // Storage already contains Light; successful redundant writes need not emit onChanged.
+  expect(y.store.snapshot()).toBe('dark');
   await y.store.set('light');
   expect(y.store.snapshot()).toBe('light');
+  const notify = vi.fn();
+  const off = y.store.subscribe(notify);
+  await y.store.set('light'); // Already Light: no storage event and no redundant render.
+  expect(y.storage.sync.set).toHaveBeenCalledTimes(2);
+  expect(y.store.snapshot()).toBe('light');
+  expect(notify).not.toHaveBeenCalled();
+  off();
 });
 
 it('does not apply an old save completion over a newer user choice or storage event', async () => {
@@ -125,6 +133,71 @@ it('does not apply an old save completion over a newer user choice or storage ev
   finish();
   await pending;
   expect(x.store.snapshot()).toBe('dark');
+});
+
+it.each([false, true])(
+  'keeps the newest successful no-event save when a newer write fails (reject first: %s)',
+  async (rejectFirst) => {
+    const x = fixture();
+    x.store.subscribe(vi.fn());
+    let finish!: () => void;
+    let fail!: (e: Error) => void;
+    x.storage.sync.set
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((r) => {
+            finish = r;
+          })
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((_, reject) => {
+            fail = reject;
+          })
+      );
+    const first = x.store.set('light');
+    const second = expect(x.store.set('light-paper')).rejects.toThrow(
+      'offline'
+    );
+    if (rejectFirst) {
+      fail(Error('offline'));
+      await second;
+    }
+    finish();
+    await first;
+    if (!rejectFirst) {
+      fail(Error('offline'));
+      await second;
+    }
+    x.read({ [appearanceKey]: 'dark' }); // The outstanding initial read is older than that success.
+    await Promise.resolve();
+    expect(x.store.snapshot()).toBe('light');
+  }
+);
+it('the later successful write also wins when the earlier one finishes first', async () => {
+  const x = fixture();
+  let endA!: () => void;
+  let endB!: () => void;
+  x.storage.sync.set
+    .mockImplementationOnce(
+      () =>
+        new Promise<void>((r) => {
+          endA = r;
+        })
+    )
+    .mockImplementationOnce(
+      () =>
+        new Promise<void>((r) => {
+          endB = r;
+        })
+    );
+  const a = x.store.set('light');
+  const b = x.store.set('light-paper');
+  endA();
+  await a;
+  endB();
+  await b;
+  expect(x.store.snapshot()).toBe('light-paper');
 });
 
 it('migrates only a valid legacy fallback, never overwriting the authoritative synced key', async () => {

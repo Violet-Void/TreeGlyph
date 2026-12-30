@@ -1,6 +1,6 @@
 import { SimpleConfigFieldCheckbox } from 'components/settings/SimpleConfigField/Checkbox'
 import { useConfigs } from 'containers/ConfigsContext'
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { SelectInput } from 'components/Inputs/SelectInput'
 import { appearanceStore, useAppearance } from 'containers/Theme'
 import { appearanceLabels, appearanceOptions } from '../../../../src/shared/appearance'
@@ -13,6 +13,7 @@ export function SidebarSettings() {
   const { sidebarToggleMode } = useConfigs().value
 
   const appearance = useAppearance()
+  const latestSave = useRef(0)
   const [failedToSave, setFailedToSave] = useState(false)
   return (
     <SettingsSection title={'Sidebar'}>
@@ -20,8 +21,11 @@ export function SidebarSettings() {
         label="TreeGlyph appearance"
         value={appearance}
         onChange={value => {
+          const attempt = ++latestSave.current
           setFailedToSave(false)
-          void appearanceStore.set(value).catch(() => setFailedToSave(true))
+          void appearanceStore.set(value).catch(() => {
+            if (latestSave.current === attempt) setFailedToSave(true)
+          })
         }}
         options={appearanceOptions.map(key => ({
           key,

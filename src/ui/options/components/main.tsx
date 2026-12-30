@@ -7,7 +7,7 @@ import {
   Typography,
 } from '@mui/material';
 import Box from '@mui/material/Box';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { removeCustomProvider } from '@/lib/custom-providers';
 import { Domain } from '@/models';
 import { removeGitProvider } from '@/providers';
@@ -23,6 +23,7 @@ import { PickerLauncher } from './picker-launcher';
 
 function Options() {
   const appearance = useAppearance();
+  const latestSave = useRef(0);
   const [appearanceError, setAppearanceError] = useState(false);
   const [customDomains, setCustomDomains] = useState<Domain[]>([]);
   const [defaultDomain, setDefaultDomain] = useState<Domain>();
@@ -104,8 +105,11 @@ function Options() {
             onChange={(event) => {
               const value = event.target.value;
               if (isAppearance(value)) {
+                const attempt = ++latestSave.current;
                 setAppearanceError(false);
-                void appearanceStore.set(value).catch(() => setAppearanceError(true));
+                void appearanceStore.set(value).catch(() => {
+                  if (latestSave.current === attempt) setAppearanceError(true);
+                });
               }
             }}
           >

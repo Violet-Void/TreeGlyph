@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { chromium, expect, test } from '@playwright/test';
 import type Browser from 'webextension-polyfill';
+import { makeAppearanceFaultBundle } from './appearance-fault';
 import { nativeIcon } from './native-icons';
 import { readSurfacePixel } from './surface-color';
 
@@ -334,6 +335,34 @@ test('a usable inset panel replaces only the native code tree, never the listing
     await options.reload();
     await expect(root).toHaveAttribute('data-treeglyph-scheme', 'light');
     await expect(native).toBeHidden();
+    // Observe the first painted collapse frame, not a sleep inside a 160 ms
+    // window. Keyboard/pointer ownership and native restoration change immediately.
+    for (const motion of ['no-preference', 'reduce'] as const) {
+      await page.emulateMedia({ reducedMotion: motion });
+      await surface.hover();
+      await panel.evaluate((element) => {
+        const el = element as HTMLElement;
+        delete el.dataset.testExit;
+        const listener = new MutationObserver(() => {
+          if (!el.classList.contains('collapsed')) return;
+          const style = getComputedStyle(el);
+          const nativeBox = document.querySelector('#repos-file-tree')?.getBoundingClientRect();
+          el.dataset.testExit = JSON.stringify([style.visibility, style.pointerEvents,
+            el.inert, Boolean(nativeBox?.width && nativeBox.height)]);
+          listener.disconnect();
+        });
+        listener.observe(el, { attributes: true, attributeFilter: ['class'] });
+      });
+      await page.mouse.move(2, 2);
+      await expect(panel).toHaveAttribute('data-test-exit', JSON.stringify([
+        motion === 'reduce' ? 'hidden' : 'visible', 'none', true, true,
+      ]));
+      await expect(panel).toBeHidden();
+      expect(await panel.evaluate((el) => el.getBoundingClientRect().left >= document.documentElement.clientWidth)).toBe(true);
+      await handle.hover();
+      await expect(panel.locator('.node-item').first()).toBeVisible();
+      await expect(native).toBeHidden();
+    }
     // Keep an actual open pinned panel while exercising settings and resize.
     await panel
       .getByRole('button', {
@@ -369,6 +398,17 @@ test('a usable inset panel replaces only the native code tree, never the listing
       await expect(appearance).toBeFocused();
       await page.getByRole('button', { name: 'Close settings' }).click();
       await expect(panel.locator('.node-item[title="sample.toml"] img')).toHaveAttribute('src', /\/toml_light\.svg$/);
+      const row = panel.locator('.node-item[title="sample.toml"]');
+      await row.hover();
+      const more = row.getByRole('button', { name: 'More actions' });
+      await more.hover();
+      await page.mouse.down();
+      try {
+        await expect(more).toHaveCSS('background-color', id === 'light-snow' ? 'rgb(216, 234, 249)' : 'rgb(236, 222, 198)');
+      } finally {
+        await row.hover(); // release outside the action so it does not open its menu
+        await page.mouse.up();
+      }
       await expect(page.locator('html')).toHaveAttribute('data-color-mode', 'light');
       await cog.click();
     }
@@ -411,15 +451,39 @@ test('a usable inset panel replaces only the native code tree, never the listing
       el.hidden = false;
     });
     await handle.click();
-    // Simulate host SPA replacement: a newly inserted code pane must be hidden
-    // without disturbing a PR shell with an identically named region.
+    // Actual SPA replacement with a new shell, new pane and new controls.
+    // A nested PR root can reuse the control name but is never ours to hide.
     await shell.evaluate((el) => {
-      el.setAttribute('app-name', 'pull-request');
+      const next = document.createElement('react-app');
+      next.setAttribute('app-name', 'react-code-view');
+      next.innerHTML = '<div id="repos-file-tree-sidebar"><nav id="repos-file-tree">New native files</nav></div>' +
+        '<button aria-controls="repos-file-tree">Files</button><article>Replacement source</article>' +
+        '<react-app app-name="pull-request"><button aria-controls="repos-file-tree">Review navigation</button></react-app>';
+      el.replaceWith(next);
     });
+    await expect(native).toContainText('New native files');
+    await expect(native).toBeHidden();
+    await expect(page.getByText('Replacement source')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Review navigation' })).toBeVisible();
+    await shell.evaluate((el) => el.setAttribute('app-name', 'pull-request'));
     await expect(native).toBeVisible();
-    await shell.evaluate((el) => {
-      el.setAttribute('app-name', 'react-code-view');
-    });
+    await shell.evaluate((el) => el.setAttribute('app-name', 'code-view'));
+    await expect(native).toBeHidden();
+    await panel.getByRole('button', { name: 'Collapse sidebar', exact: true }).click();
+    await expect(native).toBeVisible();
+    await handle.click();
+    await expect(native).toBeHidden();
+    // The signed-in spec must force JSON null, not inherit a saved "prefer native".
+    // Exercise that exact transition against this disposable profile's code page.
+    await page.goto('about:blank');
+    await options.evaluate(() => (globalThis as typeof globalThis & { chrome: typeof Browser }).chrome.storage.local.set({
+      'platform_github.com': { sidebarToggleMode: 'persistent', intelligentToggle: null, deferToNativeFileTree: true },
+    }));
+    await page.goto(url);
+    await expect(native).toBeVisible();
+    await expect(panel).toHaveClass(/collapsed/);
+    await page.goto(url + '?treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=null&treeglyph-config-deferToNativeFileTree=null');
+    await expect(panel.locator('.node-item').first()).toBeVisible();
     await expect(native).toBeHidden();
     deny = true;
     await page.reload();
@@ -603,6 +667,59 @@ test('auto mode defers to visible PR review controls by default without blocking
   } finally {
     await context.close();
   }
+});
+
+test('only the latest appearance save can report an error in the sidebar or Options', async () => {
+  const fixture = await makeAppearanceFaultBundle(bundle);
+  try {
+    const context = await chromium.launchPersistentContext('', {
+      channel: 'chromium', executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
+      args: ['--disable-sync', '--disable-background-networking', '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND',
+        '--disable-extensions-except=' + fixture.dir, '--load-extension=' + fixture.dir],
+    });
+    try {
+      await context.route(/^https?:\/\//, async (route) => {
+        const u = new URL(route.request().url());
+        if (u.origin === 'https://github.com') return route.fulfill({ contentType: 'text/html', body: doc });
+        if (u.origin !== 'https://api.github.com') return route.abort();
+        // biome-ignore lint/style/useNamingConvention: the fixture mirrors GitHub's API.
+        if (u.pathname === '/repos/acme/demo') return route.fulfill({ json: { default_branch: 'main' } });
+        if (u.pathname === '/repos/acme/demo/git/trees/main') return route.fulfill({ json: { sha: 'a'.repeat(40), tree } });
+        return route.abort();
+      });
+      const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+      const options = await context.newPage();
+      await options.goto(new URL('/options.html', worker.url()).href);
+      const page = await context.newPage();
+      await page.goto(src + '?treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=true');
+      await page.getByRole('button', { name: 'Settings', exact: true }).click();
+      for (const tab of [options, page]) {
+        const root = tab.locator('html');
+        const field = tab.getByLabel('TreeGlyph appearance', {exact: true});
+        const error = tab.getByText('Could not save your appearance. Try again.', {exact: true});
+        const arm = () => root.evaluate((el) => { el.dataset.testSave = 'armed'; });
+        const release = async () => {
+          await root.evaluate(() => { document.dispatchEvent(new Event('test-release-save')); });
+          await expect(root).toHaveAttribute('data-test-save', 'rejected');
+        };
+        await arm();
+        await field.selectOption('light-paper');
+        await expect(root).toHaveAttribute('data-test-save', 'pending');
+        await field.selectOption('light-snow');
+        await expect(field).toHaveValue('light-snow');
+        await release();
+        await expect.soft(error).toHaveCount(0); // independent assertion for each UI
+        await arm();
+        await field.selectOption('dark');
+        await expect(root).toHaveAttribute('data-test-save', 'pending');
+        await release();
+        await expect(error).toBeVisible(); // latest failure must still be reported
+        await field.selectOption('light');
+        await expect(field).toHaveValue('light');
+        await expect(error).toHaveCount(0);
+      }
+    } finally { await context.close(); }
+  } finally { await fixture.cleanup(); }
 });
 
 test('an image in the sidebar is valid but a native GitHub image replacement is caught', async ({

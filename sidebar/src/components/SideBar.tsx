@@ -100,6 +100,15 @@ export function SideBar() {
     [pendingFocusTarget],
   )
 
+  const panelRef = useRef<HTMLDivElement>(null)
+  const collapsed = Boolean(error || !shouldExpand)
+  useLayoutEffect(() => {
+    // During float exit the panel is still painted, but must immediately
+    // leave the keyboard/accessibility tree and give the native UI back.
+    if (panelRef.current) panelRef.current.inert = collapsed
+    if (!collapsed) return platform.markNativeCodeTreeParts?.()
+  }, [collapsed])
+
   const gearRef = useRef<HTMLButtonElement>(null)
   const treeRef = useRef<HTMLDivElement>(null)
   const toggleSettings = useCallback(() => setShowSettings(open => !open), [])
@@ -127,13 +136,12 @@ export function SideBar() {
       <SidebarContext.Provider value={sidebarContextValue}>
         <div className={'treeglyph-side-bar'}>
           <div
+            ref={panelRef}
             className={cx(
               'treeglyph-side-bar-body-wrapper',
               `toggle-mode-${sidebarToggleMode}`,
               `placement-${placement}`,
-              {
-                collapsed: error || !shouldExpand,
-              },
+              { collapsed },
             )}
             onMouseLeave={() => {
               if (blockLeaveRef.current) return

@@ -16,7 +16,7 @@ function lightEdition(p: LightPalette) {
     fg: { default: p.ink, muted: p.muted, subtle: p.muted },
     border: { default: p.edge, muted: p.edge },
     accent: { fg: p.accent, emphasis: p.accent, subtle: p.tint },
-    btn: { text: p.ink, bg: p.canvas, border: p.edge, hoverBg: p.tint, activeBg: p.tint, focusBorder: p.accent },
+    btn: { text: p.ink, bg: p.canvas, border: p.edge, hoverBg: p.tint, activeBg: p.tint, focusBg: p.tint, focusBorder: p.accent },
   }
   const colors = { ...base.colors }
   const variables: [string, string][] = []

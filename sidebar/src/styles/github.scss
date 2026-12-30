@@ -4,12 +4,7 @@
   // or changing its saved preference. Never touch PR/diff or Copilot panes.
   @media screen {
     html[data-treeglyph-platform='GitHub']:has(#treeglyph-root .treeglyph-side-bar-body-wrapper:not(.collapsed) .file-explorer) {
-      :is(react-app[app-name='code-view'], react-app[app-name='react-code-view']) {
-        :is(#repos-file-tree-sidebar, #repos-file-tree, [aria-controls='repos-file-tree'],
-          [data-testid='expand-file-tree-button-mobile'], [data-testid='expand-file-tree-button']) {
-          display: none !important;
-        }
-      }
+      [data-treeglyph-native-code-tree] { display: none !important; }
     }
   }
 

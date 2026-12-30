@@ -28,6 +28,7 @@ export type Platform = {
   // `deferToNativeFileTree` flag mirrors the user setting that disables this
   // deferral (when false, TreeGlyph does not collapse for the native tree).
   isSideBarCollapsedByNativeFileTree?(deferToNativeFileTree?: boolean | null): boolean
+  markNativeCodeTreeParts?(): () => void
   shouldExpandAll?(): boolean
   getCurrentPath(branchName: string): string[] | null
   setOAuth(code: string): Promise<string | null>

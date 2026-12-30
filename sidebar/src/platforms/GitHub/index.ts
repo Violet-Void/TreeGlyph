@@ -191,6 +191,7 @@ export const GitHub: Platform = {
       deferToVisibleNativeTree(deferToNativeFileTree),
     )
   },
+  markNativeCodeTreeParts: DOMHelper.markNativeCodeTreeParts,
   shouldExpandAll() {
     return Boolean(URLHelper.isInPullPage() || URLHelper.isInCommitPage())
   },

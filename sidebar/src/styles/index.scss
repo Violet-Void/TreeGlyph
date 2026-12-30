@@ -201,7 +201,10 @@ html {
     &.toggle-mode-float {
       &.placement-left.collapsed { transform: translateX(calc(-100% - var(--treeglyph-panel-gap))); }
       &.placement-right.collapsed { transform: translateX(calc(100% + var(--treeglyph-panel-gap))); }
-      @media (prefers-reduced-motion: no-preference) { transition: transform 160ms ease-out; }
+      @media (prefers-reduced-motion: no-preference) {
+        transition: transform 160ms ease-out, visibility 0s;
+        &.collapsed { transition-delay: 0s, 160ms; }
+      }
     }
     &.placement-left .#{$name}-resize-handler { right: -4px; }
     &.placement-right .#{$name}-resize-handler { left: -4px; }

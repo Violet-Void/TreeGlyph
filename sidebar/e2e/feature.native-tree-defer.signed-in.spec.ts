@@ -3,10 +3,8 @@ import { expect, resolveProfilePath, test } from './fixtures'
 import { selectors } from './selectors'
 import { testURL } from './testURL'
 
-// When GitHub shows its own code-view file tree, TreeGlyph (persistent + auto)
-// defers to it and stays collapsed so two trees don't stack. The
-// `deferToNativeFileTree` config lets the user turn that off: with it disabled,
-// TreeGlyph keeps its sidebar open even while GitHub shows its own tree.
+// Explicit native preference defers on code pages. The default auto preference
+// opens our replacement on code pages and defers only to visible PR review trees.
 test.describe('feature: defer to GitHub native file tree (signed-in)', () => {
   test.skip(!resolveProfilePath(), "GitHub's native file tree requires a signed-in profile")
 
@@ -24,12 +22,6 @@ test.describe('feature: defer to GitHub native file tree (signed-in)', () => {
         const { width, height } = el.getBoundingClientRect()
         return width * height > 0
       })
-    const barExpanded = () =>
-      extensionPage.evaluate(() => {
-        const el = document.querySelector('.treeglyph-side-bar-body-wrapper')
-        return !(el?.className || '').includes('collapsed')
-      })
-
     // Explicitly opt into the native tree: TreeGlyph defers to the
     // native tree, so the pinned bar stays collapsed.
     await extensionPage.goto(
@@ -43,11 +35,12 @@ test.describe('feature: defer to GitHub native file tree (signed-in)', () => {
     test.skip(!nativeShown, 'GitHub native code-view file tree not shown (drift / narrow)')
     await expect(extensionPage.locator(selectors.treeglyph.collapsedBodyWrapper)).toBeAttached()
 
-    // deferToNativeFileTree=false: TreeGlyph ignores the native tree and expands.
+    // Force JSON null over any persisted profile preference to exercise default auto mode.
     await extensionPage.goto(
-      testURL`https://github.com/${liveFixture.slug}/blob/develop/README.md?treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=null`,
+      testURL`https://github.com/${liveFixture.slug}/blob/develop/README.md?treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=null&treeglyph-config-deferToNativeFileTree=null`,
     )
-    await expect.poll(barExpanded, { timeout: 15000 }).toBe(true)
-    await expect(extensionPage.locator(selectors.treeglyph.bodyWrapper)).toBeAttached()
+    const panel = extensionPage.locator(selectors.treeglyph.bodyWrapper)
+    await expect(panel).toBeVisible({ timeout: 15000 })
+    await expect(panel).not.toHaveClass(/collapsed/)
   })
 })

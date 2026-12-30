@@ -42,7 +42,11 @@ export function createAppearanceStore(
   const explicit: Slot = { revision: 0 };
   const migrated: Slot = { revision: 0 };
   let current = previousPageMode ?? 'dark';
-  let lastWrite = 0;
+  let nextWrite = 0;
+  let latestSuccess = 0;
+  // Unlike slot.revision (which also invalidates stale reads), this generation
+  // changes only for authoritative sync events or a subscription teardown.
+  let authority = 0;
   const subscribers = new Set<() => void>();
   const assign = (slot: Slot, value: unknown) => {
     slot.value = isAppearance(value) ? value : undefined;
@@ -59,6 +63,7 @@ export function createAppearanceStore(
         : ([migrated, previousAppearanceKey] as const);
     if ((area === 'sync' || area === 'local') && key in changes) {
       ++slot.revision;
+      if (slot === explicit) ++authority;
       assign(slot, changes[key].newValue);
     }
   };
@@ -118,6 +123,7 @@ export function createAppearanceStore(
       return () => {
         subscribers.delete(notify);
         if (!subscribers.size) {
+          ++authority;
           ++explicit.revision;
           ++migrated.revision;
           getStorage().onChanged.removeListener(changed);
@@ -125,12 +131,13 @@ export function createAppearanceStore(
       };
     },
     async set(value: Appearance) {
-      const write = ++lastWrite;
-      const before = explicit.revision;
+      const write = ++nextWrite;
+      const before = authority;
       await getStorage().sync.set({ [appearanceKey]: value });
-      // Same-value saves need not emit onChanged. Reconcile this success
-      // unless a newer save or an authoritative storage event beat it.
-      if (lastWrite === write && before === explicit.revision) {
+      // A newer *attempt* may fail. Only a newer confirmed success or an
+      // authoritative change can supersede this no-event acknowledgement.
+      if (write > latestSuccess && before === authority) {
+        latestSuccess = write;
         ++explicit.revision;
         assign(explicit, value);
       }
