@@ -3,7 +3,7 @@ import { chromium, expect, test } from '@playwright/test';
 import type Browser from 'webextension-polyfill';
 import { makeAppearanceFaultBundle } from './appearance-fault';
 import { nativeIcon } from './native-icons';
-import { readSurfacePixel } from './surface-color';
+import { readBorderContrast, readSurfacePixel } from './surface-color';
 
 const bundle = path.resolve(__dirname, '../dist/chrome-edge');
 const src = 'https://github.com/acme/demo/tree/main';
@@ -580,6 +580,8 @@ test('a usable inset panel replaces only the native code tree, never the listing
     await page.getByRole('button', { name: 'Close settings' }).click();
     await expect.poll(() => filesCanvas.evaluate(readSurfacePixel)).toEqual([25, 24, 32, 255]);
     await expect(panel).toHaveCSS('border-radius', '18px');
+    await expect.poll(() => panel.locator('.search-input').evaluate(readBorderContrast)).toBeGreaterThanOrEqual(3);
+    await expect(panel).toHaveCSS('border-top-color', 'rgb(53, 50, 61)'); // Decorative shell remains soft.
     await expect(panel.locator('.branch-name')).toHaveCSS('background-color', 'rgb(48, 40, 61)');
     await expect(panel.locator('.branch-name')).toHaveCSS('color', 'rgb(203, 166, 247)');
     await expect(panel.locator('.node-item[title="sample.toml"] img')).toHaveAttribute('src', /\/toml\.svg$/);
@@ -715,6 +717,11 @@ test('TreeGlyph extension surfaces honor a previous page preference and the shar
         await expect(tab.locator('html')).toHaveCSS('color-scheme', mode === 'dark-void' ? 'dark' : mode);
       }
       await expect(picker.locator('body')).toHaveCSS('color-scheme', mode === 'dark-void' ? 'dark' : mode);
+      if (mode === 'dark-void') {
+        for (const control of [picker.getByRole('searchbox'), picker.getByRole('button', { name: 'Next', exact: true }), options.locator('.MuiOutlinedInput-notchedOutline').last()]) {
+          await expect.poll(() => control.evaluate(readBorderContrast)).toBeGreaterThanOrEqual(3);
+        }
+      }
       if (mode === 'dark' || mode === 'dark-void') {
         const expected = mode === 'dark' ? [18, 18, 18, 255] : [16, 16, 20, 255];
         for (const tab of [options, popup]) await expect.poll(() => tab.locator('body').evaluate(readSurfacePixel)).toEqual(expected);

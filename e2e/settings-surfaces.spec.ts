@@ -40,9 +40,7 @@ test('global popup controls work on extension pages and Options previews the eff
             type: 'popup',
           })[0];
           return Boolean(
-            view?.document.querySelector(
-              '[aria-label="Settings for default"]'
-            ) &&
+            view?.document.querySelector('[aria-label="Global defaults"]') &&
               view.innerWidth >= 320 &&
               view.innerHeight >= 300
           );
@@ -60,7 +58,7 @@ test('global popup controls work on extension pages and Options previews the eff
     // unsupported for site injection. Global controls must still be usable.
     await popup.goto(base + '/settings-popup.html');
     const defaults = popup.getByRole('group', {
-      name: 'Settings for default',
+      name: 'Global defaults',
       exact: true,
     });
     await expect(
@@ -73,8 +71,8 @@ test('global popup controls work on extension pages and Options previews the eff
       popup.getByRole('button', { name: 'Grant Access' })
     ).toHaveCount(0);
     await expect(
-      popup.getByRole('group', { name: /Settings for/ })
-    ).toHaveCount(1);
+      popup.getByRole('group', { name: /^Settings for / })
+    ).toHaveCount(0);
     const visibility = defaults.getByRole('checkbox', { name: 'Enable icons' });
     await expect(visibility).toBeChecked();
     await visibility.click();
@@ -118,7 +116,7 @@ test('global popup controls work on extension pages and Options previews the eff
       .getByRole('option', { name: 'Extra Large', exact: true })
       .click();
     const global = options.getByRole('group', {
-      name: 'Settings for default',
+      name: 'Global defaults',
       exact: true,
     });
     const github = options.getByRole('group', {

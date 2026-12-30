@@ -6,6 +6,7 @@ export const voidPalette = {
   ink: '#d8d9dd',
   muted: '#a8a6b0',
   edge: '#35323d',
+  controlEdge: '#82768f',
   accent: '#cba6f7',
   hover: '#252231',
   tint: '#30283d',

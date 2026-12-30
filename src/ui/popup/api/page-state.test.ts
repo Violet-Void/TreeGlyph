@@ -166,7 +166,7 @@ it.each([false, true])(
         root.render(createElement(StrictMode, null, createElement(Popup)));
       });
       const defaults = getByRole(container, 'group', {
-        name: 'Settings for default',
+        name: 'Global defaults',
       });
       expect(
         within(defaults).getByRole('checkbox', { name: 'Enable icons' })

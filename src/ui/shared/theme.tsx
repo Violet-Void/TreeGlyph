@@ -94,6 +94,13 @@ const themes = {
     components: {
       ...rounded.components,
       // biome-ignore lint/style/useNamingConvention: MUI component theme slot.
+      MuiOutlinedInput: {
+        styleOverrides: {
+          root: { borderRadius: 10 },
+          notchedOutline: { borderColor: voidPalette.controlEdge },
+        },
+      },
+      // biome-ignore lint/style/useNamingConvention: MUI component theme slot.
       MuiCssBaseline: {
         styleOverrides: {
           ':root[data-treeglyph-scheme="dark-void"] body:has(.icon-workbench)':
@@ -102,6 +109,7 @@ const themes = {
             '--ink': voidPalette.ink,
             '--muted': voidPalette.muted,
             '--edge': voidPalette.edge,
+            '--control-edge': voidPalette.controlEdge,
             '--panel': voidPalette.canvas,
             '--active': voidPalette.accent,
             '--tint': voidPalette.tint,

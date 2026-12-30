@@ -142,4 +142,4 @@ The root offline Chromium suite also exercises one settings cog, the inset panel
 
 The root `e2e/settings-surfaces.spec.ts` uses a disposable extension profile to verify that global popup settings work on unsupported pages, synchronize to Options, and render real inherited/per-site icon pack and size previews.
 
-The root `e2e/treeglyph.spec.ts` also verifies the continuous pinned light/Snow/Paper file viewport canvas and the selectable Void dark palette, including rounded panel geometry, sidebar icon theme, and host palette isolation.
+The root `e2e/treeglyph.spec.ts` also verifies the continuous pinned light/Snow/Paper file viewport canvas and the selectable Void dark palette, including rounded panel geometry, sidebar icon theme, and host palette isolation. Void’s sidebar search, icon picker controls and outlined settings inputs have a rendered border contrast of at least 3:1 without brightening the decorative panel border.

@@ -22,6 +22,7 @@ export function DomainSettings({
   deleteDomain?: () => void;
   compact?: boolean;
 }) {
+  const title = domain.isDefault ? 'Global defaults' : domain.name;
   const reservedHost = !domain.isDefault && domain.name === 'default';
   const { loaded, failed, retry, effective, hasOverride } = useDisplaySettings(
     domain.name
@@ -139,7 +140,9 @@ export function DomainSettings({
       aria-label={
         reservedHost
           ? 'Settings for custom host default'
-          : `Settings for ${domain.name}`
+          : domain.isDefault
+            ? title
+            : `Settings for ${title}`
       }
     >
       <Box
@@ -151,7 +154,7 @@ export function DomainSettings({
           minWidth: 0,
         }}
       >
-        <DomainName domain={domain} />
+        <DomainName name={title} />
         {!compact && (
           <DomainActions
             domain={domain}

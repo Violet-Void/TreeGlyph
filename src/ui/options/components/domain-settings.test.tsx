@@ -272,7 +272,9 @@ describe('options per-domain inheritance', () => {
     });
     const checkboxFor = (name: string) =>
       within(
-        within(container).getByRole('group', { name: `Settings for ${name}` })
+        within(container).getByRole('group', {
+          name: name === 'default' ? 'Global defaults' : `Settings for ${name}`,
+        })
       ).getByRole('checkbox', { name: 'Enable icons' }) as HTMLInputElement;
     await act(async () => fireEvent.click(checkboxFor('default')));
     expect(checkboxFor(domain).checked).toBe(true);

@@ -84,6 +84,7 @@ html {
   .file-explorer {
     .search-input {
       border-radius: 10px;
+      &:not(.focused) { border-color: var(--color-btn-border); }
       input::placeholder { color: var(--color-fg-muted); opacity: 1; }
     }
     .node-item { border-radius: 8px; }
