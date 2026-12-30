@@ -1,9 +1,9 @@
 @mixin github($github-content-width) {
-  // The loaded file explorer is our ownership signal. CSS follows collapse,
+  // Only a loaded, interactive file explorer replaces GitHub navigation. CSS follows settings, collapse,
   // errors, unmount and Turbo replacements without clicking GitHub's toggle
   // or changing its saved preference. Never touch PR/diff or Copilot panes.
   @media screen {
-    html[data-treeglyph-platform='GitHub']:has(#treeglyph-root .treeglyph-side-bar-body-wrapper:not(.collapsed) .file-explorer) {
+    html[data-treeglyph-platform='GitHub']:has(#treeglyph-root .treeglyph-side-bar-body-wrapper:not(.collapsed) .treeglyph-side-bar-content:not([inert]) .file-explorer) {
       [data-treeglyph-native-code-tree] { display: none !important; }
     }
   }
@@ -33,11 +33,11 @@
         body {
           .container-xl {
             margin-left: max(
-              0,
+              0px,
               calc((100vw - 1280px - var(--treeglyph-reserved-width)) / 2)
             ); // override margin-left: auto;
             margin-right: max(
-              0,
+              0px,
               calc((100vw - 1280px - var(--treeglyph-reserved-width)) / 2)
             ); // override margin-right: auto;
           }

@@ -96,7 +96,7 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
     const page = await context.newPage();
     await page.goto(
       src +
-        '?treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=true&treeglyph-config-deferToNativeFileTree=false&treeglyph-config-focusSearchInputShortcut=%22alt%2Bk%22'
+        '?treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=true&treeglyph-config-deferToNativeFileTree=false&treeglyph-config-focusSearchInputShortcut=%22alt%2Bk%22&treeglyph-config-shortcut=%22alt%2Bj%22'
     );
     const folder = page.locator(
       '#treeglyph-root a.node-item[title="src/components"]'
@@ -146,6 +146,16 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await page.keyboard.press('Alt+k');
     await expect(page.getByRole('textbox', { name: 'Search files' })).toBeFocused();
+    await expect(page.getByRole('region', { name: 'TreeGlyph settings' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    // Collapse with the settings page open, then reopen by keyboard. The
+    // requested file-tree focus must land in the now-interactive explorer.
+    const wrapper = page.locator('#treeglyph-root .treeglyph-side-bar-body-wrapper');
+    await page.keyboard.press('Alt+j');
+    await expect(wrapper).toHaveClass(/collapsed/);
+    await page.keyboard.press('Alt+j');
+    await expect(wrapper).not.toHaveClass(/collapsed/);
+    await expect(wrapper.locator('.file-explorer')).toBeFocused();
     await expect(page.getByRole('region', { name: 'TreeGlyph settings' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     const mode = page.getByLabel('Icons', { exact: true });
@@ -215,7 +225,9 @@ test('a usable inset panel replaces only the native code tree, never the listing
   });
   context.setDefaultTimeout(5000);
   const url = 'https://github.com/acme/demo/blob/main/sample.py';
-  const markup = doc.replace(
+  // Distinct host margins make a mistaken left-side override observable too.
+  const markup = doc.replace('</head>', '<style>body{margin:0}.container-xl{max-width:1280px;margin-inline:8px 12px}</style></head>')
+    .replace('<main>', '<main class="container-xl">').replace(
     '</main>',
     `
     <react-app app-name="code-view">
@@ -370,9 +382,25 @@ test('a usable inset panel replaces only the native code tree, never the listing
       })
       .click();
     await expect(panel).toHaveClass(/toggle-mode-persistent/);
+    const container = page.locator('main.container-xl');
+    await page.setViewportSize({ width: 1920, height: 800 });
+    await expect(page.locator('html')).toHaveAttribute('data-with-treeglyph-spacing', 'right');
+    const wide = await geometry();
+    const margin = (1920 - 1280 - wide.width - 2 * wide.right) / 2;
+    expect(margin).toBeGreaterThan(100);
+    await expect(container).toHaveCSS('margin-left', margin + 'px');
+    await expect(container).toHaveCSS('margin-right', margin + 'px');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(container).toHaveCSS('margin-left', '0px');
+    await expect(container).toHaveCSS('margin-right', '0px');
     await cog.click();
     await expect(cog).toHaveCount(1);
     await expect(cog).toHaveAttribute('aria-expanded', 'true');
+    // Settings makes the replacement navigation inert. The host tree and
+    // its opener must remain usable until TreeGlyph's file view is restored.
+    await expect(native).toBeVisible();
+    await expect(shell.getByRole('button', { name: 'Files' })).toBeVisible();
+    await expect(page.getByText('PR files')).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Close settings' })
     ).toBeFocused();
@@ -397,6 +425,7 @@ test('a usable inset panel replaces only the native code tree, never the listing
       await expect.poll(() => surface.evaluate(readSurfacePixel)).toEqual(expected);
       await expect(appearance).toBeFocused();
       await page.getByRole('button', { name: 'Close settings' }).click();
+      await expect(native).toBeHidden();
       await expect(panel.locator('.node-item[title="sample.toml"] img')).toHaveAttribute('src', /\/toml_light\.svg$/);
       const row = panel.locator('.node-item[title="sample.toml"]');
       await row.hover();
@@ -419,6 +448,8 @@ test('a usable inset panel replaces only the native code tree, never the listing
       .selectOption('left');
     await page.getByRole('button', { name: 'Close settings' }).click();
     await expect(panel).toHaveClass(/placement-left/);
+    await expect(container).toHaveCSS('margin-left', '8px');
+    await expect(container).toHaveCSS('margin-right', '12px');
     await expect(cog).toHaveAttribute('aria-expanded', 'false');
     await expect(cog).toBeFocused();
     await page.setViewportSize({ width: 360, height: 420 });
@@ -636,6 +667,10 @@ test('auto mode defers to visible PR review controls by default without blocking
     await expect(panel).toHaveClass(/collapsed/);
     await page.locator('.treeglyph-toggle-show-button').click();
     await expect(panel.locator('.node-item').first()).toBeVisible();
+    await expect(hostControl).toBeVisible();
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await expect(hostControl).toBeVisible();
+    await page.getByRole('button', { name: 'Close settings' }).click();
     await expect(hostControl).toBeVisible();
     await page.goto(
       pr + '?host-hidden=1&treeglyph-config-sidebarToggleMode=%22persistent%22'

@@ -513,10 +513,13 @@ function useShowSidebarKeyboard(
     useCallback(
       e => {
         DOMHelper.cancelEvent(e)
+        if (!shouldExpand) {
+          dismissSettings()
+          setFocusTarget('files')
+        }
         toggleShowSideBar()
-        if (!shouldExpand) setFocusTarget('files')
       },
-      [shouldExpand, toggleShowSideBar, setFocusTarget],
+      [dismissSettings, shouldExpand, toggleShowSideBar, setFocusTarget],
     ),
   )
 
