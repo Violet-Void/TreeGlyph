@@ -98,48 +98,36 @@ export function setBodyIndent(placement: Config['sidebarPlacement'] | false) {
   treeglyphDescriptionTarget.setAttribute(spacingAttributeName, `${placement}`)
 }
 
-/**
- * DOM Structure after calling the `insert*MountPoint` functions
- *
- *  <html>
- *    <body>
- *    </body>
- *    <div id={rootElementID}>
- *      <div id={sidebarMountPointID}>
- *      </div>
- *      <div id={logoMountPointID}>
- *      </div>
- *    </div>
- *  </html>
- */
-
-// Cache the treeglyph-root JS reference across the page's lifetime. Turbo
-// navigations replace the whole <body>, detaching the previous root and
-// everything inside it (sidebar/logo mount points, plus styled-components'
-// own <style> tags). Re-using the same JS object — and re-attaching it to
-// the current body on each call — keeps every long-lived consumer happy
-// without anyone needing to refresh their reference:
-//   • TreeGlyph.tsx caches the root for styled-components' StyleSheetManager
-//     target via useMemo; this way that reference stays current.
-//   • styled-components' dynamic <style> tags ride inside the root and
-//     come back to the live document when it's re-attached.
-//   • Sidebar / logo mount points (and the React tree rendered into the
-//     sidebar one) are children of the root and travel with it.
-let cachedRoot: HTMLDivElement | null = null
-
-export function insertMountPoint(): HTMLDivElement {
-  if (cachedRoot === null) {
-    const existing = document.querySelector<HTMLDivElement>(formatID(rootElementID))
-    if (existing) {
-      cachedRoot = existing
-    } else {
-      cachedRoot = document.createElement('div')
-      cachedRoot.setAttribute('id', rootElementID)
+// Keep stylesheet ownership separate from the movable sidebar. Chromium
+// discards CSSOM insertRule rules when their <style> loses its document
+// position. The style host stays in place when the experimental panel docks.
+let cachedStyleHost: HTMLDivElement | null = null
+export function insertStyleMountPoint(): HTMLDivElement {
+  if (!cachedStyleHost) {
+    cachedStyleHost = document.getElementById('treeglyph-style-host') as HTMLDivElement | null
+    if (!cachedStyleHost) {
+      cachedStyleHost = document.createElement('div')
+      cachedStyleHost.id = 'treeglyph-style-host'
     }
   }
-  if (!cachedRoot.isConnected) {
-    document.body.appendChild(cachedRoot)
+  if (!cachedStyleHost.isConnected) document.body.appendChild(cachedStyleHost)
+  return cachedStyleHost
+}
+
+// Turbo can replace the whole body. Reconnect both the same stylesheet host
+// and the same React mount on redirect, without pulling a connected docked
+// sidebar out of its live native column.
+let cachedRoot: HTMLDivElement | null = null
+export function insertMountPoint(): HTMLDivElement {
+  const home = insertStyleMountPoint()
+  if (!cachedRoot) {
+    cachedRoot = document.querySelector<HTMLDivElement>(formatID(rootElementID))
+    if (!cachedRoot) {
+      cachedRoot = document.createElement('div')
+      cachedRoot.id = rootElementID
+    }
   }
+  if (!cachedRoot.isConnected) home.appendChild(cachedRoot)
   return cachedRoot
 }
 

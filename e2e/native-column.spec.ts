@@ -14,7 +14,7 @@ const fixture = `<!doctype html><html lang="en"><head>
     @media(max-width:850px){#repos-file-tree-sidebar{width:0}.sticky{width:300px;position:fixed;top:100px}}
   </style></head><body><main>
   <header><span itemprop="author"><a rel="author">acme</a></span><strong itemprop="name"><a href="/acme/demo">demo</a></strong><button id="branch-picker-repos-header-ref-selector">main</button></header>
-  <react-app app-name="code-view"><div id="repos-file-tree-sidebar"><div class="sticky">
+  <react-app app-name="code-view"><div id="repos-file-tree-sidebar"><div class="sticky" tabindex="0" aria-label="Files pane">
     <nav id="repos-file-tree"><a href="#file">Native code files</a></nav>
     <button id="splitter" aria-label="Widen native column" onclick="document.body.style.setProperty('--width','355px')">↔</button>
   </div></div><div class="content-wrap"><div><section id="repos-split-pane-content"><h1 id="file">File contents</h1></section></div></div></react-app>
@@ -72,6 +72,15 @@ test('experimental native column preserves source geometry and hands the pane ba
     await expect.poll(sourceBounds).toEqual(before);
     await expect(native).toBeHidden();
     await expect(review).toBeVisible();
+    // GitHub reconciles attributes in-place as well as replacing entire shells.
+    // Reproduce that host operation without touching any extension preference.
+    await tree.evaluate(e => {
+      e.removeAttribute('data-treeglyph-column-source');
+      document.querySelector('[data-treeglyph-column-panel]')?.removeAttribute('data-treeglyph-column-panel');
+      document.documentElement.removeAttribute('data-treeglyph-column-docked');
+    });
+    await expect(native).toBeHidden();
+    await expect.poll(sourceBounds).toEqual(before);
 
     // Coordinates and available content width are the user-visible contract,
     // not the presence of a docking class or a particular implementation.
@@ -85,7 +94,23 @@ test('experimental native column preserves source geometry and hands the pane ba
     };
     await expect.poll(inset).toBe(true);
     await expect(panel.locator('.treeglyph-resize-handler')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Widen native column' }).click();
+    const cog = panel.getByRole('button', { name: 'Settings', exact: true });
+    const pane = page.locator('.sticky');
+    const splitter = page.getByRole('button', { name: 'Widen native column' });
+    // Normal document Tab order: enter the replacement from GitHub's pane,
+    // and leave its last control for GitHub's splitter in either direction.
+    await page.locator('#branch-picker-repos-header-ref-selector').click();
+    await page.keyboard.press('Tab');
+    await expect(pane).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(panel.getByRole('button', { name: 'Collapse sidebar' })).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(pane).toBeFocused();
+    await splitter.click();
+    await page.keyboard.press('Shift+Tab');
+    await expect(cog).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(splitter).toBeFocused();
     await expect.poll(sourceBounds).toEqual({ x: before.x + 55, width: before.width - 55 });
     await expect.poll(inset).toBe(true);
     await page.mouse.move(900, 600);
@@ -93,7 +118,6 @@ test('experimental native column preserves source geometry and hands the pane ba
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(150);
     await expect.poll(inset).toBe(true);
 
-    const cog = panel.getByRole('button', { name: 'Settings', exact: true });
     await cog.click();
     const choice = panel.getByRole('checkbox', { name: /Use GitHub’s file column/ });
     await expect(choice).toBeChecked();
@@ -108,11 +132,22 @@ test('experimental native column preserves source geometry and hands the pane ba
     await panel.getByRole('button', { name: 'Collapse sidebar' }).click();
     await expect(native).toBeVisible();
     await expect.poll(sourceBounds).toEqual({ x: before.x + 55, width: before.width - 55 });
+    await page.locator('#branch-picker-repos-header-ref-selector').click();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(native).toBeFocused(); // native focus order restored
     await handle.click();
     await expect(native).toBeHidden();
     // A Turbo shell can change without navigation. Replacing just this
     // fixture DOM is necessary to exercise same-URL replacement/teardown.
-    await tree.evaluate(e => e.replaceWith(e.cloneNode(true)));
+    await page.locator('#repos-file-tree-sidebar').evaluate(old => {
+      const replacement = old.cloneNode(true) as HTMLElement;
+      // A server-rendered replacement has no extension mount. Discard ONLY
+      // the detached fixture's cloned widget, as GitHub would when rerendering.
+      replacement.querySelector('#treeglyph-root')?.remove();
+      old.replaceWith(replacement);
+    });
+    await expect(panel.locator('a.node-item').first()).toBeVisible();
     await expect(native).toBeHidden();
     await expect.poll(inset).toBe(true);
     const shell = page.locator('react-app');
@@ -127,8 +162,25 @@ test('experimental native column preserves source geometry and hands the pane ba
     await page.setViewportSize({ width: 1280, height: 800 });
     await expect(native).toBeHidden();
     deny = true;
-    await page.reload();
+    await page.goto(url + '?treeglyph-config-useNativeCodeColumn=true&treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=true');
     await expect(panel.getByRole('heading', { name: 'Access Denied', includeHidden: true })).toBeAttached();
     await expect(native).toBeVisible();
+    await expect.poll(sourceBounds).toEqual(before); // no extra gutter on permanent 404
+    const recovery = page.getByRole('button', { name: 'Open TreeGlyph access settings' });
+    await expect(recovery).toBeVisible();
+    await page.locator('#branch-picker-repos-header-ref-selector').click();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(native).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(recovery).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(panel.getByRole('heading', { name: 'Access Token' })).toBeVisible();
+    await expect.poll(sourceBounds).toEqual(before);
+    await expect(native).toBeHidden();
+    await panel.getByRole('button', { name: 'Close settings' }).click();
+    await panel.getByRole('button', { name: 'Collapse sidebar' }).click();
+    await expect(native).toBeVisible();
+    await expect.poll(sourceBounds).toEqual(before);
   } finally { releaseTree(); await context.close(); }
 });

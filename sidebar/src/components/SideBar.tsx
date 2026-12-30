@@ -105,15 +105,21 @@ export function SideBar() {
   const preferColumn = Boolean(configContext.value.useNativeCodeColumn && platform.dockInNativeCodeColumn)
   const [docked, setDocked] = useState(false)
   const state = useLoadedContext(SideBarStateContext).value
+  const authUnavailable = state === 'error-due-to-auth'
+  const [recoveryOpen, setRecoveryOpen] = useState(false)
+  const showRecovery = preferColumn && docked && authUnavailable && recoveryOpen
+  useEffect(() => {
+    if (!authUnavailable || collapsed) setRecoveryOpen(false)
+  }, [authUnavailable, collapsed])
   useLayoutEffect(() => {
     // During float exit the panel is still painted, but must immediately
     // leave the keyboard/accessibility tree and give the native UI back.
     if (panelRef.current) panelRef.current.inert = collapsed
     if (!collapsed && !preferColumn) return platform.markNativeCodeTreeParts?.()
   }, [collapsed, preferColumn])
-  // Reserve only GitHub's space even while loading; CSS hands over visibility
-  // when the usable explorer actually exists. Keep the ordinary auth recovery UI.
-  const readyForColumn = preferColumn && !collapsed && state !== 'error-due-to-auth'
+  // Preserve the host allocation even during loading and auth failure. A
+  // failed tree hands navigation back until the user explicitly opens recovery.
+  const readyForColumn = preferColumn && !collapsed
   useLayoutEffect(() => {
     if (readyForColumn && panelRef.current)
       return platform.dockInNativeCodeColumn?.(panelRef.current, setDocked)
@@ -137,9 +143,16 @@ export function SideBar() {
   return (
     <Theme>
       <ToggleShowButtonWrapper
-        shouldExpand={shouldExpand && (!docked || state === 'tree-rendered')}
+        shouldExpand={shouldExpand && (!docked || state === 'tree-rendered' || showRecovery)}
         setShouldExpand={setShouldExpand}
-        toggleShowSideBar={toggleShowSideBar}
+        recovery={preferColumn && authUnavailable}
+        toggleShowSideBar={() => {
+          if (preferColumn && authUnavailable && (!shouldExpand || (docked && !recoveryOpen))) {
+            setRecoveryOpen(true)
+            setShowSettings(true)
+            setShouldExpand(true)
+          } else toggleShowSideBar()
+        }}
         showCollapseHint={showCollapseHint}
         dismissCollapseHint={() => setShowCollapseHint(false)}
       />
@@ -147,6 +160,7 @@ export function SideBar() {
         <div className={'treeglyph-side-bar'}>
           <div
             ref={panelRef}
+            data-treeglyph-column-recovery={showRecovery ? '' : undefined}
             className={cx(
               'treeglyph-side-bar-body-wrapper',
               `toggle-mode-${sidebarToggleMode}`,
@@ -233,12 +247,14 @@ function ToggleShowButtonWrapper({
   shouldExpand,
   setShouldExpand,
   toggleShowSideBar,
+  recovery,
   showCollapseHint,
   dismissCollapseHint,
 }: {
   shouldExpand: boolean
   setShouldExpand: React.Dispatch<React.SetStateAction<boolean>>
   toggleShowSideBar: () => void
+  recovery: boolean
   showCollapseHint: boolean
   dismissCollapseHint: () => void
 }) {
@@ -247,9 +263,8 @@ function ToggleShowButtonWrapper({
   return (
     <Portal into={logoContainerElement}>
       <ToggleShowButton
-        className={cx({
-          hidden: shouldExpand,
-        })}
+        hidden={shouldExpand}
+        label={recovery ? 'Open TreeGlyph access settings' : undefined}
         onHover={sidebarToggleMode === 'float' ? () => setShouldExpand(true) : undefined}
         onClick={toggleShowSideBar}
       >

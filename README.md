@@ -41,7 +41,9 @@ In the file tree's gear, enable **Use GitHub’s file column (experimental)** to
 fit the open TreeGlyph panel inside GitHub’s existing code-view file column.
 The inset panel follows GitHub’s width and scroll position, without overlaying
 the source, adding another gutter or changing GitHub’s saved pane preference.
-Collapse TreeGlyph to see the original Files pane again. Pages without a visible
+Collapse TreeGlyph to see the original Files pane again. If repository access
+fails, GitHub’s Files stay usable; the TreeGlyph handle opens access settings
+inside the same space. Pages without a visible
 side-by-side code tree (including PRs and mobile drawers) keep your normal
 sidebar placement. The existing right-floating layout remains the default.
 

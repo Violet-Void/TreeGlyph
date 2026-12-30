@@ -153,9 +153,6 @@ export function resolveMeta(): Partial<MetaData> {
       ) || undefined,
     branchName: getCurrentBranch(true),
   }
-  if (!metaData.userName || !metaData.repoName) {
-    raiseError(new Error(`Cannot resolve meta from DOM`))
-  }
   return metaData
 }
 
@@ -520,20 +517,37 @@ export function getPRDiffTotalStat() {
   }
 }
 
-// GitHub owns both split panes, their state, and their resize handle. Anchor
-// our existing themed mount to the visible tree rectangle without moving or
-// reparenting React-owned DOM or clicking GitHub's controls.
+// GitHub owns both panes, their state and their splitter. Move ONLY our own
+// mount next to the native tree so normal forward/reverse Tab order follows
+// the replacement. Never move GitHub's DOM or click its controls.
 export function dockInNativeCodeColumn(panel: HTMLElement, onDock: (docked: boolean) => void) {
   const page = document.documentElement
-  const root = panel.closest('#treeglyph-root')
+  const root = panel.closest<HTMLElement>('#treeglyph-root')
+  if (!root || !root.parentElement) return () => {}
+  const mount = root
+  const home = root.parentElement
+  const nextAtHome = root.nextSibling
   const sourceAttr = 'data-treeglyph-column-source'
   const panelAttr = 'data-treeglyph-column-panel'
   const pageAttr = 'data-treeglyph-column-docked'
   let source: HTMLElement | null = null
   let observed: (HTMLElement | null)[] = []
-  let lastBounds = ''
   let frame = 0
 
+  function place(parent: HTMLElement, before: ChildNode | null) {
+    if (before === mount || (mount.parentElement === parent && mount.nextSibling === before)) return
+    // moveBefore preserves focused descendants. Preserve focus explicitly
+    // when an older engine or a replacement body requires ordinary insertion.
+    const destination = parent as HTMLElement & { moveBefore?: (node: Node, child: Node | null) => void }
+    if (mount.isConnected && parent.isConnected && destination.moveBefore) {
+      destination.moveBefore(mount, before)
+    } else {
+      const focused = document.activeElement
+      parent.insertBefore(mount, before)
+      if (focused instanceof HTMLElement && mount.contains(focused) && document.activeElement !== focused)
+        focused.focus({ preventScroll: true })
+    }
+  }
   function release() {
     if (!source) return
     source.removeAttribute(sourceAttr)
@@ -542,7 +556,8 @@ export function dockInNativeCodeColumn(panel: HTMLElement, onDock: (docked: bool
     page.removeAttribute(pageAttr)
     for (const key of ['left', 'top', 'width', 'height'])
       panel.style.removeProperty('--treeglyph-column-' + key)
-    lastBounds = ''
+    const parent = home.isConnected ? home : document.body
+    if (parent) place(parent, nextAtHome?.parentNode === parent ? nextAtHome : null)
     onDock(false)
   }
   function update() {
@@ -578,18 +593,21 @@ export function dockInNativeCodeColumn(panel: HTMLElement, onDock: (docked: bool
     if (source !== tree) {
       source?.removeAttribute(sourceAttr)
       source = tree
-      source.setAttribute(sourceAttr, '')
-      page.setAttribute(pageAttr, '')
-      panel.setAttribute(panelAttr, '')
       onDock(true)
     }
-    const bounds = [left, top, right - left, bottom - top]
-    const signature = bounds.join(',')
-    if (signature !== lastBounds) {
-      lastBounds = signature
-      ;['left', 'top', 'width', 'height'].forEach((key, index) =>
-        panel.style.setProperty('--treeglyph-column-' + key, bounds[index] + 'px'))
-    }
+    // GitHub may remove unknown attributes during a same-node reconciliation.
+    // Reassert only missing attributes: observing our own writes must settle.
+    if (!source.hasAttribute(sourceAttr)) source.setAttribute(sourceAttr, '')
+    if (!page.hasAttribute(pageAttr)) page.setAttribute(pageAttr, '')
+    if (!panel.hasAttribute(panelAttr)) panel.setAttribute(panelAttr, '')
+    if (tree.parentElement) place(tree.parentElement, tree.nextSibling)
+    const origin = mount.getBoundingClientRect()
+    const bounds = [left - origin.left, top - origin.top, right - left, bottom - top]
+    ;['left', 'top', 'width', 'height'].forEach((key, index) => {
+      const property = '--treeglyph-column-' + key
+      const value = bounds[index] + 'px'
+      if (panel.style.getPropertyValue(property) !== value) panel.style.setProperty(property, value)
+    })
   }
   function schedule() {
     if (!frame) frame = requestAnimationFrame(update)
@@ -597,10 +615,10 @@ export function dockInNativeCodeColumn(panel: HTMLElement, onDock: (docked: bool
   const resize = new ResizeObserver(schedule)
   const mutations = new MutationObserver(records => {
     // Widget changes (virtualized rows, our own coordinates) are irrelevant.
-    if (records.some(record => !root?.contains(record.target))) schedule()
+    if (records.some(record => !mount.contains(record.target) || record.attributeName === panelAttr)) schedule()
   })
   mutations.observe(document, { subtree: true, childList: true, attributes: true,
-    attributeFilter: ['id', 'class', 'style', 'hidden', 'inert', 'aria-hidden', 'app-name', 'data-target'] })
+    attributeFilter: [pageAttr, panelAttr, sourceAttr, 'id', 'class', 'style', 'hidden', 'inert', 'aria-hidden', 'app-name', 'data-target'] })
   window.addEventListener('resize', schedule)
   document.addEventListener('scroll', schedule, { capture: true, passive: true })
   document.addEventListener('turbo:load', schedule)

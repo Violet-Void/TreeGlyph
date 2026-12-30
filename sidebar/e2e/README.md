@@ -147,4 +147,7 @@ The root `e2e/treeglyph.spec.ts` also verifies the continuous pinned light/Snow/
 The root offline `e2e/native-column.spec.ts` checks the optional GitHub file
 column against the native source geometry before opening TreeGlyph, including
 host resizing, scrolling, settings, collapse, shell replacement, mobile drawer
-fallback, PR controls and failed tree loading.
+fallback, PR controls, native Tab order, in-place host reconciliation and
+reachable auth recovery without an extra gutter. The offline
+`e2e/github-repo-diagnostics.spec.ts` separately covers a successful URL-only
+repository identity and the warning for genuinely missing identity.

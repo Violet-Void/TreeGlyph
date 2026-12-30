@@ -101,6 +101,16 @@ html {
 
 ##{$name}-root {
   @include enableThemes;
+  // Docking puts this same extension-owned mount beside the native files for
+  // keyboard order. It contributes no size to GitHub's layout.
+  html[data-treeglyph-column-docked] & {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    z-index: $minimal-z-index;
+  }
 }
 
 .#{$name}-toggle-show-button-wrapper {
@@ -227,7 +237,8 @@ html {
     // Only the verified, visible split is measured. The native resizer owns
     // its width; our rounded panel floats inside, with no second gutter.
     &[data-treeglyph-column-panel] {
-      &:not(:has(.file-explorer)) { visibility: hidden; pointer-events: none; }
+      position: absolute;
+      &:not(:has(.file-explorer)):not([data-treeglyph-column-recovery]) { visibility: hidden; pointer-events: none; }
       left: calc(var(--treeglyph-column-left) + var(--treeglyph-panel-gap));
       right: auto;
       top: calc(var(--treeglyph-column-top) + var(--treeglyph-panel-gap));

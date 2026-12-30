@@ -11,9 +11,10 @@ import { useResizeHandler } from 'utils/hooks/useResizeHandler'
 import { RoundIconButton } from './RoundIconButton'
 
 type Props = {
-  className?: React.HTMLAttributes<HTMLButtonElement>['className']
+  hidden?: boolean
+  label?: string
   onHover?: React.HTMLAttributes<HTMLButtonElement>['onMouseEnter']
-  onClick?: (e: PointerEvent) => void
+  onClick?: () => void
   children?: React.ReactNode
 }
 
@@ -23,7 +24,7 @@ function getSafeDistance(y: number, height: number) {
   return Math.max(0, Math.min(y, height - buttonHeight))
 }
 
-export function ToggleShowButton({ className, onClick, onHover, children }: Props) {
+export function ToggleShowButton({ hidden, label, onClick, onHover, children }: Props) {
   const reload = useContext(ReloadContext)
   const error = useLoadedContext(SideBarErrorContext).value
 
@@ -69,7 +70,7 @@ export function ToggleShowButton({ className, onClick, onHover, children }: Prop
   return (
     <div
       ref={ref}
-      className={cx('treeglyph-toggle-show-button-wrapper', `placement-${placement}`, className)}
+      className={cx('treeglyph-toggle-show-button-wrapper', `placement-${placement}`, { hidden })}
     >
       <button
         className={cx('treeglyph-toggle-show-button', {
@@ -77,7 +78,9 @@ export function ToggleShowButton({ className, onClick, onHover, children }: Prop
         })}
         onPointerEnter={onHover}
         onPointerDown={onPointerDown}
-        title={'TreeGlyph (draggable)'}
+        tabIndex={hidden ? -1 : undefined}
+        onClick={event => { if (event.detail === 0) onClick?.() }}
+        title={label || 'TreeGlyph (draggable)'}
       >
         <img className={'tentacle'} draggable={false} src={iconURL} />
       </button>
