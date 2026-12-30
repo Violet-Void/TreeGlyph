@@ -8,6 +8,13 @@ import { renderReact } from 'utils/general'
 import { embeddedDataStruct, resolveCommitShortMessageMarkdown } from './embeddedDataStructures'
 import * as URLHelper from './URLHelper'
 
+const codeShell = 'react-app:is([app-name="code-view"],[app-name="react-code-view"])'
+const nativeTree = '#repos-file-tree'
+const prTree = 'file-tree[data-target="diff-layout.fileTree"]'
+const nativeParts = [nativeTree, nativeTree + '-sidebar', '[aria-controls="repos-file-tree"]',
+  '[data-testid="expand-file-tree-button-mobile"]', '[data-testid="expand-file-tree-button"]'].join(',')
+const replacementPart = 'data-treeglyph-native-code-tree'
+
 const selectors = {
   normal: {
     userName: '[itemprop="author"] > a[rel="author"]',
@@ -52,10 +59,7 @@ const selectors = {
       app: 'script[type="application/json"][data-target="react-app.embeddedData"]',
       // Signed-in users get `app-name="code-view"`; anonymous users get the
       // legacy `react-code-view`. Match either.
-      reactAppCodeView: [
-        'react-app[app-name="code-view"] script[type="application/json"][data-target="react-app.embeddedData"]',
-        'react-app[app-name="react-code-view"] script[type="application/json"][data-target="react-app.embeddedData"]',
-      ].join(),
+      reactAppCodeView: codeShell + ' script[type="application/json"][data-target="react-app.embeddedData"]',
       reposOverview:
         '[partial-name="repos-overview"] script[type="application/json"][data-target="react-partial.embeddedData"]',
       pullRequest: 'script[type="application/json"][data-target="react-app.embeddedData"]',
@@ -443,12 +447,55 @@ export function getPath() {
   return []
 }
 
+// Annotate only the active code shell's native pane and its own toggles. CSS
+// owns visibility, so no host hidden/display state needs to be saved/restored.
+// Turbo may replace or reclassify the shell without changing the page URL.
+export function markNativeCodeTreeParts() {
+  const marked = new Set<Element>()
+  const possible = nativeParts + ',[' + replacementPart + ']'
+  const qualifies = (el: Element) => el.isConnected && el.matches(nativeParts) &&
+    Boolean(el.closest('react-app')?.matches(codeShell)) && !el.closest(prTree)
+  function refresh(el: Element) {
+    const eligible = qualifies(el)
+    el.toggleAttribute(replacementPart, eligible)
+    if (eligible) marked.add(el)
+    else marked.delete(el)
+  }
+  function scan(root: Document | Element) {
+    if (root instanceof Element && root.matches(possible)) refresh(root)
+    root.querySelectorAll(possible).forEach(refresh)
+  }
+  const observer = new MutationObserver(records => {
+    // At most the marked pane and its few toggles, not a document-wide rescan.
+    for (const el of marked) if (!qualifies(el)) refresh(el)
+    for (const record of records) {
+      if (record.target instanceof Element && record.target.closest('#treeglyph-root')) continue
+      if (record.type === 'childList') {
+        record.addedNodes.forEach(node => { if (node instanceof Element) scan(node) })
+      } else if (record.target instanceof Element) {
+        const el = record.target
+        if (el.matches('react-app,file-tree')) scan(el)
+        else if (el.matches(possible)) refresh(el)
+      }
+    }
+  })
+  observer.observe(document, {
+    childList: true, subtree: true, attributes: true,
+    attributeFilter: ['app-name', 'data-target', 'id', 'aria-controls', 'data-testid'],
+  })
+  scan(document)
+  return () => {
+    observer.disconnect()
+    for (const el of marked) el.removeAttribute(replacementPart)
+  }
+}
+
 export function isNativeFileTreeShown() {
-  return Boolean($('#repos-file-tree'))
+  return Boolean($(nativeTree))
 }
 
 export function isNativePRFileTreeShown() {
-  return $('file-tree[data-target="diff-layout.fileTree"]', ele => {
+  return $(prTree, ele => {
     // It would be set `display: hidden;` when collapsed
     const { width, height } = ele.getBoundingClientRect()
     return width * height > 0

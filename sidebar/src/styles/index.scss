@@ -41,12 +41,14 @@ $minimal-z-index: max(
 }
 
 html {
+  --treeglyph-panel-gap: clamp(8px, 1vw, 14px);
+  --treeglyph-reserved-width: calc(var(--treeglyph-width, 260px) + 2 * var(--treeglyph-panel-gap));
   &[data-with-treeglyph-spacing='left'] {
     body,
   .AppHeader deferred-side-panel div[data-modal-dialog-overlay] // side panel opened via clicking github top-left icon in global navigation mode
     {
-      @media screen {
-        margin-left: var(--treeglyph-width);
+      @media screen and (min-width: 640px) {
+        margin-left: var(--treeglyph-reserved-width);
       }
     }
   }
@@ -54,8 +56,8 @@ html {
   &[data-with-treeglyph-spacing='right'] {
     body,
     .AppHeader deferred-side-panel div[data-modal-dialog-overlay] {
-      @media screen {
-        margin-right: var(--treeglyph-width);
+      @media screen and (min-width: 640px) {
+        margin-right: var(--treeglyph-reserved-width);
       }
     }
   }
@@ -67,10 +69,6 @@ html {
 
 .progress-pjax-loader.is-loading {
   left: 0; /* reposition progress bar of GitHub */
-}
-
-%hidden {
-  display: none;
 }
 
 ##{$name}-root {
@@ -182,68 +180,64 @@ html {
 .#{$name}-side-bar {
   @include hide-for-print();
 
-  $resizeHandlerWidth: 1px;
   .#{$name}-side-bar-body-wrapper {
     position: fixed;
-    top: 0;
-    height: 100vh;
+    top: var(--treeglyph-panel-gap);
+    bottom: var(--treeglyph-panel-gap);
+    width: min(var(--treeglyph-width, 260px), calc(100vw - 2 * var(--treeglyph-panel-gap)));
     z-index: $minimal-z-index;
     display: flex;
+    box-sizing: border-box;
+    background: var(--color-bg-default);
+    border: 1px solid color-mix(in srgb, var(--color-border-default) 55%, transparent);
+    border-radius: 14px;
+    box-shadow: 0 8px 32px rgb(0 0 0 / 14%), 0 2px 6px rgb(0 0 0 / 7%);
 
-    &.placement-left {
-      left: 0;
-
-      &.toggle-mode-float {
-        left: 0;
-        &.collapsed {
-          left: calc(0px - #{$resizeHandlerWidth} - var(--treeglyph-width));
-        }
-      }
-    }
-
-    &.placement-right {
-      right: 0;
-
-      &.toggle-mode-float {
-        right: 0;
-        &.collapsed {
-          right: calc(0px - #{$resizeHandlerWidth} - var(--treeglyph-width));
-        }
-      }
-    }
-
-    &.toggle-mode-persistent {
-      &.collapsed {
-        @extend %hidden;
-      }
-    }
-
+    &.placement-left { left: var(--treeglyph-panel-gap); }
+    &.placement-left .treeglyph-collapse-panel-icon { transform: scaleX(-1); }
+    &.placement-right { right: var(--treeglyph-panel-gap); }
+    &.collapsed { visibility: hidden; pointer-events: none; }
+    &.toggle-mode-persistent.collapsed { display: none; }
     &.toggle-mode-float {
-      transition: all 0.25s cubic-bezier(0.55, 0.06, 0.68, 0.19); // values from Chrome devtools
+      &.placement-left.collapsed { transform: translateX(calc(-100% - var(--treeglyph-panel-gap))); }
+      &.placement-right.collapsed { transform: translateX(calc(100% + var(--treeglyph-panel-gap))); }
+      @media (prefers-reduced-motion: no-preference) {
+        transition: transform 160ms ease-out, visibility 0s;
+        &.collapsed { transition-delay: 0s, 160ms; }
+      }
     }
+    &.placement-left .#{$name}-resize-handler { right: -4px; }
+    &.placement-right .#{$name}-resize-handler { left: -4px; }
   }
   .#{$name}-resize-handler {
-    display: flex;
-    align-items: center;
+    position: absolute;
+    top: 14px;
+    bottom: 14px;
+    z-index: 3;
+    width: 8px;
     cursor: ew-resize;
+    touch-action: none;
     user-select: none;
-    width: 0;
-    background: var(--color-bg-subtle);
-    border-right: $resizeHandlerWidth solid var(--color-border-default);
-    overflow: hidden;
-    box-sizing: content-box;
-    &:hover,
-    &:active {
-      width: 16px;
-      background: var(--color-bg-subtle);
-      border-left: 1px solid var(--color-border-default);
+    > * { display: none; }
+    &:is(:hover, :active)::after {
+      content: '';
+      position: absolute;
+      top: 45%;
+      bottom: 45%;
+      left: 3px;
+      width: 2px;
+      border-radius: 2px;
+      background: var(--color-fg-muted);
     }
   }
   .#{$name}-side-bar-body {
     $button-size: 32px;
 
     position: relative;
-    width: var(--treeglyph-width);
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    border-radius: inherit;
     height: 100%;
     display: flex;
     flex-direction: column;
@@ -258,6 +252,13 @@ html {
       text-align: center;
     }
 
+    .#{$name}-panel-pages {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      position: relative;
+    }
+
     .#{$name}-side-bar-content {
       display: flex;
       flex: 1;
@@ -266,9 +267,9 @@ html {
 
       .header {
         position: relative;
-        min-height: 62px; // GitHub header height if login
+        min-height: 54px;
         background: var(--color-bg-subtle);
-        padding: 6px 10px;
+        padding: 8px 12px;
         flex-shrink: 0;
         position: relative; // prevent overlap by outline of other elements
 
@@ -330,12 +331,11 @@ html {
         .search-input {
           padding-left: 0;
 
+          margin: 4px 8px 6px;
+          width: auto;
           &:not(.focused) {
-            // #282 hack border
-            padding-left: 1px;
-            border-left: none;
-            padding-right: 1px;
-            border-right: none;
+            border-color: color-mix(in srgb, var(--color-border-default) 50%, transparent);
+            box-shadow: none;
           }
 
           .TextInput-icon {
@@ -411,20 +411,11 @@ html {
           cursor: pointer;
           white-space: nowrap;
           transition: padding 0.3s ease; // on toggle expansion in search results
-          color: var(--color-accent-fg);
+          color: var(--color-fg-default);
 
-          border-bottom: 1px solid var(--color-border-muted);
-          &.compact {
-            border-bottom: none;
-            &.focused {
-              border-top: 1px solid var(--color-border-muted);
-              border-bottom: 1px solid var(--color-border-muted);
-            }
-          }
-
-          &:not(:hover) {
-            color: var(--color-fg-default);
-          }
+          // Hover and keyboard selection distinguish rows without a grid of rules.
+          border: 0;
+          &:focus-visible { outline: 2px solid var(--color-accent-fg); outline-offset: -2px; }
 
           @mixin icon-size() {
             width: 16px;
@@ -435,22 +426,24 @@ html {
             margin-right: 6px;
           }
 
-          &-type-icon {
-            margin-right: 4px;
-            width: 16px;
-            // not specify height here, it'll break vertical alignment
+          &-disclosure {
+            display: inline-flex;
+            width: 14px;
+            justify-content: center;
+            align-items: center;
+            margin-right: 5px;
+            vertical-align: middle;
+            color: var(--color-fg-muted);
 
-            .octicon.ChevronRight {
-              // smooth rotation animation
-              transition: transform 0.3s ease;
-            }
-
-            & + .octicon-wrapper,
-            & + .node-item-icon {
-              margin-right: 6px;
-            }
+            .treeglyph-chevron { display: block; flex: none; }
+            & + .octicon-wrapper, & + .node-item-icon { margin-right: 6px; }
           }
 
+          &:is(:hover, :focus-visible, .focused) .node-item-disclosure { color: var(--color-fg-default); }
+          &[aria-expanded='true'] .node-item-disclosure .treeglyph-chevron { transform: rotate(90deg); }
+          @media (prefers-reduced-motion: no-preference) {
+            .node-item-disclosure .treeglyph-chevron { transition: transform 110ms ease-out; }
+          }
           &-icon {
             @include icon-size();
             object-fit: contain;
@@ -460,11 +453,6 @@ html {
             &.dim {
               filter: sepia(1) hue-rotate(180deg);
             }
-          }
-
-          // folder icon rotate when expand
-          &.expanded .octicon.ChevronRight {
-            transform: rotate(90deg);
           }
 
           .node-item-label {
@@ -614,8 +602,7 @@ html {
         justify-content: space-between;
         align-items: flex-start;
         padding: 10px;
-        box-shadow: 0 1px 8px 0 rgba(0, 0, 0, 0.2), 0 3px 4px 0 rgba(0, 0, 0, 0.14),
-          0 3px 3px -2px rgba(0, 0, 0, 0.12);
+        border-bottom: 1px solid color-mix(in srgb, var(--color-border-muted) 50%, transparent);
         z-index: 2;
       }
 
@@ -660,7 +647,7 @@ html {
       justify-content: space-between;
       align-items: center;
       padding: 2px 6px 2px 10px;
-      border-top: 1px solid var(--color-border-muted);
+      border-top: 1px solid color-mix(in srgb, var(--color-border-muted) 50%, transparent);
 
       &-section {
         display: inline-flex;

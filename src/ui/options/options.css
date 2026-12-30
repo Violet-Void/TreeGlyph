@@ -13,16 +13,16 @@ body {
 
 /* The contextual editor is its own extension-owned surface. */
 body:has(.icon-workbench) { background: #fff; color-scheme: light; }
-@media (prefers-color-scheme: dark) { body:has(.icon-workbench) { background: #172028; color-scheme: dark; } }
+:root[data-treeglyph-scheme='dark'] body:has(.icon-workbench) { background: #172028; color-scheme: dark; }
 
 .icon-workbench {
   --ink: #202936; --muted: #4a5967; --edge: #c9d2dc; --panel: #f3f6f9; --active: #006876; --tint: #e2f5f4; --on-active: #fff;
   width: min(100% - 32px, 760px); margin: clamp(24px, 7vh, 68px) auto;
   color: var(--ink); font: 15px/1.5 system-ui, sans-serif;
 }
-@media (prefers-color-scheme: dark) { .icon-workbench {
+:root[data-treeglyph-scheme='dark'] .icon-workbench {
   --ink: #eaf0f6; --muted: #afbfcb; --edge: #485462; --panel: #232c35; --active: #8eddd5; --tint: #173c40; --on-active: #102a2b;
-} }
+}
 .icon-workbench h1 { margin: 0; font-size: clamp(27px, 4vw, 36px); letter-spacing: -.035em; }
 .icon-workbench p { margin: 4px 0; }
 .icon-workbench .picker-heading p, .picker-scope, .picker-count, .picker-preview p { color: var(--muted); }

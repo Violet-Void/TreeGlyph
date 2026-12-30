@@ -1,16 +1,16 @@
-import { GearIcon, SyncIcon } from '@primer/octicons-react'
-import { ReloadContext } from 'containers/ReloadContext'
+import { GearIcon } from '@primer/octicons-react'
 import { VERSION } from 'env'
-import React, { useContext } from 'react'
+import React from 'react'
 import { RoundIconButton } from './RoundIconButton'
 
 type Props = {
+  gearRef: React.Ref<HTMLButtonElement>
+  showSettings: boolean
   toggleShowSettings: () => void
 }
 
 export function Footer(props: Props) {
-  const { toggleShowSettings } = props
-  const reload = useContext(ReloadContext)
+  const { gearRef, showSettings, toggleShowSettings } = props
   return (
     <div className={'treeglyph-footer'}>
       <div className="treeglyph-footer-section">
@@ -18,12 +18,9 @@ export function Footer(props: Props) {
       </div>
       <div>
         <RoundIconButton
-          aria-label={'Reload'}
-          icon={SyncIcon}
-          iconColor="fg.muted"
-          onClick={() => reload()}
-        />
-        <RoundIconButton
+          ref={gearRef}
+          aria-expanded={showSettings}
+          aria-controls={showSettings ? 'treeglyph-sidebar-settings' : undefined}
           aria-label={'Settings'}
           icon={GearIcon}
           iconColor="fg.muted"

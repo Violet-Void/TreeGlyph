@@ -1,4 +1,13 @@
 @mixin github($github-content-width) {
+  // Only a loaded, interactive file explorer replaces GitHub navigation. CSS follows settings, collapse,
+  // errors, unmount and Turbo replacements without clicking GitHub's toggle
+  // or changing its saved preference. Never touch PR/diff or Copilot panes.
+  @media screen {
+    html[data-treeglyph-platform='GitHub']:has(#treeglyph-root .treeglyph-side-bar-body-wrapper:not(.collapsed) .treeglyph-side-bar-content:not([inert]) .file-explorer) {
+      [data-treeglyph-native-code-tree] { display: none !important; }
+    }
+  }
+
   @media (min-width: $github-content-width) {
     [data-treeglyph-platform='GitHub'] {
       body {
@@ -7,6 +16,7 @@
 
       &[data-with-treeglyph-spacing='left'],
       &[data-with-treeglyph-spacing='right'] {
+        body { min-width: 0; } // the inset panel reserves its gutter on either side
         #files-bucket,
         .files-bucket {
           & > .position-relative.px-4 {
@@ -21,16 +31,14 @@
 
       &[data-with-treeglyph-spacing='right'] {
         body {
-          min-width: auto; // it will break layout when too narrow, but at least it makes everything visible
-
           .container-xl {
             margin-left: max(
-              0,
-              calc((100vw - 1280px - var(--treeglyph-width)) / 2)
+              0px,
+              calc((100vw - 1280px - var(--treeglyph-reserved-width)) / 2)
             ); // override margin-left: auto;
             margin-right: max(
-              0,
-              calc((100vw - 1280px - var(--treeglyph-width)) / 2)
+              0px,
+              calc((100vw - 1280px - var(--treeglyph-reserved-width)) / 2)
             ); // override margin-right: auto;
           }
         }

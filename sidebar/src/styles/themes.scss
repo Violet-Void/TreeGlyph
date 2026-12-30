@@ -8,38 +8,13 @@
 @import '@primer/primitives/dist/scss/colors/_light.scss';
 @import '@primer/primitives/dist/scss/colors/_light_tritanopia.scss';
 
-@mixin theme($selector, $themeName) {
-  @at-root {
-    :root[data-color-mode='light'][data-light-theme='#{$themeName}'],
-    :root[data-color-mode='dark'][data-dark-theme='#{$themeName}'] {
-      #{$selector} {
-        @content;
-      }
-    }
-
-    :root[data-color-mode='auto'] {
-      &[data-light-theme='#{$themeName}'] {
-        @media (prefers-color-scheme: light) {
-          #{$selector} {
-            @content;
-          }
-        }
-      }
-
-      &[data-dark-theme='#{$themeName}'] {
-        @media (prefers-color-scheme: dark) {
-          #{$selector} {
-            @content;
-          }
-        }
-      }
-    }
-  }
-}
-
 @mixin enableThemes() {
-  // default, e.g. when not login, when use in sites other than GitHub
-  @include primer-colors-light();
+  // Default before the extension's first preference read completes.
+  color-scheme: dark;
+  color: var(--color-fg-default);
+  @include primer-colors-dark();
+
+  &[data-treeglyph-scheme^='light'] { color-scheme: light; }
 
   // mapping 'canvas' to 'bg', this should be removed once GitHub exposes 'bg' colors
   --color-bg-default-transparent: var(--color-canvas-default-transparent);
@@ -48,31 +23,28 @@
   --color-bg-overlay: var(--color-canvas-overlay);
   --color-bg-subtle: var(--color-canvas-subtle);
 
-  @include theme(&, 'dark') {
-    @include primer-colors-dark;
-  }
-  @include theme(&, 'dark_high_contrast') {
+  &[data-treeglyph-scheme='dark_high_contrast'] {
     @include primer-colors-dark_high_contrast;
   }
-  @include theme(&, 'light_colorblind') {
+  &[data-treeglyph-scheme='light_colorblind'] {
     @include primer-colors-light_colorblind;
   }
-  @include theme(&, 'dark_colorblind') {
+  &[data-treeglyph-scheme='dark_colorblind'] {
     @include primer-colors-dark_colorblind;
   }
-  @include theme(&, 'dark_tritanopia') {
+  &[data-treeglyph-scheme='dark_tritanopia'] {
     @include primer-colors-dark_tritanopia;
   }
-  @include theme(&, 'light_high_contrast') {
+  &[data-treeglyph-scheme='light_high_contrast'] {
     @include primer-colors-light_high_contrast;
   }
-  @include theme(&, 'dark_dimmed') {
+  &[data-treeglyph-scheme='dark_dimmed'] {
     @include primer-colors-dark_dimmed;
   }
-  @include theme(&, 'light') {
+  &[data-treeglyph-scheme='light'], &[data-treeglyph-scheme^='light-'] {
     @include primer-colors-light;
   }
-  @include theme(&, 'light_tritanopia') {
+  &[data-treeglyph-scheme='light_tritanopia'] {
     @include primer-colors-light_tritanopia;
   }
 }

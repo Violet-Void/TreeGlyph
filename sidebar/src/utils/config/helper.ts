@@ -24,7 +24,7 @@ export type Config = {
   showDiffInText: boolean
   sidebarPlacement: 'left' | 'right'
   neverShowSidebarAutoCollapseHint: boolean
-  deferToNativeFileTree: boolean
+  deferToNativeFileTree: boolean | null // null: replace the code tree, defer to PR review navigation
   __showInspector?: boolean
 }
 
@@ -78,9 +78,9 @@ export const getDefaultConfigs: () => Config = () => ({
   restoreExpandedFolders: true,
   pjaxMode: platformName === 'GitHub' ? 'native' : 'pjax-api', // use native on GitHub
   showDiffInText: false,
-  sidebarPlacement: 'left',
+  sidebarPlacement: 'right',
   neverShowSidebarAutoCollapseHint: false,
-  deferToNativeFileTree: true,
+  deferToNativeFileTree: null,
 })
 
 const configKeyArray = Object.values(configKeys)

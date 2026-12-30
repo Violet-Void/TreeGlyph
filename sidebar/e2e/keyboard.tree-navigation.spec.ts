@@ -71,7 +71,7 @@ const sources = [
 ]
 
 const urlFor = (path: string, mode: Mode) =>
-  `${REPO}/${path}?treeglyph-config-sidebarToggleMode=%22${mode}%22&treeglyph-config-intelligentToggle=null`
+  `${REPO}/${path}?treeglyph-config-sidebarToggleMode=%22${mode}%22&treeglyph-config-intelligentToggle=null&treeglyph-config-deferToNativeFileTree=true`
 
 const isCollapsed = (page: Page) =>
   page.evaluate(
@@ -306,34 +306,17 @@ test.describe('keyboard: nav flag releases after keyboard leaves the tree', () =
     await page.waitForURL(`**/${target}`, { timeout: 15000 })
     await sleep(2500)
     test.skip(await isCollapsed(page), 'bar collapsed during keyboard open (feature broken?)')
-    // Auto-collapse only ever triggers where GitHub renders its own tree —
-    // runtime-detected like the matrix cells; without it there is no signal.
-    test.skip(!(await nativeTreeShown(page)), 'native tree not shown; auto-collapse n/a')
-
-    // Step 2: keyboard-activate an item OUTSIDE the TreeGlyph tree — a FILE in
-    // GitHub's native TreeView (its items are role=treeitem <li>s, not
-    // anchors; folders carry aria-expanded, files don't). locator.press
-    // focuses the item and sends Enter — pure keyboard, no mouse anywhere —
-    // so the flag may only be released by that outside keydown.
-    const prevUrl = page.url()
-    const fileItem = page
-      .locator('#repos-file-tree li[role="treeitem"]:not([aria-expanded])')
-      .filter({ hasNotText: target!.split('/').pop()! })
-      .first()
-    test.skip((await fileItem.count()) === 0, 'no other file item in the native tree')
-    await fileItem.press('Enter')
-    await expect.poll(() => page.url(), { timeout: 15000 }).not.toBe(prevUrl)
-    await sleep(2500)
-
-    // Destination is another blob page with the native tree, so auto-expand
-    // computes collapsed. With the flag correctly released this wins again;
-    // a stale flag would pin the bar expanded indefinitely.
-    if (await nativeTreeShown(page)) {
-      expect(
-        await isCollapsed(page),
-        'bar auto-collapsed once keyboard navigation left the tree',
-      ).toBe(true)
-    }
+    // The host file tree is intentionally hidden while TreeGlyph is open.
+    // Use a real repository navigation link outside our panel instead. Issues
+    // is a non-code route, so auto-expand normally collapses there; a stale
+    // keyboard-nav flag would incorrectly keep TreeGlyph expanded.
+    const hostLink = page.locator(selectors.github.navBarItemIssues).first()
+    await expect(hostLink).toBeVisible()
+    const beforeOutside = await stampDocument(page)
+    await hostLink.press('Enter')
+    await page.waitForURL('**/issues', { timeout: 15000 })
+    test.skip(!(await isSameDocument(page, beforeOutside)), 'keyboard state cannot survive a full document load')
+    await expect.poll(() => isCollapsed(page), { timeout: 15000 }).toBe(true)
   })
 })
 

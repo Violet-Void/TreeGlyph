@@ -1,4 +1,3 @@
-import { attachExplorerButton } from '../lib/github-explorer-button';
 import { Provider } from '../models';
 import { githubBlobPrefix, githubFilePath } from './github-file-path';
 
@@ -145,7 +144,6 @@ export default function github(): Provider {
       }
     },
     onAdd(row, callback) {
-      attachExplorerButton(row, this);
       if (row.hasAttribute('data-treeglyph-material-filename')) {
         // React retains the IMG when a folder opens or a virtualized row is
         // reused. Clear the handled marker so the current name/state resolves.
@@ -182,7 +180,6 @@ export default function github(): Provider {
       // replacing the SVG element entirely. The selector-observer won't fire again
       // for the same row, so we use a MutationObserver to detect these changes.
       const observer = new MutationObserver((mutationsList) => {
-        attachExplorerButton(row, this);
         // Only re-run if a new SVG was added (GitHub swapping the icon),
         // not when we modify the existing SVG (setting background-image, attributes).
         const isNewSvgAdded = mutationsList.some((mutation) =>
@@ -268,10 +265,10 @@ export default function github(): Provider {
 // to the rest of a custom host.
 export function sidebarProvider(): Provider {
   const provider = github();
+  // The sidebar and host are independent surfaces. The sidebar replaces its
+  // Material image slots on palette changes, just as on icon-mode changes.
   const readTheme = () =>
-    document.documentElement.hasAttribute('data-color-mode')
-      ? provider.getIsLightTheme()
-      : !!window.matchMedia?.('(prefers-color-scheme: light)').matches;
+    document.getElementById('treeglyph-root')?.dataset.treeglyphScheme?.startsWith('light') ?? false;
   return {
     ...provider,
     name: 'treeglyph-sidebar',
@@ -288,7 +285,6 @@ export function sidebarProvider(): Provider {
     filePaths: {
       context: () => null,
       fromRow: githubFilePath,
-      watchTheme: (refresh) => watchGithubTheme(refresh, readTheme),
     },
   };
 }

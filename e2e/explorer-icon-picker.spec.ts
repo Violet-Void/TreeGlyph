@@ -5,6 +5,39 @@ type ExtensionWindow = typeof globalThis & {
   chrome: typeof import('webextension-polyfill');
 };
 
+async function launchPicker(
+  page: Page,
+  kind: 'file' | 'folder',
+  name: string,
+  keyboard = false
+) {
+  const form = page.getByRole('region', { name: 'GitHub icon picker' });
+  await form.getByLabel('Item type').selectOption(kind);
+  await form.getByLabel('Exact name').fill(name);
+  const choose = form.getByRole('link', { name: 'Choose icon' });
+  const [editor] = await Promise.all([
+    page.context().waitForEvent('page', { timeout: 5000 }),
+    keyboard ? choose.press('Enter') : choose.click(),
+  ]);
+  await editor.waitForLoadState();
+  return editor;
+}
+
+async function cancelPicker(editor: Page, settings: Page) {
+  const cancel = editor.getByRole('button', { name: 'Cancel' });
+  await expect(cancel).toBeEnabled();
+  // Cancel closes this popup during click dispatch. Chromium can acknowledge
+  // the close before Playwright acknowledges the click; the settings tab must survive.
+  await Promise.all([
+    editor.waitForEvent('close', { timeout: 5000 }),
+    cancel.click().catch((error: unknown) => {
+      if (!(error instanceof Error) || !error.message.includes('has been closed') ||
+          !editor.isClosed() || settings.isClosed()) throw error;
+    }),
+  ]);
+  expect(settings.isClosed()).toBe(false);
+}
+
 async function openSettings(page: Page) {
   const configure = page.getByRole('button', {
     name: 'Configure icon bindings',
@@ -21,7 +54,7 @@ async function openSettings(page: Page) {
   return dialog;
 }
 
-test('pick an icon in a GitHub list or tree without changing unrelated bindings', async () => {
+test('pick an icon from settings without adding controls to GitHub or changing unrelated bindings', async () => {
   const extension = path.resolve(__dirname, '../dist/chrome-edge');
   const context = await chromium.launchPersistentContext('', {
     channel: 'chromium',
@@ -73,15 +106,11 @@ test('pick an icon in a GitHub list or tree without changing unrelated bindings'
     await expect(oldFolderInput).toHaveValue('assets');
     const rows = explorer.locator('[data-treeglyph-icons-iconname]');
     await expect(rows).toHaveCount(2);
-    const openEditor = async (label: string, keyboard = false) => {
-      const button = explorer.getByRole('button', { name: label, exact: true });
-      const [editor] = await Promise.all([
-        context.waitForEvent('page', { timeout: 5000 }),
-        keyboard ? button.press('Enter') : button.click(),
-      ]);
-      await editor.waitForLoadState();
-      return editor;
-    };
+    const pickerPage = await context.newPage();
+    await pickerPage.goto(options.url());
+    const openEditor = (kind: 'file' | 'folder', name: string, keyboard = false) =>
+      launchPicker(pickerPage, kind, name, keyboard);
+    await expect(explorer.locator('.treeglyph-pick-binding')).toHaveCount(0);
     const pickIcon = async (editor: typeof options, icon: string) => {
       await editor.getByRole('searchbox', { name: 'Search icons' }).fill(icon);
       const choice = editor.getByRole('radio', { name: icon, exact: true });
@@ -106,19 +135,19 @@ test('pick an icon in a GitHub list or tree without changing unrelated bindings'
       'true'
     );
     await explorer.keyboard.press('Escape');
-    const f = await openEditor('Choose icon for file settings.toml');
+    const f = await openEditor('file', 'settings.toml');
     await expect(
       f.getByRole('heading', { name: 'Choose file icon' })
     ).toBeVisible();
     await pickIcon(f, 'python');
-    await f.getByRole('button', { name: 'Cancel' }).click();
+    await cancelPicker(f, options);
     const read = () =>
       options.evaluate(() =>
         (globalThis as ExtensionWindow).chrome.storage.sync.get(null)
       );
     expect((await read())['github.com:fileIconBindings']).toBeUndefined();
 
-    const saved = await openEditor('Choose icon for file settings.toml');
+    const saved = await openEditor('file', 'settings.toml');
     await pickIcon(saved, 'python');
     await saved.getByRole('button', { name: 'Save' }).click();
     await expect(saved.getByRole('status')).toContainText('Saved');
@@ -129,7 +158,7 @@ test('pick an icon in a GitHub list or tree without changing unrelated bindings'
         '[data-treeglyph-icons-filename="settings.toml"]'
       )
     ).toHaveAttribute('data-treeglyph-icons-iconname', 'python.svg');
-    const stale = await openEditor('Choose icon for file settings.toml');
+    const stale = await openEditor('file', 'settings.toml');
     await expect(
       stale.getByRole('region', { name: 'Selection preview' })
     ).toContainText('Selected: python');
@@ -160,9 +189,9 @@ test('pick an icon in a GitHub list or tree without changing unrelated bindings'
     await expect(stale.getByRole('alert')).toContainText(
       'changed in another window'
     );
-    await stale.getByRole('button', { name: 'Cancel' }).click();
+    await cancelPicker(stale, options);
 
-    const folder = await openEditor('Choose icon for folder scripts', true);
+    const folder = await openEditor('folder', 'scripts', true);
     await pickIcon(folder, 'python');
     await folder.getByRole('button', { name: 'Save' }).click();
     await expect(folder.getByRole('status')).toContainText('Saved');
@@ -218,18 +247,18 @@ test('pick an icon in a GitHub list or tree without changing unrelated bindings'
         },
       })
     );
-    const resetDraft = await openEditor('Choose icon for file settings.toml');
+    const resetDraft = await openEditor('file', 'settings.toml');
     await resetDraft.getByRole('button', { name: 'Reset to default' }).click();
     await expect(resetDraft.getByRole('status')).toContainText('Save copies');
     await expect(
       resetDraft.getByRole('region', { name: 'Selection preview' })
     ).toContainText('Default: go');
-    await resetDraft.getByRole('button', { name: 'Cancel' }).click();
+    await cancelPicker(resetDraft, options);
     expect((await read())['github.com:fileIconBindings']).toEqual({
       notes: 'pdf',
       'settings.toml': 'rust',
     });
-    const reset = await openEditor('Choose icon for file settings.toml');
+    const reset = await openEditor('file', 'settings.toml');
     await reset.getByRole('button', { name: 'Reset to default' }).click();
     await reset.getByRole('button', { name: 'Save' }).click();
     await expect(reset.getByRole('status')).toContainText('Saved');
@@ -257,7 +286,7 @@ test('pick an icon in a GitHub list or tree without changing unrelated bindings'
     ).toHaveCount(1);
     await expect(
       explorer.getByRole('button', { name: /^Choose icon/ })
-    ).toHaveCount(2);
+    ).toHaveCount(0);
     await explorer.getByRole('link', { name: 'settings.toml' }).click();
     await expect(explorer).toHaveURL(
       'https://github.com/acme/app/blob/main/settings.toml'
@@ -313,14 +342,8 @@ async function openDeployFixture() {
     options.evaluate(() =>
       (globalThis as ExtensionWindow).chrome.storage.sync.get(null)
     );
-  const open = async (name = 'Choose icon for file deploy') => {
-    const [editor] = await Promise.all([
-      context.waitForEvent('page', { timeout: 5000 }),
-      explorer.getByRole('button', { name, exact: true }).click(),
-    ]);
-    await editor.waitForLoadState();
-    return editor;
-  };
+  const open = (kind: 'file' | 'folder' = 'file', name = 'deploy') =>
+    launchPicker(options, kind, name);
   const display = (icon: string, file = 'deploy') =>
     expect(
       explorer.locator(`[data-treeglyph-icons-filename="${file}"]`)
@@ -551,7 +574,7 @@ test('overlapping folder aliases do not claim a predictable explorer reset', asy
     );
     await visitDeployExplorer(explorer);
     await display('folder-src', '.scripts');
-    const picker = await open('Choose icon for folder .scripts');
+    const picker = await open('folder', '.scripts');
     await expect(
       picker.getByRole('region', { name: 'Selection preview' })
     ).toContainText('Overlapping folder rules');
@@ -563,7 +586,7 @@ test('overlapping folder aliases do not claim a predictable explorer reset', asy
     ).toBeDisabled();
     await expect(picker.getByRole('button', { name: 'Save' })).toBeDisabled();
     await expect(picker.getByRole('radio').first()).toBeDisabled();
-    await picker.getByRole('button', { name: 'Cancel' }).click();
+    await cancelPicker(picker, options);
     expect((await read())['github.com:folderIconBindings']).toEqual({
       '.scripts': 'python',
       scripts: 'src',

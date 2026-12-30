@@ -1,6 +1,7 @@
-import { PinIcon, TabIcon } from '@primer/octicons-react'
+import { PinIcon } from '@primer/octicons-react'
 import { Box, Button, Checkbox, Popover, Text } from '@primer/react'
 import { AccessDeniedDescription } from 'components/AccessDeniedDescription'
+import { CollapsePanelIcon } from 'components/TreeChevron'
 import { FileExplorer } from 'components/FileExplorer'
 import { Footer } from 'components/Footer'
 import { MetaBar } from 'components/MetaBar'
@@ -8,15 +9,13 @@ import { Portal } from 'components/Portal'
 import { ToggleShowButton } from 'components/ToggleShowButton'
 import { useConfigs } from 'containers/ConfigsContext'
 import { platform, platformName } from 'platforms'
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { IIFC } from 'react-iifc'
-import { useWindowSize } from 'react-use'
 import { Config } from 'utils/config/helper'
 import { cx } from 'utils/cx'
 import * as DOMHelper from 'utils/DOMHelper'
 import * as features from 'utils/features'
-import { detectBrowser, formatWithShortcut } from 'utils/general'
-import { useConditionalHook } from 'utils/hooks/useConditionalHook'
+import { formatWithShortcut } from 'utils/general'
 import { useAfterRedirect, usePJAXAPI } from 'utils/hooks/useFastRedirect'
 import { useLoadedContext } from 'utils/hooks/useLoadedContext'
 import { ResizeState } from 'utils/hooks/useResizeHandler'
@@ -77,31 +76,51 @@ export function SideBar() {
   useEffect(() => {
     if (shouldExpand) setShowCollapseHint(false)
   }, [shouldExpand])
+  const [showSettings, setShowSettings] = useState(false)
+  const dismissSettings = useCallback(() => setShowSettings(false), [])
   useFocusSidebarOnExpand(shouldExpand)
   useShowSidebarKeyboard(
     shouldExpand,
     setShouldExpand,
     toggleShowSideBar,
     pendingFocusTarget.onChange,
+    dismissSettings,
   )
 
   const configContext = useConfigs()
 
   const blockLeaveRef = useRef(false)
-  const { sidebarToggleMode, shortcut, focusSearchInputShortcut } = configContext.value
+  const { sidebarToggleMode, shortcut } = configContext.value
   const onResizeStateChange = useCallback((state: ResizeState) => {
     blockLeaveRef.current = state === 'resizing'
   }, [])
-
-  const heightForSafari = useConditionalHook(
-    () => detectBrowser() === 'Safari',
-    () => useWindowSize().height,
-  )
 
   const sidebarContextValue = useMemo(
     () => ({ pendingFocusTarget, keyboardNavRef }),
     [pendingFocusTarget],
   )
+
+  const panelRef = useRef<HTMLDivElement>(null)
+  const collapsed = Boolean(error || !shouldExpand)
+  useLayoutEffect(() => {
+    // During float exit the panel is still painted, but must immediately
+    // leave the keyboard/accessibility tree and give the native UI back.
+    if (panelRef.current) panelRef.current.inert = collapsed
+    if (!collapsed) return platform.markNativeCodeTreeParts?.()
+  }, [collapsed])
+
+  const gearRef = useRef<HTMLButtonElement>(null)
+  const treeRef = useRef<HTMLDivElement>(null)
+  const toggleSettings = useCallback(() => setShowSettings(open => !open), [])
+  const closeSettings = useCallback(() => {
+    setShowSettings(false)
+    gearRef.current?.focus()
+  }, [])
+  // SearchBar consumes pending focus in a passive effect. Restore interactivity
+  // during layout first when the search shortcut dismisses settings.
+  useLayoutEffect(() => {
+    if (treeRef.current) treeRef.current.inert = showSettings
+  }, [showSettings])
 
   const placement = configContext.value.sidebarPlacement
 
@@ -117,15 +136,13 @@ export function SideBar() {
       <SidebarContext.Provider value={sidebarContextValue}>
         <div className={'treeglyph-side-bar'}>
           <div
+            ref={panelRef}
             className={cx(
               'treeglyph-side-bar-body-wrapper',
               `toggle-mode-${sidebarToggleMode}`,
               `placement-${placement}`,
-              {
-                collapsed: error || !shouldExpand,
-              },
+              { collapsed },
             )}
-            style={{ height: heightForSafari }}
             onMouseLeave={() => {
               if (blockLeaveRef.current) return
               if (sidebarToggleMode === 'float') setShouldExpand(false)
@@ -135,75 +152,62 @@ export function SideBar() {
               <SideBarResizeHandler onResizeStateChange={onResizeStateChange} />
             )}
             <div className={'treeglyph-side-bar-body'}>
-              <div className={'treeglyph-side-bar-content'}>
-                <div className={'header'}>
-                  <div className={'side-bar-position-controls'}>
-                    {sidebarToggleMode === 'persistent' && (
-                      <RoundIconButton
-                        icon={TabIcon}
-                        aria-label={formatWithShortcut('Collapse sidebar', shortcut)}
-                        sx={{
-                          transform: 'rotateY(180deg)',
-                        }}
-                        onClick={toggleShowSideBar}
-                      />
-                    )}
-                    {platformName !== 'Gitee' && (
-                      <RoundIconButton
-                        icon={PinIcon}
-                        aria-label={'Toggle sidebar dock mode between float and persistent'}
-                        iconColor={sidebarToggleMode === 'persistent' ? 'fg.default' : undefined}
-                        sx={{
-                          transform: 'rotateY(180deg)',
-                        }}
-                        onClick={() =>
-                          configContext.onChange({
-                            sidebarToggleMode:
-                              sidebarToggleMode === 'persistent' ? 'float' : 'persistent',
-                          })
-                        }
-                      />
-                    )}
+              <div className="treeglyph-panel-pages">
+                <div ref={treeRef} className={'treeglyph-side-bar-content'}>
+                  <div className={'header'}>
+                    <div className={'side-bar-position-controls'}>
+                      {sidebarToggleMode === 'persistent' && (
+                        <RoundIconButton
+                          icon={CollapsePanelIcon}
+                          aria-label={formatWithShortcut('Collapse sidebar', shortcut)}
+                          onClick={toggleShowSideBar}
+                        />
+                      )}
+                      {platformName !== 'Gitee' && (
+                        <RoundIconButton
+                          icon={PinIcon}
+                          aria-label={'Toggle sidebar dock mode between float and persistent'}
+                          iconColor={sidebarToggleMode === 'persistent' ? 'fg.default' : undefined}
+                          sx={{
+                            transform: 'rotateY(180deg)',
+                          }}
+                          onClick={() =>
+                            configContext.onChange({
+                              sidebarToggleMode:
+                                sidebarToggleMode === 'persistent' ? 'float' : 'persistent',
+                            })
+                          }
+                        />
+                      )}
+                    </div>
+                    <MetaBar />
                   </div>
-                  <MetaBar />
+                  <IIFC>
+                    {() => {
+                      switch (useLoadedContext(SideBarStateContext).value) {
+                        case 'getting-access-token':
+                          return <LoadingIndicator text={'Getting access token...'} />
+                        case 'after-getting-access-token':
+                        case 'meta-loading':
+                          return <LoadingIndicator text={'Fetching repo meta...'} />
+                        case 'error-due-to-auth':
+                          return <AccessDeniedDescription />
+                        case 'meta-loaded':
+                        case 'tree-loading':
+                        case 'tree-rendering':
+                        case 'tree-rendered':
+                          return <FileExplorer />
+                      }
+                    }}
+                  </IIFC>
                 </div>
-                <IIFC>
-                  {() => {
-                    switch (useLoadedContext(SideBarStateContext).value) {
-                      case 'getting-access-token':
-                        return <LoadingIndicator text={'Getting access token...'} />
-                      case 'after-getting-access-token':
-                      case 'meta-loading':
-                        return <LoadingIndicator text={'Fetching repo meta...'} />
-                      case 'error-due-to-auth':
-                        return <AccessDeniedDescription />
-                      case 'meta-loaded':
-                      case 'tree-loading':
-                      case 'tree-rendering':
-                      case 'tree-rendered':
-                        return <FileExplorer />
-                    }
-                  }}
-                </IIFC>
+                {showSettings && <SettingsBarContent toggleShow={closeSettings} />}
               </div>
-              <IIFC>
-                {() => {
-                  const [showSettings, setShowSettings] = useState(false)
-                  const toggleShowSettings = useCallback(() => setShowSettings(show => !show), [])
-
-                  useOnShortcutPressed(
-                    focusSearchInputShortcut,
-                    useCallback(() => setShowSettings(false), []),
-                  )
-
-                  return (
-                    <>
-                      {showSettings && <SettingsBarContent toggleShow={toggleShowSettings} />}
-                      <Footer toggleShowSettings={toggleShowSettings} />
-                    </>
-                  )
-                }}
-              </IIFC>
+              <Footer
+                gearRef={gearRef}
+                showSettings={showSettings}
+                toggleShowSettings={toggleSettings}
+              />
             </div>
             {features.resize && placement === 'left' && (
               <SideBarResizeHandler onResizeStateChange={onResizeStateChange} />
@@ -500,6 +504,7 @@ function useShowSidebarKeyboard(
   setShouldExpand: React.Dispatch<React.SetStateAction<boolean>>,
   toggleShowSideBar: () => void,
   setFocusTarget: React.Dispatch<React.SetStateAction<FocusTarget>>,
+  dismissSettings: () => void,
 ) {
   const config = useConfigs().value
 
@@ -508,10 +513,13 @@ function useShowSidebarKeyboard(
     useCallback(
       e => {
         DOMHelper.cancelEvent(e)
+        if (!shouldExpand) {
+          dismissSettings()
+          setFocusTarget('files')
+        }
         toggleShowSideBar()
-        if (!shouldExpand) setFocusTarget('files')
       },
-      [shouldExpand, toggleShowSideBar, setFocusTarget],
+      [dismissSettings, shouldExpand, toggleShowSideBar, setFocusTarget],
     ),
   )
 
@@ -520,10 +528,13 @@ function useShowSidebarKeyboard(
     useCallback(
       e => {
         DOMHelper.cancelEvent(e)
+        // Dismiss in this same event, before issuing the focus request. A
+        // separate key listener may run after the pending target is consumed.
+        dismissSettings()
         if (!shouldExpand) setShouldExpand(true)
         setFocusTarget('search')
       },
-      [shouldExpand, setShouldExpand, setFocusTarget],
+      [dismissSettings, shouldExpand, setShouldExpand, setFocusTarget],
     ),
   )
 }

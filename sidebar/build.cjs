@@ -45,7 +45,7 @@ module.exports = function buildSidebar(output, options) {
       rules: [
         {
           test: /\.tsx?$/,
-          include: src,
+          include: [src, path.resolve(root, '../src/shared')],
           loader: 'swc-loader',
           options: {
             ...JSON.parse(require('node:fs').readFileSync(path.join(root, '.swcrc'), 'utf8')),

@@ -93,6 +93,16 @@ export function isEnterprise() {
   )
 }
 
+// Code-page navigation can be replaced by TreeGlyph. A pull request's own
+// changed-files navigation also exposes review controls; leave that tree in
+// charge by default. Keep both historical explicit preferences as overrides.
+function deferToVisibleNativeTree(preference: boolean | null) {
+  if (preference === true) {
+    return Boolean(DOMHelper.isNativeFileTreeShown() || DOMHelper.isNativePRFileTreeShown())
+  }
+  return preference === null && Boolean(URLHelper.isInPullPage() && DOMHelper.isNativePRFileTreeShown())
+}
+
 const pathSHAMap = new Map<string, string>()
 
 export const GitHub: Platform = {
@@ -169,25 +179,19 @@ export const GitHub: Platform = {
 
     return getRepositoryTreeData(metaData, path, recursive, accessToken)
   },
-  shouldExpandSideBar(deferToNativeFileTree = true) {
-    // GitHub shows its own file tree on code/PR pages. By default TreeGlyph
-    // defers (stays collapsed) so two trees don't stack; when the user turns
-    // off `deferToNativeFileTree`, ignore the native tree and expand anyway.
-    const nativeTreeShown =
-      deferToNativeFileTree &&
-      (DOMHelper.isNativeFileTreeShown() || DOMHelper.isNativePRFileTreeShown())
+  shouldExpandSideBar(deferToNativeFileTree = null) {
     return Boolean(
       (DOMHelper.isInCodePage() || URLHelper.isInCommitPage() || URLHelper.isInPullPage()) &&
-      !nativeTreeShown,
+      !deferToVisibleNativeTree(deferToNativeFileTree),
     )
   },
-  isSideBarCollapsedByNativeFileTree(deferToNativeFileTree = true) {
+  isSideBarCollapsedByNativeFileTree(deferToNativeFileTree = null) {
     return Boolean(
       (DOMHelper.isInCodePage() || URLHelper.isInCommitPage() || URLHelper.isInPullPage()) &&
-      deferToNativeFileTree &&
-      (DOMHelper.isNativeFileTreeShown() || DOMHelper.isNativePRFileTreeShown()),
+      deferToVisibleNativeTree(deferToNativeFileTree),
     )
   },
+  markNativeCodeTreeParts: DOMHelper.markNativeCodeTreeParts,
   shouldExpandAll() {
     return Boolean(URLHelper.isInPullPage() || URLHelper.isInCommitPage())
   },

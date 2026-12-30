@@ -72,7 +72,7 @@ export function SearchBar({ onSearch, onFocus, value }: Props) {
         }}
         onBlur={() => setFocused(false)}
         block
-        sx={{ borderRadius: 0 }}
+        sx={{ borderRadius: 2 }}
         className={cx('search-input', { focused })}
         aria-label="Search files"
         placeholder={formatWithShortcut(`Search files`, focusSearchInputShortcut)}

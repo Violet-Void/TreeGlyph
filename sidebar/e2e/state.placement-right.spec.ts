@@ -3,8 +3,7 @@ import { expect, test } from './fixtures'
 import { selectors } from './selectors'
 import { testURL } from './testURL'
 
-// TreeGlyph can dock on the right (`sidebarPlacement: 'right'`, the experimental
-// option in Settings). That side has its own CSS branch: the resize handle
+// TreeGlyph docks on the right by default. That side has its own CSS branch: the resize handle
 // moves to the inner edge and, in persistent mode, the body is indented with
 // `margin-right` instead of `margin-left` (DOMHelper.setBodyIndent → the
 // `html[data-with-treeglyph-spacing='right']` rule). Nothing in the suite

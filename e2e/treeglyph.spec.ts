@@ -1,7 +1,9 @@
 import path from 'node:path';
 import { chromium, expect, test } from '@playwright/test';
 import type Browser from 'webextension-polyfill';
+import { makeAppearanceFaultBundle } from './appearance-fault';
 import { nativeIcon } from './native-icons';
+import { readSurfacePixel } from './surface-color';
 
 const bundle = path.resolve(__dirname, '../dist/chrome-edge');
 const src = 'https://github.com/acme/demo/tree/main';
@@ -10,6 +12,7 @@ const tree = [
   'src/components',
   'src/components/Button.tsx',
   'sample.py',
+  'sample.toml',
 ].map((name, i) => ({
   path: name,
   mode: i < 2 ? '040000' : '100644',
@@ -17,6 +20,11 @@ const tree = [
   sha: String(i + 1).repeat(40),
   url: 'https://api.github.com/fixture/' + i,
 }));
+// These are the rendered design values, independent of production theme tokens.
+const whitePalettes = [
+  { id: 'light-snow', label: 'Snow', surface: [241, 247, 253, 255], card: [251, 253, 255, 255] },
+  { id: 'light-paper', label: 'Paper', surface: [246, 237, 220, 255], card: [255, 250, 240, 255] },
+] as const;
 const doc =
   '<!doctype html><html lang="en" data-color-mode="light"><head><meta name="octolytics-dimension-repository_nwo" content="acme/demo"></head><body><div data-turbo-body><main><span itemprop="author"><a rel="author">acme</a></span><strong itemprop="name"><a href="/acme/demo">demo</a></strong><button id="branch-picker-repos-header-ref-selector">main</button><div class="react-directory-filename-column"><svg class="octicon-file"></svg><div><a href="/acme/demo/blob/main/sample.py">sample.py</a></div></div></main></div></body></html>';
 
@@ -88,7 +96,7 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
     const page = await context.newPage();
     await page.goto(
       src +
-        '?treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=true&treeglyph-config-deferToNativeFileTree=false'
+        '?treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=true&treeglyph-config-deferToNativeFileTree=false&treeglyph-config-focusSearchInputShortcut=%22alt%2Bk%22&treeglyph-config-shortcut=%22alt%2Bj%22'
     );
     const folder = page.locator(
       '#treeglyph-root a.node-item[title="src/components"]'
@@ -116,6 +124,11 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
         '.react-directory-filename-column [data-treeglyph-icons-filename="sample.py"]'
       )
     ).toHaveAttribute('data-treeglyph-icons-iconname', 'python.svg');
+    const chevron = folder.locator('.node-item-disclosure svg');
+    await expect(folder).toHaveAttribute('aria-expanded', 'false');
+    await expect(chevron).toHaveAttribute('aria-hidden', 'true');
+    await expect(chevron).toHaveCSS('stroke-linecap', 'round');
+    await expect(chevron).toHaveCSS('transform', 'none');
     await folder.click();
     await expect(slot).toHaveAttribute('src', base + '/folder-images-open.svg');
     await expect(
@@ -123,6 +136,27 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
         '#treeglyph-root .node-item[title="src/components/Button.tsx"]'
       )
     ).toBeVisible();
+    await expect(folder).toHaveAttribute('aria-expanded', 'true');
+    await expect(chevron).toHaveCSS('transform', 'matrix(0, 1, -1, 0, 0, 0)');
+    await page.keyboard.press('ArrowLeft');
+    await expect(folder).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('ArrowRight');
+    await expect(folder).toHaveAttribute('aria-expanded', 'true');
+    await expect(slot).toHaveAttribute('src', base + '/folder-images-open.svg');
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.keyboard.press('Alt+k');
+    await expect(page.getByRole('textbox', { name: 'Search files' })).toBeFocused();
+    await expect(page.getByRole('region', { name: 'TreeGlyph settings' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    // Collapse with the settings page open, then reopen by keyboard. The
+    // requested file-tree focus must land in the now-interactive explorer.
+    const wrapper = page.locator('#treeglyph-root .treeglyph-side-bar-body-wrapper');
+    await page.keyboard.press('Alt+j');
+    await expect(wrapper).toHaveClass(/collapsed/);
+    await page.keyboard.press('Alt+j');
+    await expect(wrapper).not.toHaveClass(/collapsed/);
+    await expect(wrapper.locator('.file-explorer')).toBeFocused();
+    await expect(page.getByRole('region', { name: 'TreeGlyph settings' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     const mode = page.getByLabel('Icons', { exact: true });
     await expect(mode).toHaveValue('material');
@@ -173,6 +207,554 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
   } finally {
     await context.close();
   }
+});
+
+test('a usable inset panel replaces only the native code tree, never the listing or review controls', async () => {
+  const context = await chromium.launchPersistentContext('', {
+    channel: 'chromium',
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
+    args: [
+      '--no-proxy-server',
+      '--disable-sync',
+      '--disable-background-networking',
+      '--host-resolver-rules=MAP * ~NOTFOUND',
+      '--disable-extensions-except=' + bundle,
+      '--load-extension=' + bundle,
+    ],
+    viewport: { width: 1280, height: 800 },
+  });
+  context.setDefaultTimeout(5000);
+  const url = 'https://github.com/acme/demo/blob/main/sample.py';
+  // Distinct host margins make a mistaken left-side override observable too.
+  const markup = doc.replace('</head>', '<style>body{margin:0}.container-xl{max-width:1280px;margin-inline:8px 12px}</style></head>')
+    .replace('<main>', '<main class="container-xl">').replace(
+    '</main>',
+    `
+    <react-app app-name="code-view">
+      <div id="repos-file-tree-sidebar"><nav id="repos-file-tree">Native files</nav></div>
+      <section id="repos-split-pane-content"><button aria-controls="repos-file-tree">Files</button><article>Native source</article></section>
+    </react-app>
+    <file-tree data-target="diff-layout.fileTree">PR files</file-tree>
+    <button aria-controls="repos-file-tree">Unrelated control</button>
+    </main>`
+  );
+  let allowTree!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    allowTree = resolve;
+  });
+  let deny = false;
+  try {
+    await context.route(/^https?:\/\//, async (route) => {
+      const u = new URL(route.request().url());
+      if (u.origin === 'https://github.com')
+        return route.fulfill({ contentType: 'text/html', body: markup });
+      if (u.origin !== 'https://api.github.com') return route.abort();
+      const json = (data: unknown, status = 200) =>
+        route.fulfill({
+          status,
+          contentType: 'application/json',
+          headers: { 'access-control-allow-origin': '*' },
+          body: JSON.stringify(data),
+        });
+      if (u.pathname === '/repos/acme/demo')
+        // biome-ignore lint/style/useNamingConvention: the fixture mirrors GitHub's API.
+        return json({ default_branch: 'main' });
+      if (u.pathname === '/repos/acme/demo/git/trees/main') {
+        await gate;
+        return deny
+          ? json({ message: 'Not Found' }, 404)
+          : json({ sha: '0'.repeat(40), tree, truncated: false });
+      }
+      return route.abort();
+    });
+    const worker =
+      context.serviceWorkers()[0] ??
+      (await context.waitForEvent('serviceworker'));
+    const options = await context.newPage();
+    await options.goto(new URL('/options.html', worker.url()).href);
+    const page = await context.newPage();
+    await page.goto(url);
+    const panel = page.locator(
+      '#treeglyph-root .treeglyph-side-bar-body-wrapper'
+    );
+    const native = page.locator('#repos-file-tree-sidebar');
+    const shell = page
+      .locator('react-app')
+      .filter({ has: page.locator('#repos-file-tree-sidebar') });
+    const handle = page.locator('.treeglyph-toggle-show-button');
+    const cog = page.getByRole('button', { name: 'Settings', exact: true });
+    await expect(native).toBeVisible();
+    await expect(panel).toHaveClass(/placement-right/);
+    await handle.hover();
+    await expect(panel).not.toHaveClass(/collapsed/);
+    await expect(native).toBeVisible(); // Open, but the replacement is still loading.
+    allowTree();
+    await expect(panel.locator('.node-item').first()).toBeVisible();
+    await expect(native).toBeHidden();
+    await expect(
+      shell.getByRole('button', { name: 'Files', includeHidden: true })
+    ).toBeHidden();
+    await expect(page.getByText('Native source')).toBeVisible();
+    await expect(page.getByText('PR files')).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Unrelated control' })
+    ).toBeVisible();
+    await expect(cog).toHaveCount(1);
+    await expect(page.locator('.treeglyph-pick-binding')).toHaveCount(0);
+    const geometry = () =>
+      panel.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const css = getComputedStyle(el);
+        return {
+          top: r.top,
+          bottom: innerHeight - r.bottom,
+          left: r.left,
+          right: document.documentElement.clientWidth - r.right,
+          radius: parseFloat(css.borderRadius),
+          shadow: css.boxShadow,
+          width: r.width,
+        };
+      });
+    await expect
+      .poll(async () => {
+        const r = await geometry();
+        return Math.abs(r.right - r.top);
+      })
+      .toBeLessThan(0.1);
+    let box = await geometry();
+    expect(box.top).toBeGreaterThanOrEqual(8);
+    expect(box.bottom).toBeCloseTo(box.top);
+    expect(box.right).toBeCloseTo(box.top);
+    expect(box.radius).toBeGreaterThan(0);
+    expect(box.shadow).not.toBe('none');
+    const surface = panel.locator('.treeglyph-side-bar-body');
+    const root = page.locator('#treeglyph-root');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect(root).toHaveAttribute('data-treeglyph-scheme', 'dark');
+    await expect.poll(() => surface.evaluate(readSurfacePixel)).toEqual([22, 27, 34, 255]);
+    // The host fixture is transparent: it must not pass as an opaque black panel.
+    expect(await page.locator('main').evaluate(readSurfacePixel)).toEqual([0, 0, 0, 0]);
+    await expect(page.locator('html')).toHaveAttribute('data-color-mode', 'light');
+    await expect(options.locator('html')).toHaveAttribute('data-treeglyph-scheme', 'dark');
+    // Simulate GitHub changing its accessible dark palette, not its selected mode.
+    await page.locator('html').evaluate((el) => { el.dataset.darkTheme = 'dark_high_contrast'; });
+    await expect(root).toHaveAttribute('data-treeglyph-scheme', 'dark_high_contrast');
+    await page.locator('html').evaluate((el) => { delete el.dataset.darkTheme; });
+    await expect(root).toHaveAttribute('data-treeglyph-scheme', 'dark');
+    // Only the extension page can read its prior MUI setting. Publishing its
+    // device-local fallback must also update a sidebar that's already mounted.
+    await options.evaluate(() => localStorage.setItem('mui-mode', 'light'));
+    await options.reload();
+    await expect(root).toHaveAttribute('data-treeglyph-scheme', 'light');
+    await expect(native).toBeHidden();
+    // Observe the first painted collapse frame, not a sleep inside a 160 ms
+    // window. Keyboard/pointer ownership and native restoration change immediately.
+    for (const motion of ['no-preference', 'reduce'] as const) {
+      await page.emulateMedia({ reducedMotion: motion });
+      await surface.hover();
+      await panel.evaluate((element) => {
+        const el = element as HTMLElement;
+        delete el.dataset.testExit;
+        const listener = new MutationObserver(() => {
+          if (!el.classList.contains('collapsed')) return;
+          const style = getComputedStyle(el);
+          const nativeBox = document.querySelector('#repos-file-tree')?.getBoundingClientRect();
+          el.dataset.testExit = JSON.stringify([style.visibility, style.pointerEvents,
+            el.inert, Boolean(nativeBox?.width && nativeBox.height)]);
+          listener.disconnect();
+        });
+        listener.observe(el, { attributes: true, attributeFilter: ['class'] });
+      });
+      await page.mouse.move(2, 2);
+      await expect(panel).toHaveAttribute('data-test-exit', JSON.stringify([
+        motion === 'reduce' ? 'hidden' : 'visible', 'none', true, true,
+      ]));
+      await expect(panel).toBeHidden();
+      expect(await panel.evaluate((el) => el.getBoundingClientRect().left >= document.documentElement.clientWidth)).toBe(true);
+      await handle.hover();
+      await expect(panel.locator('.node-item').first()).toBeVisible();
+      await expect(native).toBeHidden();
+    }
+    // Keep an actual open pinned panel while exercising settings and resize.
+    await panel
+      .getByRole('button', {
+        name: 'Toggle sidebar dock mode between float and persistent',
+      })
+      .click();
+    await expect(panel).toHaveClass(/toggle-mode-persistent/);
+    const container = page.locator('main.container-xl');
+    await page.setViewportSize({ width: 1920, height: 800 });
+    await expect(page.locator('html')).toHaveAttribute('data-with-treeglyph-spacing', 'right');
+    const wide = await geometry();
+    const margin = (1920 - 1280 - wide.width - 2 * wide.right) / 2;
+    expect(margin).toBeGreaterThan(100);
+    await expect(container).toHaveCSS('margin-left', margin + 'px');
+    await expect(container).toHaveCSS('margin-right', margin + 'px');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(container).toHaveCSS('margin-left', '0px');
+    await expect(container).toHaveCSS('margin-right', '0px');
+    await cog.click();
+    await expect(cog).toHaveCount(1);
+    await expect(cog).toHaveAttribute('aria-expanded', 'true');
+    // Settings makes the replacement navigation inert. The host tree and
+    // its opener must remain usable until TreeGlyph's file view is restored.
+    await expect(native).toBeVisible();
+    await expect(shell.getByRole('button', { name: 'Files' })).toBeVisible();
+    await expect(page.getByText('PR files')).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Close settings' })
+    ).toBeFocused();
+    const appearance = page.getByLabel('TreeGlyph appearance', { exact: true });
+    const optionsAppearance = options.getByLabel('TreeGlyph appearance', { exact: true });
+    await expect(appearance).toHaveValue('light');
+    await appearance.selectOption('system');
+    await expect(root).toHaveAttribute('data-treeglyph-scheme', 'light');
+    await expect(optionsAppearance).toHaveValue('system');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect(root).toHaveAttribute('data-treeglyph-scheme', 'dark');
+    await optionsAppearance.selectOption('light');
+    await expect(appearance).toHaveValue('light');
+    await expect.poll(() => surface.evaluate(readSurfacePixel)).toEqual([246, 248, 250, 255]);
+    // Operate the native select with its keyboard typeahead. The GitHub page
+    // remains Light; the sidebar's TOML glyph follows its own chosen surface.
+    for (const { id, label, surface: expected } of whitePalettes) {
+      await appearance.focus();
+      await appearance.press(label[0]);
+      await expect(appearance).toHaveValue(id);
+      await expect(optionsAppearance).toHaveValue(id);
+      await expect.poll(() => surface.evaluate(readSurfacePixel)).toEqual(expected);
+      await expect(appearance).toBeFocused();
+      await page.getByRole('button', { name: 'Close settings' }).click();
+      await expect(native).toBeHidden();
+      await expect(panel.locator('.node-item[title="sample.toml"] img')).toHaveAttribute('src', /\/toml_light\.svg$/);
+      const row = panel.locator('.node-item[title="sample.toml"]');
+      await row.hover();
+      const more = row.getByRole('button', { name: 'More actions' });
+      await more.hover();
+      await page.mouse.down();
+      try {
+        await expect(more).toHaveCSS('background-color', id === 'light-snow' ? 'rgb(216, 234, 249)' : 'rgb(236, 222, 198)');
+      } finally {
+        await row.hover(); // release outside the action so it does not open its menu
+        await page.mouse.up();
+      }
+      await expect(page.locator('html')).toHaveAttribute('data-color-mode', 'light');
+      await cog.click();
+    }
+    await optionsAppearance.selectOption('light');
+    await expect(page.locator('html')).toHaveAttribute('data-color-mode', 'light');
+    await page
+      .getByLabel('Sidebar placement', { exact: true })
+      .selectOption('left');
+    await page.getByRole('button', { name: 'Close settings' }).click();
+    await expect(panel).toHaveClass(/placement-left/);
+    await expect(container).toHaveCSS('margin-left', '8px');
+    await expect(container).toHaveCSS('margin-right', '12px');
+    await expect(cog).toHaveAttribute('aria-expanded', 'false');
+    await expect(cog).toBeFocused();
+    await page.setViewportSize({ width: 360, height: 420 });
+    box = await geometry();
+    expect(box.left).toBeGreaterThanOrEqual(8);
+    expect(box.width + 2 * box.left).toBeLessThanOrEqual(360);
+    expect(box.bottom).toBeCloseTo(box.top);
+    await expect(cog).toBeInViewport();
+    await page.reload();
+    await expect(panel).toHaveClass(/placement-left/); // saved explicit placement survives
+    await expect(root).toHaveAttribute('data-treeglyph-scheme', 'light'); // saved, even with a dark OS
+    await expect(panel.locator('.node-item').first()).toBeVisible();
+    await expect(native).toBeHidden();
+    await panel
+      .getByRole('button', { name: 'Collapse sidebar', exact: true })
+      .click();
+    await expect(native).toBeVisible();
+    await expect(shell.getByRole('button', { name: 'Files' })).toBeVisible();
+    // A native pane hidden by GitHub itself must stay hidden on restoration.
+    await native.evaluate((el) => {
+      el.hidden = true;
+    });
+    await handle.click();
+    await expect(panel).not.toHaveClass(/collapsed/);
+    await panel
+      .getByRole('button', { name: 'Collapse sidebar', exact: true })
+      .click();
+    await expect(native).toBeHidden();
+    await native.evaluate((el) => {
+      el.hidden = false;
+    });
+    await handle.click();
+    // Actual SPA replacement with a new shell, new pane and new controls.
+    // A nested PR root can reuse the control name but is never ours to hide.
+    await shell.evaluate((el) => {
+      const next = document.createElement('react-app');
+      next.setAttribute('app-name', 'react-code-view');
+      next.innerHTML = '<div id="repos-file-tree-sidebar"><nav id="repos-file-tree">New native files</nav></div>' +
+        '<button aria-controls="repos-file-tree">Files</button><article>Replacement source</article>' +
+        '<react-app app-name="pull-request"><button aria-controls="repos-file-tree">Review navigation</button></react-app>';
+      el.replaceWith(next);
+    });
+    await expect(native).toContainText('New native files');
+    await expect(native).toBeHidden();
+    await expect(page.getByText('Replacement source')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Review navigation' })).toBeVisible();
+    await shell.evaluate((el) => el.setAttribute('app-name', 'pull-request'));
+    await expect(native).toBeVisible();
+    await shell.evaluate((el) => el.setAttribute('app-name', 'code-view'));
+    await expect(native).toBeHidden();
+    await panel.getByRole('button', { name: 'Collapse sidebar', exact: true }).click();
+    await expect(native).toBeVisible();
+    await handle.click();
+    await expect(native).toBeHidden();
+    // The signed-in spec must force JSON null, not inherit a saved "prefer native".
+    // Exercise that exact transition against this disposable profile's code page.
+    await page.goto('about:blank');
+    await options.evaluate(() => (globalThis as typeof globalThis & { chrome: typeof Browser }).chrome.storage.local.set({
+      'platform_github.com': { sidebarToggleMode: 'persistent', intelligentToggle: null, deferToNativeFileTree: true },
+    }));
+    await page.goto(url);
+    await expect(native).toBeVisible();
+    await expect(panel).toHaveClass(/collapsed/);
+    await page.goto(url + '?treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=null&treeglyph-config-deferToNativeFileTree=null');
+    await expect(panel.locator('.node-item').first()).toBeVisible();
+    await expect(native).toBeHidden();
+    deny = true;
+    await page.reload();
+    await expect(
+      panel.getByRole('heading', { name: 'Access Denied', includeHidden: true })
+    ).toBeAttached();
+    await expect(native).toBeVisible();
+    await expect(panel.locator('.file-explorer')).toHaveCount(0);
+    await options.evaluate(() =>
+      (
+        globalThis as typeof globalThis & { chrome: typeof Browser }
+      ).chrome.storage.local.set({ treeglyphGithubSidebar: false })
+    );
+    await page.reload();
+    await expect(native).toBeVisible();
+    await expect(page.locator('#treeglyph-root')).toHaveCount(0);
+  } finally {
+    allowTree();
+    await context.close();
+  }
+});
+
+test('TreeGlyph extension surfaces honor a previous page preference and the shared saved choice', async () => {
+  const context = await chromium.launchPersistentContext('', {
+    channel: 'chromium',
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
+    args: [
+      '--no-proxy-server', '--disable-sync', '--disable-background-networking',
+      '--host-resolver-rules=MAP * ~NOTFOUND',
+      '--disable-extensions-except=' + bundle, '--load-extension=' + bundle,
+    ],
+    colorScheme: 'light',
+  });
+  try {
+    const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+    const base = worker.url().split('/').slice(0, 3).join('/');
+    const options = await context.newPage();
+    await options.goto(base + '/options.html');
+    const choice = options.getByLabel('TreeGlyph appearance', {exact: true});
+    await expect(choice).toHaveValue('dark');
+    // Simulate a saved preference from the previous extension pages only.
+    await options.evaluate(() => localStorage.setItem('mui-mode', 'system'));
+    await options.reload();
+    await expect(choice).toHaveValue('system');
+    await expect(options.locator('html')).toHaveCSS('color-scheme', 'light');
+    const picker = await context.newPage();
+    await picker.goto(base + '/options.html#pick=file&name=README.md');
+    const popup = await context.newPage();
+    await popup.goto(base + '/settings-popup.html');
+    for (const mode of ['dark', 'light'] as const) {
+      await choice.selectOption(mode);
+      for (const tab of [options, popup, picker]) {
+        await expect(tab.locator('html')).toHaveAttribute('data-treeglyph-scheme', mode);
+        await expect(tab.locator('html')).toHaveCSS('color-scheme', mode);
+      }
+      await expect(picker.locator('body')).toHaveCSS('color-scheme', mode);
+      await picker.reload();
+      await expect(picker.locator('html')).toHaveAttribute('data-treeglyph-scheme', mode);
+    }
+    for (const { id, label, surface, card } of whitePalettes) {
+      await choice.selectOption({ label });
+      for (const tab of [options, popup, picker]) {
+        await expect(tab.locator('html')).toHaveAttribute('data-treeglyph-scheme', id);
+        await expect(tab.locator('html')).toHaveCSS('color-scheme', 'light');
+        await expect.poll(() => tab.locator('body').evaluate(readSurfacePixel)).toEqual(surface);
+      }
+      await expect.poll(() => picker.locator('.picker-preview').evaluate(readSurfacePixel)).toEqual(card);
+      await options.reload();
+      await expect(choice).toHaveValue(id);
+      await expect.poll(() => options.locator('body').evaluate(readSurfacePixel)).toEqual(surface);
+    }
+  } finally {
+    await context.close();
+  }
+});
+
+test('auto mode defers to visible PR review controls by default without blocking manual or saved choices', async () => {
+  const context = await chromium.launchPersistentContext('', {
+    channel: 'chromium',
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
+    args: [
+      '--disable-sync',
+      '--disable-background-networking',
+      '--no-proxy-server',
+      '--host-resolver-rules=MAP * ~NOTFOUND',
+      '--disable-extensions-except=' + bundle,
+      '--load-extension=' + bundle,
+    ],
+  });
+  const pr = 'https://github.com/acme/demo/pull/7/files';
+  const review = doc.replace(
+    '</main>',
+    '<file-tree data-target="diff-layout.fileTree"><button>Changed files</button></file-tree></main>'
+  );
+  try {
+    await context.route(/^https?:\/\//, async (route) => {
+      const u = new URL(route.request().url());
+      if (
+        u.origin === 'https://github.com' &&
+        u.pathname === '/acme/demo/pull/7/files'
+      ) {
+        return route.fulfill({
+          contentType: 'text/html',
+          body: u.searchParams.has('host-hidden')
+            ? review.replace('<file-tree ', '<file-tree style="display:none" ')
+            : review,
+        });
+      }
+      if (u.origin !== 'https://api.github.com') return route.abort();
+      const json = (body: unknown) =>
+        route.fulfill({
+          contentType: 'application/json',
+          headers: { 'access-control-allow-origin': '*' },
+          body: JSON.stringify(body),
+        });
+      if (u.pathname === '/repos/acme/demo')
+        // biome-ignore lint/style/useNamingConvention: the fixture mirrors GitHub's API.
+        return json({ default_branch: 'main' });
+      if (u.pathname === '/repos/acme/demo/pulls/7')
+        return json({ head: { ref: 'branch' }, base: { ref: 'main' } });
+      if (u.pathname === '/repos/acme/demo/pulls/7/files')
+        return json([
+          {
+            filename: 'sample.py',
+            sha: 'a'.repeat(40),
+            additions: 1,
+            deletions: 0,
+            changes: 1,
+            status: 'modified',
+          },
+        ]);
+      if (u.pathname === '/repos/acme/demo/pulls/7/comments') return json([]);
+      return route.abort();
+    });
+    const worker =
+      context.serviceWorkers()[0] ??
+      (await context.waitForEvent('serviceworker'));
+    const options = await context.newPage();
+    await options.goto(new URL('/options.html', worker.url()).href);
+    const page = await context.newPage();
+    const panel = page.locator(
+      '#treeglyph-root .treeglyph-side-bar-body-wrapper'
+    );
+    const hostControl = page.getByRole('button', { name: 'Changed files' });
+    // Selecting persistent mode only: no native-tree preference in this fresh profile.
+    await page.goto(
+      pr + '?treeglyph-config-sidebarToggleMode=%22persistent%22'
+    );
+    await expect(hostControl).toBeVisible();
+    await expect(panel).toHaveClass(/collapsed/);
+    await page.locator('.treeglyph-toggle-show-button').click();
+    await expect(panel.locator('.node-item').first()).toBeVisible();
+    await expect(hostControl).toBeVisible();
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await expect(hostControl).toBeVisible();
+    await page.getByRole('button', { name: 'Close settings' }).click();
+    await expect(hostControl).toBeVisible();
+    await page.goto(
+      pr + '?host-hidden=1&treeglyph-config-sidebarToggleMode=%22persistent%22'
+    );
+    await expect(panel.locator('.node-item').first()).toBeVisible();
+    await expect(hostControl).toBeHidden();
+    // Existing explicit choices are not a migration or a forced override.
+    for (const defer of [false, true]) {
+      // Seed a settled preference, not a race with the previous page’s debounced writes.
+      await page.goto('about:blank');
+      await options.evaluate(
+        (value) =>
+          (
+            globalThis as typeof globalThis & { chrome: typeof Browser }
+          ).chrome.storage.local.set({
+            'platform_github.com': {
+              sidebarToggleMode: 'persistent',
+              intelligentToggle: null,
+              deferToNativeFileTree: value,
+            },
+          }),
+        defer
+      );
+      await page.goto(pr);
+      if (defer) await expect(panel).toHaveClass(/collapsed/);
+      else await expect(panel.locator('.node-item').first()).toBeVisible();
+      await expect(hostControl).toBeVisible();
+    }
+  } finally {
+    await context.close();
+  }
+});
+
+test('only the latest appearance save can report an error in the sidebar or Options', async () => {
+  const fixture = await makeAppearanceFaultBundle(bundle);
+  try {
+    const context = await chromium.launchPersistentContext('', {
+      channel: 'chromium', executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
+      args: ['--disable-sync', '--disable-background-networking', '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND',
+        '--disable-extensions-except=' + fixture.dir, '--load-extension=' + fixture.dir],
+    });
+    try {
+      await context.route(/^https?:\/\//, async (route) => {
+        const u = new URL(route.request().url());
+        if (u.origin === 'https://github.com') return route.fulfill({ contentType: 'text/html', body: doc });
+        if (u.origin !== 'https://api.github.com') return route.abort();
+        // biome-ignore lint/style/useNamingConvention: the fixture mirrors GitHub's API.
+        if (u.pathname === '/repos/acme/demo') return route.fulfill({ json: { default_branch: 'main' } });
+        if (u.pathname === '/repos/acme/demo/git/trees/main') return route.fulfill({ json: { sha: 'a'.repeat(40), tree } });
+        return route.abort();
+      });
+      const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+      const options = await context.newPage();
+      await options.goto(new URL('/options.html', worker.url()).href);
+      const page = await context.newPage();
+      await page.goto(src + '?treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=true');
+      await page.getByRole('button', { name: 'Settings', exact: true }).click();
+      for (const tab of [options, page]) {
+        const root = tab.locator('html');
+        const field = tab.getByLabel('TreeGlyph appearance', {exact: true});
+        const error = tab.getByText('Could not save your appearance. Try again.', {exact: true});
+        const arm = () => root.evaluate((el) => { el.dataset.testSave = 'armed'; });
+        const release = async () => {
+          await root.evaluate(() => { document.dispatchEvent(new Event('test-release-save')); });
+          await expect(root).toHaveAttribute('data-test-save', 'rejected');
+        };
+        await arm();
+        await field.selectOption('light-paper');
+        await expect(root).toHaveAttribute('data-test-save', 'pending');
+        await field.selectOption('light-snow');
+        await expect(field).toHaveValue('light-snow');
+        await release();
+        await expect.soft(error).toHaveCount(0); // independent assertion for each UI
+        await arm();
+        await field.selectOption('dark');
+        await expect(root).toHaveAttribute('data-test-save', 'pending');
+        await release();
+        await expect(error).toBeVisible(); // latest failure must still be reported
+        await field.selectOption('light');
+        await expect(field).toHaveValue('light');
+        await expect(error).toHaveCount(0);
+      }
+    } finally { await context.close(); }
+  } finally { await fixture.cleanup(); }
 });
 
 test('an image in the sidebar is valid but a native GitHub image replacement is caught', async ({
