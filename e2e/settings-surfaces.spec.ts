@@ -25,6 +25,7 @@ test('global popup controls work on extension pages and Options previews the eff
     const options = await context.newPage();
     await options.goto(base + '/options.html');
     const popup = await context.newPage();
+    await popup.setViewportSize({ width: 352, height: 580 });
     // Opening the extension page in a temporary browser tab is deliberately
     // unsupported for site injection. Global controls must still be usable.
     await popup.goto(base + '/settings-popup.html');
@@ -60,7 +61,27 @@ test('global popup controls work on extension pages and Options previews the eff
         .getByRole('group', { name: 'Settings for github.com', exact: true })
         .getByRole('checkbox', { name: 'Enable icons' })
     ).toBeChecked();
-    await defaults.getByRole('combobox', { name: 'Icon Pack' }).click();
+    const popupPack = defaults.getByRole('combobox', { name: 'Icon Pack' });
+    await popupPack.click();
+    await popup
+      .getByRole('option', { name: 'Angular Ngrx', exact: true })
+      .click();
+    await expect(popupPack).toHaveText('Angular Ngrx');
+    await expect
+      .poll(() =>
+        popupPack.evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const box = el.getBoundingClientRect();
+          const end = range.getBoundingClientRect().right;
+          return Math.ceil(
+            end -
+              (box.right - Number.parseFloat(getComputedStyle(el).paddingRight))
+          );
+        })
+      )
+      .toBeLessThanOrEqual(1);
+    await popupPack.click();
     await popup.getByRole('option', { name: 'Vue', exact: true }).click();
     await defaults.getByRole('combobox', { name: 'Icon Size' }).click();
     await popup

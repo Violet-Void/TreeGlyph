@@ -21,21 +21,30 @@ export function DomainSettings({
   const { loaded, failed, retry, effective, hasOverride } = useDisplaySettings(
     domain.name
   );
-  const [writeFailed, setWriteFailed] = useState(false);
-  const latestWrite = useRef(0);
+  type WriteField = DisplaySetting | 'reset';
+  const [writeFailures, setWriteFailures] = useState<
+    Partial<Record<WriteField, boolean>>
+  >({});
+  const latestWrite = useRef<Partial<Record<WriteField, number>>>({});
 
-  const save = (request: Promise<void>) => {
-    const attempt = ++latestWrite.current;
-    setWriteFailed(false);
-    void request.catch(() => {
-      if (latestWrite.current === attempt) setWriteFailed(true);
-    });
+  const beginWrite = (field: WriteField) => {
+    const attempt = (latestWrite.current[field] ?? 0) + 1;
+    latestWrite.current[field] = attempt;
+    setWriteFailures((previous) => ({ ...previous, [field]: false }));
+    return () => {
+      if (latestWrite.current[field] === attempt)
+        setWriteFailures((previous) => ({ ...previous, [field]: true }));
+    };
+  };
+  const save = (field: DisplaySetting, request: Promise<void>) => {
+    const reportFailure = beginWrite(field);
+    void request.catch(reportFailure);
   };
 
   useEffect(() => {
     if (domain.isDefault || reservedHost) return;
     const resetAll = async () => {
-      setWriteFailed(false);
+      const reportFailure = beginWrite('reset');
       try {
         await clearConfig('iconSize', domain.name);
         await clearConfig('iconPack', domain.name);
@@ -43,7 +52,7 @@ export function DomainSettings({
         await clearConfig('fileIconBindings', domain.name);
         await clearConfig('folderIconBindings', domain.name);
       } catch {
-        setWriteFailed(true);
+        reportFailure();
       }
     };
     window.addEventListener('RESET_ALL_DOMAINS', resetAll);
@@ -61,7 +70,10 @@ export function DomainSettings({
         flexDirection: 'column',
         alignItems: 'flex-start',
         minWidth: 0,
-        gridColumn: field === 'extEnabled' ? '1 / -1' : undefined,
+        gridColumn:
+          field === 'extEnabled' || (compact && field === 'iconPack')
+            ? '1 / -1'
+            : undefined,
       }}
     >
       {input}
@@ -69,7 +81,7 @@ export function DomainSettings({
         <Button
           size='small'
           aria-label={`Use default for ${label}`}
-          onClick={() => save(clearConfig(field, domain.name))}
+          onClick={() => save(field, clearConfig(field, domain.name))}
         >
           Use default
         </Button>
@@ -86,7 +98,7 @@ export function DomainSettings({
             <Button
               size='small'
               onClick={() =>
-                save(setConfig(field, effective(field), domain.name))
+                save(field, setConfig(field, effective(field), domain.name))
               }
             >
               {effective(field) ? 'Keep enabled' : 'Keep disabled'}
@@ -148,7 +160,9 @@ export function DomainSettings({
           <Box
             sx={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+              gridTemplateColumns: compact
+                ? '1fr'
+                : 'repeat(2, minmax(0, 1fr))',
               gap: compact ? 1 : 1.5,
               alignItems: 'start',
             }}
@@ -158,13 +172,13 @@ export function DomainSettings({
               iconPack={effective('iconPack')}
               extensionEnabled={effective('extEnabled')}
               changeVisibility={(value) =>
-                save(setConfig('extEnabled', value, domain.name))
+                save('extEnabled', setConfig('extEnabled', value, domain.name))
               }
               changeIconSize={(value) =>
-                save(setConfig('iconSize', value, domain.name))
+                save('iconSize', setConfig('iconSize', value, domain.name))
               }
               changeIconPack={(value) =>
-                save(setConfig('iconPack', value, domain.name))
+                save('iconPack', setConfig('iconPack', value, domain.name))
               }
               isInherited={(field) => !domain.isDefault && !hasOverride(field)}
               renderField={withInheritance}
@@ -182,7 +196,7 @@ export function DomainSettings({
       ) : (
         <span role='status'>Loading settings…</span>
       )}
-      {writeFailed && (
+      {Object.values(writeFailures).some(Boolean) && (
         <span role='alert'>Could not save settings. Please try again.</span>
       )}
     </Paper>

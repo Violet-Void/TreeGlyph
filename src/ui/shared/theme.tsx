@@ -88,7 +88,7 @@ const voidThemeOptions: ThemeOptions = {
 const themes = {
   'light-snow': lightEdition(lightPalettes['light-snow']),
   'light-paper': lightEdition(lightPalettes['light-paper']),
-  dark: createTheme(voidThemeOptions),
+  dark: createTheme({ ...rounded, palette: { mode: 'dark' } }),
   'dark-void': createTheme({
     ...voidThemeOptions,
     components: {

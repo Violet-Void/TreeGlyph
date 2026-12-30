@@ -119,10 +119,10 @@ export function DomainSettingsControls({
             label='Icon Pack'
             value={inheritedPack ? '' : iconPack}
             displayEmpty={inheritedPack}
-            renderValue={
-              inheritedPack
-                ? () => snakeToTitleCase(iconPack ?? hardDefaults.iconPack)
-                : undefined
+            // Swatches stay in the menu and the live preview, not the narrow
+            // closed select; every pack name must remain readable.
+            renderValue={() =>
+              snakeToTitleCase(iconPack ?? hardDefaults.iconPack)
             }
             onChange={(e) => changeIconPack(e.target.value as IconPackValue)}
           >

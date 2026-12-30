@@ -715,6 +715,10 @@ test('TreeGlyph extension surfaces honor a previous page preference and the shar
         await expect(tab.locator('html')).toHaveCSS('color-scheme', mode === 'dark-void' ? 'dark' : mode);
       }
       await expect(picker.locator('body')).toHaveCSS('color-scheme', mode === 'dark-void' ? 'dark' : mode);
+      if (mode === 'dark' || mode === 'dark-void') {
+        const expected = mode === 'dark' ? [18, 18, 18, 255] : [16, 16, 20, 255];
+        for (const tab of [options, popup]) await expect.poll(() => tab.locator('body').evaluate(readSurfacePixel)).toEqual(expected);
+      }
       await picker.reload();
       await expect(picker.locator('html')).toHaveAttribute('data-treeglyph-scheme', mode);
     }
