@@ -2,6 +2,7 @@ import path from 'node:path';
 import { chromium, expect, test } from '@playwright/test';
 import type Browser from 'webextension-polyfill';
 import { nativeIcon } from './native-icons';
+import { opaqueTone, readSurfacePixel } from './surface-color';
 
 const bundle = path.resolve(__dirname, '../dist/chrome-edge');
 const src = 'https://github.com/acme/demo/tree/main';
@@ -311,7 +312,9 @@ test('a usable inset panel replaces only the native code tree, never the listing
     const root = page.locator('#treeglyph-root');
     await page.emulateMedia({ colorScheme: 'light' });
     await expect(root).toHaveAttribute('data-treeglyph-scheme', 'dark');
-    await expect(surface).toHaveCSS('background-color', 'rgb(22, 27, 34)');
+    expect(opaqueTone(await surface.evaluate(readSurfacePixel))).toBe('dark');
+    // The host fixture is transparent: it must not pass as an opaque black panel.
+    expect(opaqueTone(await page.locator('main').evaluate(readSurfacePixel))).toBeNull();
     await expect(page.locator('html')).toHaveAttribute('data-color-mode', 'light');
     await expect(options.locator('html')).toHaveAttribute('data-treeglyph-scheme', 'dark');
     // Simulate GitHub changing its accessible dark palette, not its selected mode.
@@ -319,6 +322,11 @@ test('a usable inset panel replaces only the native code tree, never the listing
     await expect(root).toHaveAttribute('data-treeglyph-scheme', 'dark_high_contrast');
     await page.locator('html').evaluate((el) => { delete el.dataset.darkTheme; });
     await expect(root).toHaveAttribute('data-treeglyph-scheme', 'dark');
+    // Only the extension page can read its prior MUI setting. Publishing its
+    // device-local fallback must also update a sidebar that's already mounted.
+    await options.evaluate(() => localStorage.setItem('mui-mode', 'light'));
+    await options.reload();
+    await expect(root).toHaveAttribute('data-treeglyph-scheme', 'light');
     await expect(native).toBeHidden();
     // Keep an actual open pinned panel while exercising settings and resize.
     await panel
@@ -335,7 +343,7 @@ test('a usable inset panel replaces only the native code tree, never the listing
     ).toBeFocused();
     const appearance = page.getByLabel('TreeGlyph appearance', { exact: true });
     const optionsAppearance = options.getByLabel('TreeGlyph appearance', { exact: true });
-    await expect(appearance).toHaveValue('dark');
+    await expect(appearance).toHaveValue('light');
     await appearance.selectOption('system');
     await expect(root).toHaveAttribute('data-treeglyph-scheme', 'light');
     await expect(optionsAppearance).toHaveValue('system');
@@ -343,7 +351,7 @@ test('a usable inset panel replaces only the native code tree, never the listing
     await expect(root).toHaveAttribute('data-treeglyph-scheme', 'dark');
     await optionsAppearance.selectOption('light');
     await expect(appearance).toHaveValue('light');
-    await expect(surface).toHaveCSS('background-color', 'rgb(246, 248, 250)');
+    await expect.poll(async () => opaqueTone(await surface.evaluate(readSurfacePixel))).toBe('light');
     await expect(page.locator('html')).toHaveAttribute('data-color-mode', 'light');
     await page
       .getByLabel('Sidebar placement', { exact: true })

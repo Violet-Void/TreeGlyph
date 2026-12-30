@@ -8,12 +8,15 @@ import { createAppearanceStore, isAppearance } from '@/shared/appearance';
 function initialPageMode() {
   try {
     const saved = localStorage.getItem('mui-mode');
-    return isAppearance(saved) ? saved : 'dark';
+    return isAppearance(saved) ? saved : undefined;
   } catch {
-    return 'dark';
+    return undefined;
   }
 }
-export const appearanceStore = createAppearanceStore(() => Browser.storage, initialPageMode());
+export const appearanceStore = createAppearanceStore(
+  () => Browser.storage,
+  initialPageMode()
+);
 const themes = {
   dark: createTheme({ palette: { mode: 'dark' } }),
   light: createTheme({ palette: { mode: 'light' } }),

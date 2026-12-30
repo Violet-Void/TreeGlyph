@@ -1,5 +1,9 @@
 import { expect, it, vi } from 'vitest';
-import { appearanceKey, createAppearanceStore } from './appearance';
+import {
+  appearanceKey,
+  createAppearanceStore,
+  previousAppearanceKey,
+} from './appearance';
 
 function fixture() {
   let settle!: (value: Record<string, unknown>) => void;
@@ -9,6 +13,7 @@ function fixture() {
   ) => void;
   const listeners = new Set<Listener>();
   const storage = {
+    local: { get: vi.fn(async () => ({})), set: vi.fn(async () => {}) },
     sync: {
       get: vi.fn(
         () =>
@@ -70,4 +75,80 @@ it('shares one storage listener, ignores stale reads after unmount, and restores
   expect(x.storage.sync.set).toHaveBeenCalledWith({
     [appearanceKey]: 'system',
   });
+});
+
+it('recovers after a transient read and reconciles a successful no-event same-value save', async () => {
+  const x = fixture();
+  x.storage.sync.get
+    .mockRejectedValueOnce(Error('first read failed'))
+    .mockResolvedValueOnce({ [appearanceKey]: 'light' });
+  x.store.subscribe(vi.fn());
+  await vi.waitFor(() => expect(x.store.snapshot()).toBe('light'));
+  expect(x.storage.sync.get).toHaveBeenCalledTimes(2);
+
+  const y = fixture();
+  y.storage.sync.get.mockRejectedValue(Error('temporarily unavailable'));
+  y.store.subscribe(vi.fn());
+  await vi.waitFor(() => expect(y.storage.sync.get).toHaveBeenCalledTimes(2));
+  expect(y.store.snapshot()).toBe('dark');
+  // Storage already contains Light; successful redundant writes need not emit onChanged.
+  await y.store.set('light');
+  expect(y.store.snapshot()).toBe('light');
+});
+
+it('does not apply an old save completion over a newer user choice or storage event', async () => {
+  const x = fixture();
+  let finish!: () => void;
+  x.storage.sync.set.mockImplementationOnce(
+    () =>
+      new Promise<void>((r) => {
+        finish = r;
+      })
+  );
+  x.store.subscribe(vi.fn());
+  const first = x.store.set('light');
+  await x.store.set('system');
+  finish();
+  await first;
+  x.read({ [appearanceKey]: 'dark' });
+  await Promise.resolve();
+  expect(x.store.snapshot()).toBe('system');
+
+  x.storage.sync.set.mockImplementationOnce(
+    () =>
+      new Promise<void>((r) => {
+        finish = r;
+      })
+  );
+  const pending = x.store.set('light');
+  x.change('dark');
+  finish();
+  await pending;
+  expect(x.store.snapshot()).toBe('dark');
+});
+
+it('migrates only a valid legacy fallback, never overwriting the authoritative synced key', async () => {
+  const x = fixture();
+  const ui = createAppearanceStore(() => x.storage, 'light');
+  ui.subscribe(vi.fn());
+  x.read({});
+  await vi.waitFor(() =>
+    expect(x.storage.local.set).toHaveBeenCalledWith({
+      [previousAppearanceKey]: 'light',
+    })
+  );
+  expect(x.storage.sync.set).not.toHaveBeenCalled();
+  x.change('dark');
+  // Even a delayed legacy fallback notification cannot change the explicit choice.
+  for (const cb of x.listeners)
+    cb({ [previousAppearanceKey]: { newValue: 'light' } }, 'local');
+  expect(ui.snapshot()).toBe('dark');
+
+  const y = fixture();
+  const second = createAppearanceStore(() => y.storage, 'light');
+  second.subscribe(vi.fn());
+  y.read({ [appearanceKey]: 'system' });
+  await vi.waitFor(() => expect(second.snapshot()).toBe('system'));
+  expect(y.storage.local.set).not.toHaveBeenCalled();
+  expect(y.storage.sync.set).not.toHaveBeenCalled();
 });

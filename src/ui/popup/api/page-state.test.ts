@@ -11,6 +11,7 @@ const browser = vi.hoisted(() => ({
   permissions: { contains: vi.fn(), request: vi.fn() },
   storage: {
     sync: { get: vi.fn() },
+    local: { get: vi.fn(async () => ({})), set: vi.fn(async () => {}) },
     onChanged: { addListener: vi.fn(), removeListener: vi.fn() },
   },
   scripting: {

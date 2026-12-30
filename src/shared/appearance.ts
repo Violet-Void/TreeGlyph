@@ -6,38 +6,74 @@ export const appearanceOptions = ['dark', 'light', 'system'] as const;
 export function isAppearance(value: unknown): value is Appearance {
   return value === 'dark' || value === 'light' || value === 'system';
 }
+// A migrated, device-local value is deliberately a *fallback*. A migration
+// racing an explicit sync write therefore cannot overwrite the user's choice.
+export const previousAppearanceKey = 'treeglyphPreviousAppearance';
 type Change = Record<string, { newValue?: unknown }>;
 type Listener = (changes: Change, area: string) => void;
+interface Area {
+  get(key: string): Promise<Record<string, unknown>>;
+  set(values: Record<string, string>): Promise<unknown>;
+}
 interface Store {
-  sync: {
-    get(key: string): Promise<Record<string, unknown>>;
-    set(values: Record<string, string>): Promise<unknown>;
-  };
+  sync: Area;
+  local: Area;
   onChanged: {
     addListener(listener: Listener): void;
     removeListener(listener: Listener): void;
   };
 }
+interface Slot {
+  revision: number;
+  value?: Appearance;
+}
 
 export function createAppearanceStore(
   getStorage: () => Store,
-  fallback: Appearance = 'dark'
+  previousPageMode?: Appearance
 ) {
-  let current = fallback;
-  let revision = 0;
+  const explicit: Slot = { revision: 0 };
+  const migrated: Slot = { revision: 0 };
+  let current = previousPageMode ?? 'dark';
+  let lastWrite = 0;
   const subscribers = new Set<() => void>();
-  const update = (value: unknown) => {
-    const next = isAppearance(value) ? value : fallback;
+  const assign = (slot: Slot, value: unknown) => {
+    slot.value = isAppearance(value) ? value : undefined;
+    const next = explicit.value ?? migrated.value ?? previousPageMode ?? 'dark';
     if (next !== current) {
       current = next;
       for (const notify of subscribers) notify();
     }
   };
   const changed: Listener = (changes, area) => {
-    if (area === 'sync' && appearanceKey in changes) {
-      ++revision;
-      update(changes[appearanceKey].newValue);
+    const [slot, key] =
+      area === 'sync'
+        ? ([explicit, appearanceKey] as const)
+        : ([migrated, previousAppearanceKey] as const);
+    if ((area === 'sync' || area === 'local') && key in changes) {
+      ++slot.revision;
+      assign(slot, changes[key].newValue);
     }
+  };
+  const read = async (slot: Slot, area: Area, key: string) => {
+    const revision = slot.revision;
+    // A cold read may fail transiently. Retry once, only while this
+    // subscription still owns the slot and no change event superseded it.
+    for (
+      let attempt = 0;
+      attempt < 2 && slot.revision === revision;
+      ++attempt
+    ) {
+      try {
+        const values = await area.get(key);
+        if (slot.revision !== revision) return false;
+        assign(slot, values[key]);
+        return true;
+      } catch {
+        // A persistent failure leaves the fallback and the event listener in place.
+      }
+    }
+    return false;
   };
   return {
     snapshot: () => current,
@@ -45,26 +81,52 @@ export function createAppearanceStore(
       subscribers.add(notify);
       if (subscribers.size === 1) {
         const storage = getStorage();
-        const started = ++revision;
+        const started = [explicit.revision, migrated.revision];
         storage.onChanged.addListener(changed);
-        void storage.sync.get(appearanceKey).then(
-          (values) => {
-            if (revision === started) update(values[appearanceKey]);
-          },
-          () => {
-            /* Keep the fallback; a later storage event remains authoritative. */
-          }
-        );
+        void Promise.all([
+          read(explicit, storage.sync, appearanceKey),
+          read(migrated, storage.local, previousAppearanceKey),
+        ])
+          .then(async ([gotExplicit, gotPrevious]) => {
+            if (
+              previousPageMode &&
+              gotExplicit &&
+              gotPrevious &&
+              started[0] === explicit.revision &&
+              started[1] === migrated.revision &&
+              !explicit.value &&
+              !migrated.value
+            ) {
+              // Only an extension-owned page can supply previousPageMode. Never
+              // promote this device's old localStorage choice to the synced key.
+              await storage.local.set({
+                [previousAppearanceKey]: previousPageMode,
+              });
+            }
+          })
+          .catch(() => {
+            /* Preserve local fallback if migration itself fails. */
+          });
       }
       return () => {
         subscribers.delete(notify);
         if (!subscribers.size) {
-          ++revision;
+          ++explicit.revision;
+          ++migrated.revision;
           getStorage().onChanged.removeListener(changed);
         }
       };
     },
-    set: (value: Appearance) =>
-      getStorage().sync.set({ [appearanceKey]: value }),
+    async set(value: Appearance) {
+      const write = ++lastWrite;
+      const before = explicit.revision;
+      await getStorage().sync.set({ [appearanceKey]: value });
+      // Same-value saves need not emit onChanged. Reconcile this success
+      // unless a newer save or an authoritative storage event beat it.
+      if (lastWrite === write && before === explicit.revision) {
+        ++explicit.revision;
+        assign(explicit, value);
+      }
+    },
   };
 }
