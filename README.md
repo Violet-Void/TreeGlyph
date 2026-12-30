@@ -26,8 +26,11 @@ npm run typecheck
 npm test              # both unit suites, one Vitest runner
 npm run check:bundles
 npm run test:e2e -- --workers=1 # offline Chromium with disposable profiles
-npm run package       # out/TreeGlyph-<target>-<version>.zip
+npm run bundle        # fresh validated build + out/TreeGlyph-<target>-<version>.zip
+npm run package       # archive an already-built dist/ (does not rebuild)
 ```
+
+For a local install or ZIP handoff, run `npm run bundle` after source changes. The ZIPs in `out/` target Chrome/Edge, Firefox, and Safari. For Chrome or Edge, open your browser’s extensions page, enable Developer mode, and use **Load unpacked** with `dist/chrome-edge/` (or extract the Chrome/Edge ZIP into a stable folder first). Reload the extension after rebuilding. In Firefox, select the Firefox ZIP via `about:debugging` → **This Firefox** → **Load Temporary Add-on**; temporary add-ons are removed when Firefox restarts. A persistent install can require browser/store signing. Safari needs the macOS wrapper described below.
 
 For a one-shot development smoke build use `npm run dev -- --once`. Sidebar and icon settings keep separate React major versions and npm locks; root scripts manage both. The sidebar pins compatible React 18 typings and four patched dependency versions. Its package version tracks internal storage-schema migrations; only the root version identifies the installable extension. Optional live tests require `TREEGLYPH_LIVE_E2E=1` and an explicitly chosen `TREEGLYPH_LIVE_FIXTURE_REPO=owner/repo` with the expected fixture files/branches/PRs. Commit-page drift probes also read `TREEGLYPH_LIVE_FIXTURE_COMMIT` (the full 40-character SHA of a commit in that repository) and `TREEGLYPH_LIVE_FIXTURE_COMMIT_SUBJECT` (its actual subject, e.g. from `git show -s --format=%s <sha>`). Any subject works; these checks verify display, not a title format. The default tests never need that repository.
 The E2E smoke test uses a new temporary profile and synthetic GitHub/API responses. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to an available Chromium binary or use Playwright’s Chromium. The Chromium build is also the Edge target. On a Mac, run `npm run package-safari` after building to create a local Xcode wrapper. No release, upload, remote account, or installed browser profile is required for the local build.

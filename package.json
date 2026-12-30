@@ -34,6 +34,7 @@
     "test": "npm run check:units",
     "test:sidebar": "vitest run --config vitest.sidebar.config.mts --maxWorkers=2",
     "test:e2e": "playwright test",
+    "bundle": "npm run build && npm run check:bundles && npm run package",
     "package": "node scripts/package.mjs",
     "package-safari": "xcrun safari-web-extension-packager --project-location ./out/safari --app-name TreeGlyph --bundle-identifier dev.treeglyph.extension --copy-resources --no-open --no-prompt ./dist/safari",
     "setup": "npm ci && npm run setup:sidebar && node scripts/icon-list.mjs",
