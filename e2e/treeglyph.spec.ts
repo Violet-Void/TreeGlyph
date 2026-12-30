@@ -54,8 +54,10 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
         return route.fulfill({
           contentType: 'text/html',
           body: doc.replace('data-color-mode="light"', 'data-color-mode="auto"').replace(
-            '</main>',
-            '<div class="react-directory-filename-column"><svg class="octicon-file"></svg><a href="/acme/demo/blob/main/sample.toml">sample.toml</a></div></main>'
+            '<main>',
+            '<main>' + ['constructor', 'sample.toml'].map(name =>
+              `<div class="react-directory-filename-column"><svg class="octicon-file"></svg><a href="/acme/demo/blob/main/${name}">${name}</a></div>`
+            ).join('') + '<div class="react-directory-filename-column"><svg class="octicon-file-directory-open-fill"></svg><a href="/acme/demo/tree/main/jinja">jinja</a></div>'
           ),
         });
       const json = (data: unknown) =>
@@ -101,6 +103,9 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
       });
     });
     const page = await context.newPage();
+    // In dark mode the first native row is a real file named "constructor",
+    // not an association inherited from the ordinary manifest objects.
+    await page.emulateMedia({ colorScheme: 'dark' });
     await page.goto(
       src +
         '?treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=true&treeglyph-config-deferToNativeFileTree=false&treeglyph-config-focusSearchInputShortcut=%22alt%2Bk%22&treeglyph-config-shortcut=%22alt%2Bj%22'
@@ -109,6 +114,7 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
       '#treeglyph-root a.node-item[title="src/components"]'
     );
     const slot = folder.locator('img[data-treeglyph-material-icon]');
+    await expect(page.locator('.react-directory-filename-column [data-treeglyph-icons-filename="constructor"]')).toHaveAttribute('data-treeglyph-icons-iconname', 'file.svg');
     await expect(folder).toBeVisible({ timeout: 20000 });
     await expect(folder).toContainText('src/components');
     await expect(folder).toHaveAttribute(
@@ -133,10 +139,12 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
     ).toHaveAttribute('data-treeglyph-icons-iconname', 'python.svg');
     const nativeToml = page.locator('.react-directory-filename-column [data-treeglyph-icons-filename="sample.toml"]');
     const sidebarToml = page.locator('#treeglyph-root a.node-item[title="sample.toml"] img[data-treeglyph-material-icon]');
+    const expandedHostFolder = page.locator('.react-directory-filename-column [data-treeglyph-icons-filename="jinja"]');
     // The host follows OS appearance; the user's independent sidebar stays dark.
     for (const [mode, asset] of [['light', 'toml_light.svg'], ['dark', 'toml.svg']] as const) {
       await page.emulateMedia({ colorScheme: mode });
       await expect(nativeToml).toHaveAttribute('data-treeglyph-icons-iconname', asset);
+      await expect(expandedHostFolder).toHaveAttribute('data-treeglyph-icons-iconname', mode === 'light' ? 'folder-jinja-open_light.svg' : 'folder-jinja-open.svg');
       await expect(sidebarToml).toHaveAttribute('src', base + '/toml.svg');
     }
     const symlink = page.locator('#treeglyph-root a.node-item[title="shortcut.py"] img[data-treeglyph-material-icon]');
@@ -170,6 +178,15 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
     await expect(page.locator(':focus')).toHaveText('Copy permalink');
     await page.keyboard.press('ArrowDown');
     await expect(page.locator(':focus')).toHaveText('Copy link');
+    // Keep configured sidebar shortcuts outside the open menu's focus trap.
+    // They still work after dismissal (exercised below).
+    const wrapper = page.locator('#treeglyph-root .treeglyph-side-bar-body-wrapper');
+    for (const shortcut of ['Alt+j', 'Alt+k']) {
+      await page.keyboard.press(shortcut);
+      await expect(wrapper).not.toHaveClass(/collapsed/);
+      await expect(copyLink).toBeVisible();
+      await expect(page.locator(':focus')).toHaveText('Copy link');
+    }
     await expect(folder).toHaveClass(/focused/);
     await page.keyboard.press('Escape');
     await expect(copyLink).toHaveCount(0);
@@ -204,7 +221,6 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     // Collapse with the settings page open, then reopen by keyboard. The
     // requested file-tree focus must land in the now-interactive explorer.
-    const wrapper = page.locator('#treeglyph-root .treeglyph-side-bar-body-wrapper');
     await page.keyboard.press('Alt+j');
     await expect(wrapper).toHaveClass(/collapsed/);
     await page.keyboard.press('Alt+j');

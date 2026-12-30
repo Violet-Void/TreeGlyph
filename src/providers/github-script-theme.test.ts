@@ -45,6 +45,7 @@ it('repaints changed script and ordinary light assets without touching fixed bin
     <nav data-testid="breadcrumbs">
       <a data-testid="breadcrumbs-repo-link" href="${repo}/tree/main">repo</a>
     </nav>
+    ${row('reserved', 'docs', 'constructor')}
     ${row('fallback', 'scripts', 'deploy-probe')}
     ${row('ordinary', 'cfg', 'app.toml')}
     ${row('rebound', 'cfg', 'rebound.toml')}
@@ -57,6 +58,7 @@ it('repaints changed script and ordinary light assets without touching fixed bin
     'explicit-probe': 'script-terminal',
     'rebound.toml': 'python',
   });
+  expect(document.querySelector('#reserved svg')?.getAttribute(iconName)).toBe('file.svg');
   const icon = document.querySelector('#fallback svg')!;
   const ordinary = document.querySelector('#ordinary svg')!;
   expect(ordinary.getAttribute(iconName)).toBe('toml.svg');

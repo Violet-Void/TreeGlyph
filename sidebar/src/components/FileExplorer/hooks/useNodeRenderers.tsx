@@ -71,10 +71,12 @@ export function useRenderMoreActions(methods: VisibleNodesGeneratorMethods) {
   return (node: TreeNode) => renderNodeContextMenu(node, methods)
 }
 
-// The menu owns these keys; they must not also move or open a tree node.
-// Leave Tab and Escape to Primer/browser focus and dismissal handling.
-function stopTreeKeys(event: React.KeyboardEvent) {
-  if (['Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key))
+function isolateMenuKey(event: React.KeyboardEvent, open: boolean) {
+  // While closed the anchor shares ordinary shortcuts with the tree, but its
+  // navigation keys must not also move a row. While open, keep all shortcuts
+  // inside the menu, including while focus is transferring from the anchor.
+  // Never cancel Tab's default or stop Primer's document-level Escape handler.
+  if (event.key !== 'Escape' && (open || ['Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)))
     event.stopPropagation()
 }
 
@@ -209,7 +211,7 @@ function NodeContextMenu({
           {...anchorProps}
           onKeyDown={event => {
             anchorProps.onKeyDown?.(event)
-            stopTreeKeys(event)
+            isolateMenuKey(event, isOpen)
           }}
           aria-label={`More actions`}
           className={cx('context-menu', anchorProps.className, { active: isOpen })}
@@ -222,7 +224,7 @@ function NodeContextMenu({
       onClose={() => setIsOpen(false)}
       overlayProps={{
         portalContainerName: portalName || undefined,
-        onKeyDown: stopTreeKeys,
+        onKeyDown: event => isolateMenuKey(event, true),
       }}
     >
       <ActionList>
