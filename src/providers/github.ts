@@ -273,7 +273,11 @@ export function sidebarProvider(fileBindings?: IconAssociations): Provider {
     transformFileName: (_row, _icon, name) => name,
     getIsLightTheme: readTheme,
     getIsSymlink: ({ row }) => row.dataset.treeglyphMaterialSymlink === 'true',
-    symlinkFileBindingKeys: new Set(Object.keys(fileBindings ?? {}).map(key => key.toLowerCase())),
+    // Material indexes both *.ext and **.ext under the same extension; use
+    // its generated manifest (not the raw input value) for the winning asset.
+    symlinkFileBindingKeys: new Set(Object.keys(fileBindings ?? {}).map(
+      key => key.toLowerCase().replace(/^\*\*\./, '*.')
+    )),
     filePaths: {
       context: () => null,
       fromRow: githubFilePath,

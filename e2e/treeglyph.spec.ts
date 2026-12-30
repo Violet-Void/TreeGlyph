@@ -7,20 +7,19 @@ import { readSurfacePixel } from './surface-color';
 
 const bundle = path.resolve(__dirname, '../dist/chrome-edge');
 const src = 'https://github.com/acme/demo/tree/main';
+const symlinks = ['shortcut.py', 'bound.py', 'alias.d.ts', 'single.ts', 'Caddyfile', 'Makefile'];
 const tree = [
   'src',
   'src/components',
   'src/components/Button.tsx',
   'sample.py',
   'sample.toml',
-  'shortcut.py',
-  'bound.py',
-  'alias.d.ts',
+  ...symlinks,
 ].map((name, i) => ({
   path: name,
-  mode: i < 2 ? '040000' : ['shortcut.py', 'bound.py', 'alias.d.ts'].includes(name) ? '120000' : '100644',
+  mode: i < 2 ? '040000' : symlinks.includes(name) ? '120000' : '100644',
   type: i < 2 ? 'tree' : 'blob',
-  sha: String(i + 1).repeat(40),
+  sha: (i + 1).toString(16).padStart(40, '0'),
   url: 'https://api.github.com/fixture/' + i,
 }));
 // These are the rendered design values, independent of production theme tokens.
@@ -102,7 +101,11 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
         globalThis as typeof globalThis & { chrome: typeof Browser }
       ).chrome.storage.sync.set({
         'github.com:folderIconBindings': { components: 'images' },
-        'github.com:fileIconBindings': { 'BOUND.PY': 'json', '*.d.ts': 'javascript' },
+        'github.com:fileIconBindings': {
+          'BOUND.PY': 'json', '*.ts': 'typescript', '**.D.TS': 'javascript',
+          // biome-ignore lint/style/useNamingConvention: exact mixed-case Git filename
+          Caddyfile: 'json',
+        },
       });
     });
     const page = await context.newPage();
@@ -152,7 +155,11 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
     }
     const symlink = page.locator('#treeglyph-root a.node-item[title="shortcut.py"] img[data-treeglyph-material-icon]');
     await expect(symlink).toHaveAttribute('src', base + '/folder-symlink.svg');
-    for (const [name, asset] of [['bound.py', 'json.svg'], ['alias.d.ts', 'javascript.svg']]) {
+    for (const [name, asset] of [
+      ['bound.py', 'json.svg'], ['Caddyfile', 'json.svg'], // explicit case-folded names
+      ['single.ts', 'typescript.svg'], ['alias.d.ts', 'javascript.svg'], // longest explicit suffix
+      ['Makefile', 'folder-symlink.svg'], // stock filename alone is not a binding
+    ]) {
       const bound = page.locator(`#treeglyph-root a.node-item[title="${name}"] img[data-treeglyph-material-icon]`);
       await expect(bound).toHaveAttribute('src', base + '/' + asset);
     }

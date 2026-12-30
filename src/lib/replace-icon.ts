@@ -284,7 +284,11 @@ function lookForMatch(
   if (isDir)
     return namedIcon(manifest.folderNames, fileName, lowerFileName) ?? 'folder';
   if (!isSymlink || symlinkBindings?.has(lowerFileName)) {
-    const exact = namedIcon(manifest.fileNames, fileName, lowerFileName);
+    // Explicit keys are generated in lowercase; a mixed-case stock spelling
+    // (e.g. Caddyfile) can remain beside the selected association.
+    const exact = isSymlink
+      ? ownIcon(manifest.fileNames, lowerFileName)
+      : namedIcon(manifest.fileNames, fileName, lowerFileName);
     if (exact) return exact;
   }
   for (const ext of fileExtensions) {
