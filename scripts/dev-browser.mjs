@@ -55,7 +55,7 @@ function parse(argv) {
     throw Error('--offline opens local TreeGlyph settings; omit --url.');
   return opts;
 }
-async function findChromium(chromium) {
+export async function findChromium(chromium) {
   const override = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE;
   if (override && !path.isAbsolute(override))
     throw Error('PLAYWRIGHT_CHROMIUM_EXECUTABLE must be an absolute path.');

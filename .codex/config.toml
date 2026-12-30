@@ -1,0 +1,12 @@
+# Opt in for one session from this trusted worktree; see tools/devtools/README.md.
+[mcp_servers.treeglyph_devtools]
+enabled = false
+command = "git"
+# Git runs shell aliases at the top level, even when Codex starts in a subdirectory.
+args = ["-c", "alias.treeglyph-devtools=!node tools/devtools/stdio.mjs", "treeglyph-devtools"]
+env_vars = ["PLAYWRIGHT_CHROMIUM_EXECUTABLE"]
+enabled_tools = [
+  "install_extension", "list_extensions", "reload_extension",
+  "list_pages", "new_page", "navigate_page", "take_snapshot", "take_screenshot",
+  "click", "get_css_styles", "list_console_messages",
+]
