@@ -50,10 +50,17 @@ test('Pi exposes only selected tools on explicit extension registration', () => 
   registerPi({ registerMcpServer: (...args) => registrations.push(args) });
   assert.equal(registrations.length, 1);
   const [[name, cfg]] = registrations;
-  assert.deepEqual(
-    [name, cfg.command, cfg.args],
-    [serverName, 'node', [launcher]]
-  );
+  assert.match(name, /^treeglyph_[a-f0-9]{24}$/);
+  // Pi gives configured servers (even disabled ones) precedence over extension
+  // registrations. A fixed name would lose its launcher and tool filters here.
+  const effective = new Map([
+    ...registrations,
+    [serverName, { enabled: false }],
+  ]);
+  assert.equal(effective.get(name), cfg);
+  assert.deepEqual([cfg.command, cfg.args], ['node', [launcher]]);
+  registerPi({ registerMcpServer: (...args) => registrations.push(args) });
+  assert.notEqual(registrations[1][0], name);
   assert.equal(cfg.exposure, 'hidden');
   assert.deepEqual(
     cfg.toolExposure,
@@ -135,6 +142,7 @@ test('Antigravity gets only its temporary MCP workspace and preserves the child 
 for (const [signal, stubborn] of [
   ['SIGTERM', false],
   ['SIGINT', false],
+  ['SIGQUIT', false],
   ['SIGTERM', true],
 ]) {
   test(`wrapper PID ${signal} reaps ${stubborn ? 'unresponsive' : 'cooperative'} agy before cleanup`, {
@@ -152,7 +160,7 @@ for (const [signal, stubborn] of [
 const fs=require('node:fs'),path=require('node:path');
 const config=path.join(process.argv[4],'.agents/mcp_config.json');
 function stop() { fs.writeFileSync(${JSON.stringify(notified)},String(fs.existsSync(config))); ${stubborn ? '' : 'setTimeout(()=>process.exit(41),40);'} }
-process.on('SIGTERM',stop);process.on('SIGINT',stop);
+process.on('SIGTERM',stop);process.on('SIGINT',stop);process.on('SIGQUIT',stop);
 // Bounded fallback even if this same test runs on the old, orphaning wrapper.
 setTimeout(()=>process.exit(99),7000);
 const ready=${JSON.stringify(ready)};

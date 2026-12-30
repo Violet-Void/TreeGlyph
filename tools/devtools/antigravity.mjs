@@ -22,6 +22,17 @@ const handlers = new Map();
 const alive = () =>
   child?.pid && child.exitCode === null && child.signalCode === null;
 
+function afterGrace(action) {
+  const timer = setTimeout(() => {
+    if (alive()) action();
+  }, 2500);
+  timer.unref();
+  return timer;
+}
+function forceStop() {
+  child.kill('SIGKILL');
+}
+
 function removeEmptyDir(path) {
   try {
     rmdirSync(path);
@@ -42,19 +53,26 @@ function cleanup() {
 }
 
 try {
-  for (const signal of ['SIGHUP', 'SIGINT', 'SIGTERM']) {
+  const signals = ['SIGHUP', 'SIGINT', 'SIGTERM'];
+  if (process.platform !== 'win32') signals.push('SIGQUIT');
+  for (const signal of signals) {
     const onSignal = () => {
       if (!alive()) return;
       // A real terminal already delivers Ctrl-C to agy in our foreground
       // group. Do not send it twice or turn its interactive cancel into a kill.
       if (signal === 'SIGINT' && process.stdin.isTTY) return;
-      child.kill(signal);
-      if (!cutoff) {
-        cutoff = setTimeout(() => {
-          if (alive()) child.kill('SIGKILL');
-        }, 2500);
-        cutoff.unref();
+      // A terminal Ctrl-\ reaches both processes; Node cannot distinguish it
+      // from QUIT sent to just our PID. Don't send QUIT twice. If agy is still
+      // running after the grace period, request a graceful stop before KILL.
+      if (signal === 'SIGQUIT' && process.stdin.isTTY) {
+        cutoff ??= afterGrace(() => {
+          child.kill('SIGTERM');
+          cutoff = afterGrace(forceStop);
+        });
+        return;
       }
+      child.kill(signal);
+      cutoff ??= afterGrace(forceStop);
     };
     handlers.set(signal, onSignal);
     process.on(signal, onSignal);

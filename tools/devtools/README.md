@@ -92,6 +92,11 @@ omit `--agent treeglyph-inspector` but keep `--agents ...`; invoke
 worktree’s stdio command in the host if that server name already exists; do not
 use a colliding registration that connects to another browser.
 
+Pi uses a fresh `treeglyph_<session suffix>` server name each time the explicit
+extension loads. Select the entry from `tools/devtools/pi.mjs` in `/mcp`, not a
+fixed-name server that was already present. File-configured names take
+precedence in Pi; the inspector does not change or disable those entries.
+
 Pi needs its built-in MCP support and
 tool search or Code Mode; a replacement MCP plugin may choose different tools.
 OpenCode keeps its Code Mode default. Its project [tool-use policies](https://opencode.ai/docs/policies/#tools) block unselected inspector tools and leave the selected tools subject to the normal user/agent permission checks; the exceptions do **not** pre-approve any action. Its raw server catalog can include tools the agent may not use.
@@ -106,7 +111,7 @@ Merge **only** the `mcpServers.treeglyph_devtools` entry into the trusted
 worktree’s `.agents/mcp_config.json`; set its `disabled` field to `true` after use.
 The temporary directory added by the CLI contains only that session’s generated
 MCP registration. Follow the normal workspace trust prompt if one appears.
-The terminal stays with Antigravity, including interactive Ctrl-C. Send `TERM`
+The terminal stays with Antigravity, including interactive Ctrl-C and POSIX Ctrl-\ to quit. Send `TERM`
 to the launcher PID to end the local CLI; the launcher waits for its exit
 before removing the registration and bounds the wait if the child is stuck.
 The explicit App/IDE file-based alternative persists in that worktree, unlike the CLI
