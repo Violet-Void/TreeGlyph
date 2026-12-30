@@ -53,13 +53,17 @@ const domain = 'github.com';
 const ownKey = `${domain}:${config}`;
 const defaultKey = `default:${config}`;
 
-async function folderIcon(name: string) {
+async function folderIcons() {
   const page = await getResolvedPageConfig(domain);
   const manifest = generateManifest({
     activeIconPack: page.iconPack,
     folders: { associations: page.folderBindings },
   });
-  return manifest.folderNames?.[name.toLowerCase()];
+  return manifest.folderNames;
+}
+
+async function folderIcon(name: string) {
+  return (await folderIcons())?.[name.toLowerCase()];
 }
 
 beforeEach(async () => {
@@ -133,8 +137,11 @@ describe('managed policy and the explorer picker', () => {
     expect(await folderIcon('scripts')).toBe('folder-images');
 
     await saveBindingChanges(config, domain, {}, { scripts: 'python' }, true);
-    expect(await folderIcon('scripts')).toBe('folder-python');
-    expect(await folderIcon('config')).toBe('folder-src');
+    // The renderer creates one manifest per configuration, not one per row.
+    expect(await folderIcons()).toMatchObject({
+      scripts: 'folder-python',
+      config: 'folder-src',
+    });
     storage.sync[defaultKey] = { notes: 'docs', lint: 'src' };
     const afterSave = await readExplorerSetting(config, domain, 'scripts');
     expect(afterSave.reset).toEqual({ source: 'inherit', value: 'images' });
@@ -146,9 +153,11 @@ describe('managed policy and the explorer picker', () => {
       afterSave.reset!
     );
     expect(storage.sync[ownKey]).toBeUndefined();
-    expect(await folderIcon('scripts')).toBe('folder-images');
-    expect(await folderIcon('lint')).toBe('folder-src');
-    expect(await folderIcon('notes')).toBe('folder-docs');
+    expect(await folderIcons()).toMatchObject({
+      scripts: 'folder-images',
+      lint: 'folder-src',
+      notes: 'folder-docs',
+    });
     expect(storage.managed[config]).toEqual({
       scripts: 'images',
       config: 'src',
@@ -156,8 +165,10 @@ describe('managed policy and the explorer picker', () => {
 
     await saveBindingChanges(config, domain, {}, { scripts: 'python' }, true);
     await clearConfig(config, domain);
-    expect(await folderIcon('scripts')).toBe('folder-images');
-    expect(await folderIcon('lint')).toBe('folder-src');
+    expect(await folderIcons()).toMatchObject({
+      scripts: 'folder-images',
+      lint: 'folder-src',
+    });
     expect(storage.managed[config]).toEqual({
       scripts: 'images',
       config: 'src',
