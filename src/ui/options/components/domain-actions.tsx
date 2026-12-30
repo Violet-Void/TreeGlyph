@@ -23,6 +23,8 @@ export function DomainActions({
       {allowIconBindings && (
         <Tooltip title='Configure icon bindings'>
           <IconButton
+            size='small'
+            aria-label='Configure icon bindings'
             onClick={() => {
               setShowSettingsDialog(true);
             }}
@@ -34,6 +36,8 @@ export function DomainActions({
       {domain.isCustom ? (
         <Tooltip title='Delete custom domain'>
           <IconButton
+            size='small'
+            aria-label='Delete custom domain'
             onClick={() => {
               setShowConfirmDialog(true);
             }}

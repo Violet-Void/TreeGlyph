@@ -1,0 +1,122 @@
+import path from 'node:path';
+import { chromium, expect, test } from '@playwright/test';
+
+const bundle = path.resolve(__dirname, '../dist/chrome-edge');
+
+test('global popup controls work on extension pages and Options previews the effective pack and size', async () => {
+  const context = await chromium.launchPersistentContext('', {
+    channel: 'chromium',
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
+    args: [
+      '--disable-extensions-except=' + bundle,
+      '--load-extension=' + bundle,
+      '--disable-sync',
+      '--disable-background-networking',
+      '--no-proxy-server',
+      '--host-resolver-rules=MAP * ~NOTFOUND',
+    ],
+    viewport: { width: 900, height: 900 },
+  });
+  try {
+    const worker =
+      context.serviceWorkers()[0] ||
+      (await context.waitForEvent('serviceworker'));
+    const base = worker.url().split('/').slice(0, 3).join('/');
+    const options = await context.newPage();
+    await options.goto(base + '/options.html');
+    const popup = await context.newPage();
+    // Opening the extension page in a temporary browser tab is deliberately
+    // unsupported for site injection. Global controls must still be usable.
+    await popup.goto(base + '/settings-popup.html');
+    const defaults = popup.getByRole('group', {
+      name: 'Settings for default',
+      exact: true,
+    });
+    await expect(
+      defaults.getByRole('checkbox', { name: 'Enable icons' })
+    ).toBeVisible({ timeout: 5000 });
+    await expect(
+      popup.getByText('No site controls on this page', { exact: true })
+    ).toBeVisible();
+    await expect(
+      popup.getByRole('button', { name: 'Grant Access' })
+    ).toHaveCount(0);
+    await expect(
+      popup.getByRole('group', { name: /Settings for/ })
+    ).toHaveCount(1);
+    await defaults.getByRole('checkbox', { name: 'Enable icons' }).uncheck();
+    await expect(
+      options
+        .getByRole('group', { name: 'Settings for github.com', exact: true })
+        .getByRole('checkbox', { name: 'Enable icons' })
+    ).not.toBeChecked();
+    await defaults.getByRole('checkbox', { name: 'Enable icons' }).check();
+    await expect(
+      options
+        .getByRole('group', { name: 'Settings for github.com', exact: true })
+        .getByRole('checkbox', { name: 'Enable icons' })
+    ).toBeChecked();
+    await defaults.getByRole('combobox', { name: 'Icon Pack' }).click();
+    await popup.getByRole('option', { name: 'Vue', exact: true }).click();
+    await defaults.getByRole('combobox', { name: 'Icon Size' }).click();
+    await popup
+      .getByRole('option', { name: 'Extra Large', exact: true })
+      .click();
+    const global = options.getByRole('group', {
+      name: 'Settings for default',
+      exact: true,
+    });
+    const github = options.getByRole('group', {
+      name: 'Settings for github.com',
+      exact: true,
+    });
+    await expect(
+      global.getByRole('combobox', { name: 'Icon Pack' })
+    ).toHaveText('Vue');
+    await expect(
+      github.getByRole('combobox', { name: 'Icon Pack' })
+    ).toHaveText('Vue');
+    const sample = github.getByRole('img', { name: 'components icon' });
+    await expect(sample).toHaveAttribute('src', /folder-vue\.svg$/);
+    await expect(sample).toHaveCSS('width', '25px');
+    await expect
+      .poll(() =>
+        sample.evaluate(
+          (el: HTMLImageElement) => el.complete && el.naturalWidth > 0
+        )
+      )
+      .toBe(true);
+    await github.getByRole('combobox', { name: 'Icon Pack' }).click();
+    await options.getByRole('option', { name: 'React', exact: true }).click();
+    await expect(sample).toHaveAttribute(
+      'src',
+      /folder-react-components\.svg$/
+    );
+    await expect(
+      global.getByRole('combobox', { name: 'Icon Pack' })
+    ).toHaveText('Vue');
+    await github
+      .getByRole('button', { name: 'Use default for Icon Pack' })
+      .click();
+    await expect(sample).toHaveAttribute('src', /folder-vue\.svg$/);
+    await popup
+      .getByLabel('TreeGlyph appearance', { exact: true })
+      .selectOption('light-paper');
+    await expect(
+      options.getByLabel('TreeGlyph appearance', { exact: true })
+    ).toHaveValue('light-paper');
+    await expect(options.locator('html')).toHaveAttribute(
+      'data-treeglyph-scheme',
+      'light-paper'
+    );
+    await popup.reload();
+    await expect(
+      defaults.getByRole('combobox', { name: 'Icon Size' })
+    ).toHaveText('Extra Large');
+    await expect(
+      popup.getByLabel('TreeGlyph appearance', { exact: true })
+    ).toHaveValue('light-paper');
+  } finally {
+    await context.close();
+  }
+});

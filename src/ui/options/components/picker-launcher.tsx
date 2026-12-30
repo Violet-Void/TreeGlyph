@@ -22,12 +22,14 @@ export function PickerLauncher() {
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
         spacing={1}
-        sx={{ alignItems: { sm: 'center' } }}
+        useFlexGap
+        sx={{ alignItems: { sm: 'center' }, flexWrap: 'wrap' }}
       >
         <TextField
           select
           size='small'
           label='Item type'
+          sx={{ minWidth: 96 }}
           value={kind}
           slotProps={{ select: { native: true } }}
           onChange={(event) =>
@@ -40,6 +42,7 @@ export function PickerLauncher() {
         <TextField
           size='small'
           label='Exact name'
+          sx={{ flex: 1, minWidth: 120 }}
           placeholder={kind === 'file' ? 'README.md' : 'scripts'}
           value={name}
           onChange={(event) => setName(event.target.value)}
@@ -49,6 +52,7 @@ export function PickerLauncher() {
           target='_blank'
           rel='noopener noreferrer'
           variant='outlined'
+          sx={{ whiteSpace: 'nowrap' }}
           disabled={!isExplorerBinding(target)}
           href={
             isExplorerBinding(target)

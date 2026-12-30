@@ -1,4 +1,9 @@
-import { createTheme, ThemeProvider, useMediaQuery } from '@mui/material';
+import {
+  createTheme,
+  type ThemeOptions,
+  ThemeProvider,
+  useMediaQuery,
+} from '@mui/material';
 import { type ReactNode, useLayoutEffect, useSyncExternalStore } from 'react';
 import Browser from 'webextension-polyfill';
 import { createAppearanceStore } from '@/shared/appearance';
@@ -20,8 +25,26 @@ export const appearanceStore = createAppearanceStore(
   () => Browser.storage,
   initialPageMode()
 );
+const rounded: ThemeOptions = {
+  shape: { borderRadius: 10 },
+  components: {
+    // biome-ignore lint/style/useNamingConvention: MUI component theme slot.
+    MuiPaper: { styleOverrides: { root: { backgroundImage: 'none' } } },
+    // biome-ignore lint/style/useNamingConvention: MUI component theme slot.
+    MuiButton: {
+      styleOverrides: {
+        root: { textTransform: 'none', borderRadius: 10, fontWeight: 600 },
+      },
+    },
+    // biome-ignore lint/style/useNamingConvention: MUI component theme slot.
+    MuiIconButton: { styleOverrides: { root: { borderRadius: 10 } } },
+    // biome-ignore lint/style/useNamingConvention: MUI component theme slot.
+    MuiOutlinedInput: { styleOverrides: { root: { borderRadius: 10 } } },
+  },
+};
 function lightEdition(p: LightPalette) {
   return createTheme({
+    ...rounded,
     palette: {
       mode: 'light',
       primary: { main: p.accent, contrastText: '#fff' },
@@ -31,6 +54,7 @@ function lightEdition(p: LightPalette) {
       action: { hover: p.tint, selected: p.tint },
     },
     components: {
+      ...rounded.components,
       // biome-ignore lint/style/useNamingConvention: MUI component theme slot.
       MuiCssBaseline: {
         styleOverrides: {
@@ -52,8 +76,18 @@ function lightEdition(p: LightPalette) {
 const themes = {
   'light-snow': lightEdition(lightPalettes['light-snow']),
   'light-paper': lightEdition(lightPalettes['light-paper']),
-  dark: createTheme({ palette: { mode: 'dark' } }),
-  light: createTheme({ palette: { mode: 'light' } }),
+  dark: createTheme({
+    ...rounded,
+    palette: {
+      mode: 'dark',
+      primary: { main: '#cba6f7', contrastText: '#17121c' },
+      background: { default: '#101014', paper: '#191820' },
+      text: { primary: '#d8d9dd', secondary: '#a8a6b0' },
+      divider: '#35323d',
+      action: { hover: '#252231', selected: '#30283d' },
+    },
+  }),
+  light: createTheme({ ...rounded, palette: { mode: 'light' } }),
 };
 export function useAppearance() {
   return useSyncExternalStore(

@@ -12,10 +12,14 @@ export function DomainName({ domain }: { domain: Domain }) {
   };
 
   return (
-    <Typography color='textPrimary'>
+    <Typography
+      component='div'
+      color='textPrimary'
+      sx={{ minWidth: 0, overflowWrap: 'anywhere' }}
+    >
       <div style={styles}>
         <PublicIcon />
-        <span>{domain.name}</span>
+        <span>{domain.isDefault ? 'Global defaults' : domain.name}</span>
       </div>
     </Typography>
   );

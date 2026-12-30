@@ -1,4 +1,5 @@
 import {
+  Box,
   Checkbox,
   FormControl,
   FormControlLabel,
@@ -10,6 +11,7 @@ import { availableIconPacks, IconPackValue } from 'material-icon-theme';
 import { type ReactNode, useId } from 'react';
 import { IconSize, iconSizes } from '@/lib/icon-sizes';
 import { type DisplaySetting, hardDefaults } from '@/lib/user-config';
+import { PackSwatches } from './pack-preview';
 import { snakeToTitleCase } from './utils';
 
 type DomainSettingsControls = {
@@ -126,7 +128,10 @@ export function DomainSettingsControls({
           >
             {availableIconPacks.map((pack) => (
               <MenuItem key={pack} value={pack}>
-                {snakeToTitleCase(pack)}
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <PackSwatches pack={pack} />
+                  <span>{snakeToTitleCase(pack)}</span>
+                </Box>
               </MenuItem>
             ))}
           </Select>
