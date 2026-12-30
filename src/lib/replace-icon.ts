@@ -139,7 +139,8 @@ function replaceIcon(
       isDir,
       isSubmodule,
       isSymlink,
-      manifest
+      manifest,
+      provider.symlinkFileBindingKeys
     );
   const isExpanded =
     isDir && provider.getIsExpanded?.({ row: itemRow, icon: iconEl });
@@ -274,21 +275,26 @@ function lookForMatch(
   isDir: boolean,
   isSubmodule: boolean,
   isSymlink: boolean,
-  manifest: Manifest
+  manifest: Manifest,
+  symlinkBindings?: ReadonlySet<string>
 ): string | undefined {
   if (isSubmodule) return 'folder-git';
-  if (isSymlink) return 'folder-symlink';
+  if (isSymlink && (isDir || !symlinkBindings?.size)) return 'folder-symlink';
 
   if (isDir)
     return namedIcon(manifest.folderNames, fileName, lowerFileName) ?? 'folder';
-  const exact = namedIcon(manifest.fileNames, fileName, lowerFileName);
-  if (exact) return exact;
+  if (!isSymlink || symlinkBindings?.has(lowerFileName)) {
+    const exact = namedIcon(manifest.fileNames, fileName, lowerFileName);
+    if (exact) return exact;
+  }
   for (const ext of fileExtensions) {
+    if (isSymlink && !symlinkBindings?.has(`*.${ext}`)) continue;
     const association =
       ownIcon(manifest.fileExtensions, ext) ??
-      ownIcon(manifest.languageIds, ext);
+      (!isSymlink ? ownIcon(manifest.languageIds, ext) : undefined);
     if (association) return association;
   }
+  return isSymlink ? 'folder-symlink' : undefined;
 }
 
 function lookForLightMatch(

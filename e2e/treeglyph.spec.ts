@@ -14,9 +14,11 @@ const tree = [
   'sample.py',
   'sample.toml',
   'shortcut.py',
+  'bound.py',
+  'alias.d.ts',
 ].map((name, i) => ({
   path: name,
-  mode: i < 2 ? '040000' : name === 'shortcut.py' ? '120000' : '100644',
+  mode: i < 2 ? '040000' : ['shortcut.py', 'bound.py', 'alias.d.ts'].includes(name) ? '120000' : '100644',
   type: i < 2 ? 'tree' : 'blob',
   sha: String(i + 1).repeat(40),
   url: 'https://api.github.com/fixture/' + i,
@@ -100,6 +102,7 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
         globalThis as typeof globalThis & { chrome: typeof Browser }
       ).chrome.storage.sync.set({
         'github.com:folderIconBindings': { components: 'images' },
+        'github.com:fileIconBindings': { 'BOUND.PY': 'json', '*.d.ts': 'javascript' },
       });
     });
     const page = await context.newPage();
@@ -149,6 +152,10 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
     }
     const symlink = page.locator('#treeglyph-root a.node-item[title="shortcut.py"] img[data-treeglyph-material-icon]');
     await expect(symlink).toHaveAttribute('src', base + '/folder-symlink.svg');
+    for (const [name, asset] of [['bound.py', 'json.svg'], ['alias.d.ts', 'javascript.svg']]) {
+      const bound = page.locator(`#treeglyph-root a.node-item[title="${name}"] img[data-treeglyph-material-icon]`);
+      await expect(bound).toHaveAttribute('src', base + '/' + asset);
+    }
     // Without hovering, enter the tree from its search box, then tab from its
     // selected row onto its own actions button. No row should navigate or open.
     const menuButton = folder.getByRole('button', { name: 'More actions' });

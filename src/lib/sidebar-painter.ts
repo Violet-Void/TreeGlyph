@@ -50,7 +50,7 @@ function createPainter(scope: Scope) {
       .then((settings) => {
         if (current !== target || target !== document) return;
         if (!settings.enabled) return finish('disabled');
-        const provider = sidebarProvider();
+        const provider = sidebarProvider(settings.fileBindings);
         observePage(
           provider,
           settings.iconPack,

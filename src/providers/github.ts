@@ -1,3 +1,4 @@
+import type { IconAssociations } from 'material-icon-theme';
 import { Provider } from '../models';
 import { githubBlobPrefix, githubFilePath } from './github-file-path';
 
@@ -252,7 +253,7 @@ export default function github(): Provider {
 // The same SVG resolver works inside TreeGlyph on GitHub, Gitea, Gitee, or an
 // explicitly enabled enterprise origin. Never apply GitHub-native row behavior
 // to the rest of a custom host.
-export function sidebarProvider(): Provider {
+export function sidebarProvider(fileBindings?: IconAssociations): Provider {
   const provider = github();
   // The sidebar and host are independent surfaces. The sidebar replaces its
   // Material image slots on palette changes, just as on icon-mode changes.
@@ -272,6 +273,7 @@ export function sidebarProvider(): Provider {
     transformFileName: (_row, _icon, name) => name,
     getIsLightTheme: readTheme,
     getIsSymlink: ({ row }) => row.dataset.treeglyphMaterialSymlink === 'true',
+    symlinkFileBindingKeys: new Set(Object.keys(fileBindings ?? {}).map(key => key.toLowerCase())),
     filePaths: {
       context: () => null,
       fromRow: githubFilePath,
