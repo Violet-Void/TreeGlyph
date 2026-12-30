@@ -61,10 +61,10 @@ try {
       // A real terminal already delivers Ctrl-C to agy in our foreground
       // group. Do not send it twice or turn its interactive cancel into a kill.
       if (signal === 'SIGINT' && process.stdin.isTTY) return;
-      // A terminal Ctrl-\ reaches both processes; Node cannot distinguish it
-      // from QUIT sent to just our PID. Don't send QUIT twice. If agy is still
-      // running after the grace period, request a graceful stop before KILL.
-      if (signal === 'SIGQUIT' && process.stdin.isTTY) {
+      // Ctrl-\ targets the foreground group even with stdin redirected.
+      // Node cannot distinguish that from a wrapper-only QUIT; never resend
+      // QUIT. If agy is still running after a grace period, use TERM then KILL.
+      if (signal === 'SIGQUIT') {
         cutoff ??= afterGrace(() => {
           child.kill('SIGTERM');
           cutoff = afterGrace(forceStop);

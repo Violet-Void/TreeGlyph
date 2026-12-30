@@ -139,13 +139,15 @@ test('Antigravity gets only its temporary MCP workspace and preserves the child 
 
 // A harmless stand-in for an interactive agy. It records that the profile was
 // still available during shutdown; never launches an account, MCP or browser.
-for (const [signal, stubborn] of [
+for (const [signal, stubborn, group = false] of [
   ['SIGTERM', false],
   ['SIGINT', false],
   ['SIGQUIT', false],
+  ['SIGQUIT', false, true],
   ['SIGTERM', true],
 ]) {
-  test(`wrapper PID ${signal} reaps ${stubborn ? 'unresponsive' : 'cooperative'} agy before cleanup`, {
+  const target = group ? 'private group with redirected stdin' : 'wrapper PID';
+  test(`${target} ${signal} reaps ${stubborn ? 'unresponsive' : 'cooperative'} agy before cleanup`, {
     skip: process.platform === 'win32',
     timeout: 18000,
   }, async (t) => {
@@ -159,8 +161,12 @@ for (const [signal, stubborn] of [
     const fake = `#!/usr/bin/env node
 const fs=require('node:fs'),path=require('node:path');
 const config=path.join(process.argv[4],'.agents/mcp_config.json');
-function stop() { fs.writeFileSync(${JSON.stringify(notified)},String(fs.existsSync(config))); ${stubborn ? '' : 'setTimeout(()=>process.exit(41),40);'} }
-process.on('SIGTERM',stop);process.on('SIGINT',stop);process.on('SIGQUIT',stop);
+function stop(sig) {
+  fs.appendFileSync(${JSON.stringify(notified)},sig+' '+fs.existsSync(config)+'\\n');
+  ${group ? "process.kill(process.ppid,'SIGCONT');" : ''}
+  ${stubborn ? '' : `setTimeout(()=>process.exit(41),${group ? 350 : 40});`}
+}
+for (const sig of ['SIGTERM','SIGINT','SIGQUIT']) process.on(sig,()=>stop(sig));
 // Bounded fallback even if this same test runs on the old, orphaning wrapper.
 setTimeout(()=>process.exit(99),7000);
 const ready=${JSON.stringify(ready)};
@@ -173,13 +179,16 @@ fs.writeFileSync(ready+'.tmp',JSON.stringify({pid:process.pid,config}));fs.renam
         ['HOME', scratch],
         ['TMPDIR', temporary],
       ]),
+      detached: group, // Only this test's wrapper and fake child belong to the group.
       stdio: 'ignore',
     });
     const exited = once(preview, 'exit');
     let child;
     t.after(async () => {
-      if (preview.exitCode === null && preview.signalCode === null)
+      if (preview.exitCode === null && preview.signalCode === null) {
+        if (group) preview.kill('SIGCONT');
         preview.kill('SIGTERM');
+      }
       // Let an old orphan exercise its own bounded timeout before removing its fixture.
       if (child)
         for (let n = 0; n < 75; n++) {
@@ -203,12 +212,21 @@ fs.writeFileSync(ready+'.tmp',JSON.stringify({pid:process.pid,config}));fs.renam
       await pause(20);
     }
     assert.ok(child, 'fake agy initialized');
-    preview.kill(signal);
+    if (group) {
+      // Model Ctrl-\ reaching a foreground job whose stdin is redirected.
+      // Let the fake child record that delivery before resuming the wrapper,
+      // so a duplicate forward cannot be hidden by POSIX signal coalescing.
+      preview.kill('SIGSTOP');
+      process.kill(-preview.pid, signal);
+    } else {
+      preview.kill(signal);
+    }
     const [code] = await exited;
+    const expected = signal === 'SIGQUIT' && !group ? 'SIGTERM' : signal;
     assert.equal(
       await readFile(notified, 'utf8'),
-      'true',
-      'agy received shutdown while config existed'
+      `${expected} true\n`,
+      'agy received exactly one shutdown request while its config existed'
     );
     assert.equal(code, stubborn ? 137 : 41);
     assert.throws(() => process.kill(child.pid, 0), { code: 'ESRCH' });
