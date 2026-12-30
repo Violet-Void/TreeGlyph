@@ -121,7 +121,7 @@ test.describe('TreeGlyph sidebar icons', () => {
     const settingsButton = treeglyph.getByRole('button', { name: 'Settings', exact: true })
     const closeSettingsButton = treeglyph.getByRole('button', { name: 'Close settings', exact: true })
     await settingsButton.click()
-    const iconsSelect = treeglyph.getByLabel('Icons', { exact: true })
+    const iconsSelect = treeglyph.getByLabel('File icons', { exact: true })
     await iconsSelect.selectOption('rich')
     await closeSettingsButton.click()
 

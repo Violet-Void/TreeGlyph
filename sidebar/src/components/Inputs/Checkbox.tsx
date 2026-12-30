@@ -1,24 +1,22 @@
-import { CheckboxProps, FormControl, Checkbox as PrimerCheckbox } from '@primer/react'
 import React from 'react'
+import { SettingField } from './SettingField'
 
-export function Checkbox({
-  label,
-  value,
-  onChange,
-  checked = value,
-  ...rest
-}: Override<CheckboxProps, { label: React.ReactNode } & IO<boolean>>) {
+type Props = IO<boolean> & { label: string; disabled?: boolean; hint?: string; showHint?: boolean }
+
+export function Checkbox({ label, value, onChange, disabled, hint, showHint }: Props) {
   return (
-    <FormControl disabled={rest.disabled}>
-      <PrimerCheckbox
-        sx={{
-          marginTop: '4px', // align label
-        }}
-        checked={checked}
-        onChange={e => onChange(e.target.checked)}
-        {...rest}
-      />
-      <FormControl.Label>{label}</FormControl.Label>
-    </FormControl>
+    <SettingField label={label} hint={hint} showHint={showHint}>
+      {props => (
+        <input
+          {...props}
+          className="settings-switch"
+          type="checkbox"
+          role="switch"
+          disabled={disabled}
+          checked={value}
+          onChange={event => onChange(event.currentTarget.checked)}
+        />
+      )}
+    </SettingField>
   )
 }

@@ -9,7 +9,6 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { IIFC } from 'react-iifc'
 import { useLoadedContext } from 'utils/hooks/useLoadedContext'
 import { useStateIO } from 'utils/hooks/useStateIO'
-import { SettingsSection } from './SettingsSection'
 
 const ACCESS_TOKEN_REGEXP = /^([0-9a-fA-F]+|gh[pousr]_[A-Za-z0-9_]+)$/
 
@@ -50,26 +49,19 @@ export function AccessTokenSettings() {
   )
 
   return (
-    <SettingsSection
-      title={
-        <>
-          Access Token{' '}
-          {location.origin === 'https://github.com' && (
-            <a
-              href="https://docs.github.com/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens"
-              title="A token is required to access private repositories or bypass API rate limits"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              (?)
-            </a>
-          )}
-        </>
-      }
-    >
+    <div className="settings-token">
       <Text as="p">
         Use only a token issued by <strong>{location.host}</strong> for this repository. Never paste
-        a token from another host.
+        a token from another host.{' '}
+        {location.origin === 'https://github.com' && (
+          <a
+            href="https://docs.github.com/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Token help ↗
+          </a>
+        )}
       </Text>
       {sidebarState === 'getting-access-token' ? (
         <Box display="inline-flex" alignItems="center" sx={{ gap: 2 }}>
@@ -132,8 +124,9 @@ export function AccessTokenSettings() {
           ) : !oauthConfigured() ? (
             <Text>Use a personal access token for this local build.</Text>
           ) : (
-            <a
-              className={'link-button'}
+            <button
+              type="button"
+              className="settings-link"
               onClick={() => {
                 if (platform.isEnterprise()) {
                   alert(`OAuth for enterprise is not available.`)
@@ -144,14 +137,17 @@ export function AccessTokenSettings() {
               }}
             >
               Create with OAuth (recommended)
-            </a>
+            </button>
           )}
           <div className={'access-token-input-control'}>
             <TextInput
               sx={{ marginRight: 1 }}
               className={'access-token-input'}
               value={accessTokenInputValue}
-              placeholder="Or input here manually"
+              type="password"
+              autoComplete="off"
+              aria-label={`Access token for ${location.host}`}
+              placeholder="Enter token"
               onFocus={() => focusInput.onChange(true)}
               onBlur={() => focusInput.onChange(false)}
               onChange={({ currentTarget: { value } }) => {
@@ -171,7 +167,7 @@ export function AccessTokenSettings() {
         </div>
       )}
       {accessTokenHint && <span className={'hint'}>{accessTokenHint}</span>}
-    </SettingsSection>
+    </div>
   )
 }
 

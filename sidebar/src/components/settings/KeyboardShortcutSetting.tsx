@@ -1,5 +1,4 @@
-import { Box, Button, FormControl, TextInput } from '@primer/react'
-import React, { useMemo } from 'react'
+import React, { useId } from 'react'
 import { useUpdateEffect } from 'react-use'
 import { cancelEvent } from 'utils/DOMHelper'
 import { friendlyFormatShortcut, noop } from 'utils/general'
@@ -15,15 +14,15 @@ export function KeyboardShortcutSetting({ label, value, onChange }: Props) {
   const $shortcut = useStateIO(value)
   useUpdateEffect(() => $shortcut.onChange(value), [value])
 
-  const id = useMemo(() => Math.random() + '', [])
+  const id = useId()
 
   return (
-    <FormControl>
-      <FormControl.Label htmlFor={id}>{label}</FormControl.Label>
-      <Box display="inline-flex" width="100%">
-        <TextInput
+    <div className="settings-shortcut">
+      <label htmlFor={id}>{label}</label>
+      <div className="settings-shortcut-control">
+        <input
           id={id}
-          sx={{ marginRight: 1, flex: 1 }}
+          className="settings-shortcut-input"
           onFocus={() => $focused.onChange(true)}
           onBlur={() => $focused.onChange(false)}
           placeholder={$focused.value ? 'Press key combination' : 'Click here to set'}
@@ -45,14 +44,16 @@ export function KeyboardShortcutSetting({ label, value, onChange }: Props) {
             $shortcut.onChange(keyHelper.parseEvent(e))
           }}
         />
-        <Button
+        <button
+          type="button"
+          className="settings-small-action"
           disabled={!value && !$shortcut.value}
           onClick={() => onChange(value === $shortcut.value ? undefined : $shortcut.value)}
         >
           {/* Show clear when shortcut equal to input value */}
           {value === $shortcut.value ? 'Clear' : 'Save'}
-        </Button>
-      </Box>
-    </FormControl>
+        </button>
+      </div>
+    </div>
   )
 }

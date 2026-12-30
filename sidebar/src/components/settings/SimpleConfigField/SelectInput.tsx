@@ -1,24 +1,26 @@
 import { SelectInput, SelectInputProps } from 'components/Inputs/SelectInput'
+import { useConfigs } from 'containers/ConfigsContext'
 import React from 'react'
 import { Config, ConfigKeys } from 'utils/config/helper'
-import { SimpleConfigFieldProps, useSimpleConfigFieldIO } from '.'
-import { FieldLabel } from './FieldLabel'
+import { SimpleConfigField } from '.'
 
 export function SimpleConfigFieldSelect<Key extends ConfigKeys>({
   field,
   options,
-}: SimpleConfigFieldProps<Key> & {
+}: {
+  field: SimpleConfigField<Key>
   options: SelectInputProps<Config[Key]>['options']
 }) {
-  const { value, onChange } = useSimpleConfigFieldIO(field)
-
+  const config = useConfigs()
   return (
     <SelectInput
-      label={<FieldLabel {...field} />}
+      label={field.label}
+      hint={field.tooltip}
+      showHint={field.showHint}
       disabled={field.disabled}
-      value={value}
-      onChange={onChange}
+      value={config.value[field.key]}
       options={options}
+      onChange={value => config.onChange({ [field.key]: value })}
     />
   )
 }

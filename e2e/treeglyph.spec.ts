@@ -3,6 +3,7 @@ import { chromium, expect, test } from '@playwright/test';
 import type Browser from 'webextension-polyfill';
 import { makeAppearanceFaultBundle } from './appearance-fault';
 import { nativeIcon } from './native-icons';
+import { checkFloatingSettingsConsole, checkGroupedSettings } from './grouped-settings';
 import { readBorderContrast, readSurfacePixel } from './surface-color';
 
 const bundle = path.resolve(__dirname, '../dist/chrome-edge');
@@ -267,7 +268,7 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
     await expect(wrapper.locator('.file-explorer')).toBeFocused();
     await expect(page.getByRole('region', { name: 'TreeGlyph settings' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
-    const mode = page.getByLabel('Icons', { exact: true });
+    const mode = page.getByLabel('File icons', { exact: true });
     await expect(mode).toHaveValue('material');
     await mode.selectOption('rich');
     await page.getByRole('button', { name: 'Close settings' }).click();
@@ -284,7 +285,7 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
     const nextOptions = context.waitForEvent('page');
     await options.close();
     await page
-      .getByRole('button', { name: 'Open TreeGlyph icon settings' })
+      .getByRole('button', { name: 'Customize icon bindings' })
       .click();
     const linked = await nextOptions;
     await expect(linked).toHaveURL(base + '/options.html');
@@ -502,6 +503,7 @@ test('a usable inset panel replaces only the native code tree, never the listing
       await expect(panel.locator('.node-item').first()).toBeVisible();
       await expect(native).toBeHidden();
     }
+    await checkFloatingSettingsConsole(page, panel);
     // Keep an actual open pinned panel while exercising settings and resize.
     await panel
       .getByRole('button', {
@@ -535,7 +537,8 @@ test('a usable inset panel replaces only the native code tree, never the listing
     await expect(
       page.getByRole('button', { name: 'Close settings' })
     ).toBeFocused();
-    const appearance = page.getByLabel('TreeGlyph appearance', { exact: true });
+    await checkGroupedSettings(page, panel);
+    const appearance = page.getByLabel('Theme', { exact: true });
     const optionsAppearance = options.getByLabel('TreeGlyph appearance', { exact: true });
     await expect(appearance).toHaveValue('light');
     await appearance.selectOption('system');
@@ -589,9 +592,7 @@ test('a usable inset panel replaces only the native code tree, never the listing
     await cog.click();
     await optionsAppearance.selectOption('light');
     await expect(page.locator('html')).toHaveAttribute('data-color-mode', 'light');
-    await page
-      .getByLabel('Sidebar placement', { exact: true })
-      .selectOption('left');
+    await page.getByRole('radio', { name: 'Left', exact: true }).check();
     await page.getByRole('button', { name: 'Close settings' }).click();
     await expect(panel).toHaveClass(/placement-left/);
     await expect(container).toHaveCSS('margin-left', '8px');
@@ -885,7 +886,7 @@ test('only the latest appearance save can report an error in the sidebar or Opti
       await page.getByRole('button', { name: 'Settings', exact: true }).click();
       for (const tab of [options, page]) {
         const root = tab.locator('html');
-        const field = tab.getByLabel('TreeGlyph appearance', {exact: true});
+        const field = tab.getByLabel(tab === page ? 'Theme' : 'TreeGlyph appearance', {exact: true});
         const error = tab.getByText('Could not save your appearance. Try again.', {exact: true});
         const arm = () => root.evaluate((el) => { el.dataset.testSave = 'armed'; });
         const release = async () => {

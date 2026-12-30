@@ -22,6 +22,7 @@ test.describe('keyboard: configured shortcut toggles sidebar', () => {
     await openSettings(page)
     await expect(page.locator(selectors.treeglyph.settings.title)).toBeVisible()
 
+    await page.locator('#treeglyph-sidebar-settings summary').filter({hasText: 'PR review & shortcuts'}).click()
     const input = page.getByLabel(selectors.treeglyph.settings.shortcutToggleSidebarLabel)
     await expect(input).toBeVisible()
     await expect(input).toHaveValue('')

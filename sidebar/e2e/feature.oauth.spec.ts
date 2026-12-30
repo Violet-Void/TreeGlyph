@@ -49,10 +49,9 @@ test.describe('feature: OAuth entry point (token-less)', () => {
     // whole point of being token-less.
     await expect(page.locator(selectors.treeglyph.settings.title)).toBeVisible({ timeout: 10000 })
 
-    // The OAuth entry point: a link-button labelled "Create with OAuth".
-    const oauthLink = page.locator('.treeglyph-side-bar a.link-button', {
-      hasText: 'Create with OAuth',
-    })
+    await page.locator('#treeglyph-sidebar-settings summary').filter({hasText: 'Access token'}).click()
+    // The configured entry point and manual fallback are in Access token.
+    const oauthLink = page.getByRole('button', {name: 'Create with OAuth (recommended)'})
     if (process.env.TREEGLYPH_GITHUB_OAUTH_CLIENT_ID && process.env.TREEGLYPH_OAUTH_EXCHANGE_ORIGIN) {
       await expect(oauthLink).toBeVisible()
     } else {

@@ -1,76 +1,46 @@
-import { SimpleConfigFieldCheckbox } from 'components/settings/SimpleConfigField/Checkbox'
 import { useConfigs } from 'containers/ConfigsContext'
-import React, { useRef, useState } from 'react'
-import { SelectInput } from 'components/Inputs/SelectInput'
-import { appearanceStore, useAppearance } from 'containers/Theme'
-import { appearanceLabels, appearanceOptions } from '../../../../src/shared/appearance'
-import { subIO } from 'utils/general'
-import { KeyboardShortcutSetting } from './KeyboardShortcutSetting'
+import React, { useId } from 'react'
 import { SettingsSection } from './SettingsSection'
+import { SimpleConfigFieldCheckbox } from './SimpleConfigField/Checkbox'
 import { SimpleConfigFieldSelect } from './SimpleConfigField/SelectInput'
 
 export function SidebarSettings() {
-  const { sidebarToggleMode } = useConfigs().value
-
-  const appearance = useAppearance()
-  const latestSave = useRef(0)
-  const [failedToSave, setFailedToSave] = useState(false)
+  const config = useConfigs()
+  const { sidebarPlacement, sidebarToggleMode } = config.value
+  const placementId = useId()
+  const floating = sidebarToggleMode === 'float'
   return (
-    <SettingsSection title={'Sidebar'}>
-      <SelectInput
-        label="TreeGlyph appearance"
-        value={appearance}
-        onChange={value => {
-          const attempt = ++latestSave.current
-          setFailedToSave(false)
-          void appearanceStore.set(value).catch(() => {
-            if (latestSave.current === attempt) setFailedToSave(true)
-          })
-        }}
-        options={appearanceOptions.map(key => ({
-          key,
-          value: key,
-          label: appearanceLabels[key],
-        }))}
-      />
-      {failedToSave && <span role="alert">Could not save your appearance. Try again.</span>}
-      <KeyboardShortcutSetting
-        label={'Keyboard shortcut for toggle sidebar'}
-        {...subIO(useConfigs(), 'shortcut')}
-      />
-      <KeyboardShortcutSetting
-        label={'Keyboard shortcut for focus search input'}
-        {...subIO(useConfigs(), 'focusSearchInputShortcut')}
-      />
-      <SimpleConfigFieldSelect
-        field={{
-          key: 'sidebarPlacement',
-          label: 'Sidebar placement',
-          tooltip: 'Change the position of the sidebar',
-        }}
-        options={[
-          {
-            key: 'left',
-            value: 'left',
-            label: 'Left',
-          },
-          {
-            key: 'right',
-            value: 'right',
-            label: 'Right',
-          },
-        ]}
-      />
+    <SettingsSection title="Sidebar">
+      <div className="settings-field">
+        <span id={placementId} className="settings-field-copy">
+          Placement
+        </span>
+        <div className="settings-segments" role="radiogroup" aria-labelledby={placementId}>
+          {(['left', 'right'] as const).map(value => (
+            <label key={value}>
+              <input
+                type="radio"
+                name={placementId}
+                value={value}
+                checked={sidebarPlacement === value}
+                onChange={() => config.onChange({ sidebarPlacement: value })}
+              />
+              <span>{value === 'left' ? 'Left' : 'Right'}</span>
+            </label>
+          ))}
+        </div>
+      </div>
       <SimpleConfigFieldCheckbox
         field={{
           key: 'intelligentToggle',
           label: 'Auto expand',
-          disabled: sidebarToggleMode === 'float',
-          tooltip: `TreeGlyph will expand when exploring source files, pull requests, etc. And collapse otherwise.${
-            sidebarToggleMode === 'float' ? '\nNow disabled as sidebar is in float mode.' : ''
-          }`,
+          disabled: floating,
+          tooltip: floating
+            ? 'Pin the sidebar to use auto expand.'
+            : 'Open on source and review pages; collapse elsewhere.',
+          showHint: floating,
           overwrite: {
-            value: enabled => (sidebarToggleMode === 'float' ? false : enabled === null),
+            value: enabled => !floating && enabled === null,
             onChange: checked => (checked ? null : true),
           },
         }}
@@ -78,14 +48,15 @@ export function SidebarSettings() {
       <SimpleConfigFieldSelect
         field={{
           key: 'deferToNativeFileTree',
-          label: 'Preferred tree on auto-expand',
-          disabled: sidebarToggleMode === 'float',
-          tooltip: "Auto uses TreeGlyph on code pages and keeps GitHub's changed-files tree on pull requests. You can always open TreeGlyph manually.",
+          label: 'Preferred tree',
+          disabled: floating,
+          tooltip:
+            'Auto uses TreeGlyph on code pages and keeps GitHub’s changed-files tree on pull requests.',
         }}
         options={[
-          { key: 'auto', value: null, label: 'Auto (code / PR review)' },
-          { key: 'native', value: true, label: 'Prefer GitHub’s tree' },
-          { key: 'treeglyph', value: false, label: 'Prefer TreeGlyph' },
+          { key: 'auto', value: null, label: 'Auto' },
+          { key: 'native', value: true, label: 'GitHub' },
+          { key: 'treeglyph', value: false, label: 'TreeGlyph' },
         ]}
       />
     </SettingsSection>

@@ -110,8 +110,8 @@ export const selectors = {
       // via DOM walking in test helpers.
       autoExpandLabel: 'Auto expand',
       copySnippetLabel: 'Copy snippet button',
-      shortcutToggleSidebarLabel: 'Keyboard shortcut for toggle sidebar',
-      shortcutFocusSearchLabel: 'Keyboard shortcut for focus search input',
+      shortcutToggleSidebarLabel: 'Toggle sidebar shortcut',
+      shortcutFocusSearchLabel: 'Focus search shortcut',
       togglePinMode: '[aria-label="Toggle sidebar dock mode between float and persistent"]',
       // Buttons scoped to the sidebar so we don't accidentally grab
       // GitHub's chrome.
