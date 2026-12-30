@@ -200,16 +200,16 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
     await expect(page.locator(':focus')).toHaveText('Copy permalink');
     await page.keyboard.press('ArrowDown');
     await expect(page.locator(':focus')).toHaveText('Copy link');
-    const beforeMenuKeys = await scrollport.evaluate(el => el.scrollTop);
+    // Chromium applies default key scrolling asynchronously. Sample across
+    // rendering frames, not immediately after dispatch, to catch that scroll.
+    const settledScrollTop = () => scrollport.evaluate(async el => {
+      for (let i = 0; i < 6; i++) await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      return el.scrollTop;
+    });
+    const beforeMenuKeys = await settledScrollTop();
     for (const key of ['Space', 'PageDown']) {
       await page.keyboard.press(key);
-      // Chromium applies default key scrolling asynchronously. Sample across
-      // rendering frames, not immediately after dispatch, to catch that scroll.
-      const offset = await scrollport.evaluate(async el => {
-        for (let i = 0; i < 6; i++) await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-        return el.scrollTop;
-      });
-      expect(offset).toBe(beforeMenuKeys);
+      expect(await settledScrollTop()).toBe(beforeMenuKeys);
       await expect(page.locator(':focus')).toHaveText('Copy link');
     }
     // Keep configured sidebar shortcuts outside the open menu's focus trap.
@@ -309,6 +309,24 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
         await expect(slot).toHaveAttribute('src', base + '/folder-images.svg');
       else await expect(page.locator('#treeglyph-root')).toHaveCount(0);
     }
+
+    // PageUp is vacuous at the first row. From Search, ArrowUp selects the
+    // last file and scrolls it into view, giving its menu room to scroll back.
+    await page.bringToFront(); // Back from the settings tab for real keyboard input and animation frames.
+    await page.keyboard.press('Alt+k');
+    await expect(page.getByRole('textbox', { name: 'Search files' })).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    const deepMenu = scrollport.locator('.node-item.focused').getByRole('button', { name: 'More actions' });
+    await deepMenu.click();
+    await expect(page.locator(':focus')).toHaveText('Copy permalink');
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator(':focus')).toHaveText('Copy link');
+    const scrolledTop = await settledScrollTop();
+    expect(scrolledTop).toBeGreaterThan(0);
+    await page.keyboard.press('PageUp');
+    expect(await settledScrollTop()).toBe(scrolledTop);
+    await expect(deepMenu).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator(':focus')).toHaveText('Copy link');
 
     expect(
       context.serviceWorkers().map((w) => new URL(w.url()).hostname)
