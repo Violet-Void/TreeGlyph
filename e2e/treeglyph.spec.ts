@@ -2,7 +2,7 @@ import path from 'node:path';
 import { chromium, expect, test } from '@playwright/test';
 import type Browser from 'webextension-polyfill';
 import { nativeIcon } from './native-icons';
-import { opaqueTone, readSurfacePixel } from './surface-color';
+import { readSurfacePixel } from './surface-color';
 
 const bundle = path.resolve(__dirname, '../dist/chrome-edge');
 const src = 'https://github.com/acme/demo/tree/main';
@@ -312,9 +312,9 @@ test('a usable inset panel replaces only the native code tree, never the listing
     const root = page.locator('#treeglyph-root');
     await page.emulateMedia({ colorScheme: 'light' });
     await expect(root).toHaveAttribute('data-treeglyph-scheme', 'dark');
-    expect(opaqueTone(await surface.evaluate(readSurfacePixel))).toBe('dark');
+    await expect.poll(() => surface.evaluate(readSurfacePixel)).toEqual([22, 27, 34, 255]);
     // The host fixture is transparent: it must not pass as an opaque black panel.
-    expect(opaqueTone(await page.locator('main').evaluate(readSurfacePixel))).toBeNull();
+    expect(await page.locator('main').evaluate(readSurfacePixel)).toEqual([0, 0, 0, 0]);
     await expect(page.locator('html')).toHaveAttribute('data-color-mode', 'light');
     await expect(options.locator('html')).toHaveAttribute('data-treeglyph-scheme', 'dark');
     // Simulate GitHub changing its accessible dark palette, not its selected mode.
@@ -351,7 +351,7 @@ test('a usable inset panel replaces only the native code tree, never the listing
     await expect(root).toHaveAttribute('data-treeglyph-scheme', 'dark');
     await optionsAppearance.selectOption('light');
     await expect(appearance).toHaveValue('light');
-    await expect.poll(async () => opaqueTone(await surface.evaluate(readSurfacePixel))).toBe('light');
+    await expect.poll(() => surface.evaluate(readSurfacePixel)).toEqual([246, 248, 250, 255]);
     await expect(page.locator('html')).toHaveAttribute('data-color-mode', 'light');
     await page
       .getByLabel('Sidebar placement', { exact: true })
