@@ -1,0 +1,79 @@
+{
+  "mcp": {
+    "servers": {
+      "treeglyph_devtools": {
+        "type": "local",
+        "command": [
+          "git",
+          "-c",
+          "alias.treeglyph-devtools=!node tools/devtools/stdio.mjs",
+          "treeglyph-devtools"
+        ],
+        "disabled": true,
+        "pool": false
+      }
+    }
+  },
+  "policies": [
+    {
+      "action": "tool.use",
+      "resource": "treeglyph_devtools_*:*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "treeglyph_devtools_install_extension:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "treeglyph_devtools_list_extensions:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "treeglyph_devtools_reload_extension:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "treeglyph_devtools_list_pages:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "treeglyph_devtools_new_page:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "treeglyph_devtools_navigate_page:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "treeglyph_devtools_take_snapshot:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "treeglyph_devtools_take_screenshot:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "treeglyph_devtools_click:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "treeglyph_devtools_get_css_styles:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "treeglyph_devtools_list_console_messages:*",
+      "effect": "allow"
+    }
+  ]
+}

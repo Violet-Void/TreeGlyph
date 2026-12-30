@@ -68,3 +68,52 @@ without the original flags. This checks Chromium, not Safari or iOS. See the
 [pinned DevTools tool reference](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/chrome-devtools-mcp-v1.17.0/docs/tool-reference.md#install_extension),
 [CLI guide](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/chrome-devtools-mcp-v1.17.0/docs/cli.md)
 and [Codex project MCP configuration](https://developers.openai.com/codex/mcp/).
+
+## Other harnesses
+
+Use the **same optional install and build** above, from the trusted feature
+worktree. Each route starts the same `stdio.mjs`; none attaches to your normal
+browser or installs the MCP package on startup. The 11 selected tools cover
+extension loading/reloading, navigation, snapshots, screenshots, CSS, clicks
+and console output. These are client tool filters, not an operating-system
+sandbox; existing managed policies and workspace trust still apply.
+
+| Harness | Opt in from the worktree root | Lifetime |
+| --- | --- | --- |
+| Claude Code | `claude --agents "$(node tools/devtools/harness-config.mjs claude)" --agent treeglyph-inspector` | Only this inspector session. The inline agent has an explicit MCP tool list; no global or project `.mcp.json` is written. |
+| Pi | `pi -e "$PWD/tools/devtools/pi.mjs"` | Only this session. The extension registers the native MCP server; only the selected tools are discoverable via tool search/Code Mode. Normal Pi sessions do not load this extension. |
+| OpenCode **v2** | Open this worktree, then use `/mcps` to connect `treeglyph_devtools`. Disconnect there when finished. | The worktree’s server is configured **disabled**. A runtime connect applies to this directory until disconnect/server restart; clients sharing the directory can see that connection. Normal project startup does not launch it. |
+| Antigravity CLI | `bash tools/devtools/antigravity.sh` | Only this CLI session. The launcher adds a temporary workspace containing the 11-tool config, starts `agy` without a shared server, and removes that config on exit. Normal workspaces and user settings are unchanged. |
+
+Use the same `install_extension` → `list_extensions` → inspect → rebuild →
+`reload_extension` sequence as with Codex. In a normal Claude coding session,
+omit `--agent treeglyph-inspector` but keep `--agents ...`; invoke
+`@agent-treeglyph-inspector` only when you need the inspector. Verify the
+worktree’s stdio command in the host if that server name already exists; do not
+use a colliding registration that connects to another browser.
+
+Pi needs its built-in MCP support and
+tool search or Code Mode; a replacement MCP plugin may choose different tools.
+OpenCode keeps its Code Mode default. Its project [tool-use policies](https://opencode.ai/docs/policies/#tools) block unselected inspector tools and leave the selected tools subject to the normal user/agent permission checks; the exceptions do **not** pre-approve any action. Its raw server catalog can include tools the agent may not use.
+
+Antigravity App/IDE users can print the profile instead:
+
+```sh
+node tools/devtools/harness-config.mjs antigravity
+```
+
+Merge **only** the `mcpServers.treeglyph_devtools` entry into the trusted
+worktree’s `.agents/mcp_config.json`; set its `disabled` field to `true` after use.
+The temporary directory added by the CLI contains only that session’s generated
+MCP registration. Follow the normal workspace trust prompt if one appears.
+The explicit App/IDE file-based alternative persists in that worktree, unlike the CLI
+launcher. Don't paste into a global config or commit the machine-specific
+absolute paths. Some standalone `mcp list` commands show only user/global
+servers: use the running workspace session's `/mcp` (OpenCode: `/mcps`). If a
+client lacks native MCP or workspace trust is unavailable, the isolated shell
+CLI above still works without registering anything. No iOS/Safari inspection
+is implied.
+
+Run `npm --prefix tools/devtools test` to check the native profile filters, worktree paths and temporary-config cleanup; these checks don’t need an account. In an account-free Antigravity CLI, ACP initialization succeeds, but `session/new` requires authentication. The launcher and native configuration parser can be tested without signing in; an authenticated workspace tool call is not covered by those checks.
+
+Host references: [Claude inline MCP agents](https://code.claude.com/docs/en/sub-agents#scope-mcp-servers-to-a-subagent), [Pi MCP exposure](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/mcp.md), [OpenCode v2 MCP](https://opencode.ai/docs/mcp-servers/) and [Antigravity workspace discovery](https://antigravity.google/docs/customization-discovery/).
