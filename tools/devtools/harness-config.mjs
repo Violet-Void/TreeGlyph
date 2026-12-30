@@ -47,7 +47,7 @@ export function configFor(harness, node = process.execPath) {
   );
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   if (process.argv.length !== 3)
     throw new Error(
       'Usage: node tools/devtools/harness-config.mjs <claude|pi|antigravity>'

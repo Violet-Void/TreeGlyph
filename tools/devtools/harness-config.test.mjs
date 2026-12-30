@@ -6,6 +6,9 @@ import {
   readFile,
   readdir,
   rm,
+  rmdir,
+  symlink,
+  unlink,
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -13,7 +16,7 @@ import { once } from 'node:events';
 import { setTimeout as pause } from 'node:timers/promises';
 import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { configFor, launcher, serverName, tools } from './harness-config.mjs';
 import registerPi from './pi.mjs';
 
@@ -42,6 +45,36 @@ test('native profiles match the existing 11-tool Codex selection and stdio launc
     assert.equal(entry.command, process.execPath);
     assert.deepEqual(entry.args, [join(here, 'stdio.mjs')]);
     assert.equal(entry.env, undefined);
+  }
+});
+
+test('CLI profiles work through a symlinked worktree and imports stay silent', async (t) => {
+  const scratch = await mkdtemp(join(tmpdir(), 'treeglyph-config-'));
+  const alias = join(scratch, 'worktree alias');
+  await symlink(root, alias, process.platform === 'win32' ? 'junction' : 'dir');
+  t.after(async () => {
+    await unlink(alias);
+    await rmdir(scratch);
+  });
+  const script = join(alias, 'tools', 'devtools', 'harness-config.mjs');
+  const run = (args) =>
+    spawnSync(process.execPath, args, { cwd: scratch, encoding: 'utf8' });
+  for (const harness of ['claude', 'antigravity']) {
+    const result = run([script, harness]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout), configFor(harness));
+  }
+  // An importer may not have an argv[1], or it may use it for an unrelated
+  // argument. Even when it matches the module, we aren't running this CLI.
+  const source = `await import(${JSON.stringify(pathToFileURL(script).href)})`;
+  for (const args of [
+    [],
+    ['missing'],
+    [join(here, 'harness-config.mjs'), 'claude'],
+  ]) {
+    const result = run(['--input-type=module', '-e', source, ...args]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, '');
   }
 });
 
@@ -142,6 +175,7 @@ test('Antigravity gets only its temporary MCP workspace and preserves the child 
 for (const [signal, stubborn, group = false] of [
   ['SIGTERM', false],
   ['SIGINT', false],
+  ['SIGINT', false, true],
   ['SIGQUIT', false],
   ['SIGQUIT', false, true],
   ['SIGTERM', true],
@@ -213,7 +247,7 @@ fs.writeFileSync(ready+'.tmp',JSON.stringify({pid:process.pid,config}));fs.renam
     }
     assert.ok(child, 'fake agy initialized');
     if (group) {
-      // Model Ctrl-\ reaching a foreground job whose stdin is redirected.
+      // Model a terminal signal reaching a foreground job with redirected stdin.
       // Let the fake child record that delivery before resuming the wrapper,
       // so a duplicate forward cannot be hidden by POSIX signal coalescing.
       preview.kill('SIGSTOP');
@@ -222,7 +256,10 @@ fs.writeFileSync(ready+'.tmp',JSON.stringify({pid:process.pid,config}));fs.renam
       preview.kill(signal);
     }
     const [code] = await exited;
-    const expected = signal === 'SIGQUIT' && !group ? 'SIGTERM' : signal;
+    const expected =
+      !group && (signal === 'SIGINT' || signal === 'SIGQUIT')
+        ? 'SIGTERM'
+        : signal;
     assert.equal(
       await readFile(notified, 'utf8'),
       `${expected} true\n`,
