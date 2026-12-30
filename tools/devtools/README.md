@@ -106,6 +106,9 @@ Merge **only** the `mcpServers.treeglyph_devtools` entry into the trusted
 worktree’s `.agents/mcp_config.json`; set its `disabled` field to `true` after use.
 The temporary directory added by the CLI contains only that session’s generated
 MCP registration. Follow the normal workspace trust prompt if one appears.
+The terminal stays with Antigravity, including interactive Ctrl-C. Send `TERM`
+to the launcher PID to end the local CLI; the launcher waits for its exit
+before removing the registration and bounds the wait if the child is stuck.
 The explicit App/IDE file-based alternative persists in that worktree, unlike the CLI
 launcher. Don't paste into a global config or commit the machine-specific
 absolute paths. Some standalone `mcp list` commands show only user/global

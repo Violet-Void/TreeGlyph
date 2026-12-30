@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import {
   mkdtemp,
   mkdir,
@@ -9,6 +9,8 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { once } from 'node:events';
+import { setTimeout as pause } from 'node:timers/promises';
 import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -127,3 +129,81 @@ test('Antigravity gets only its temporary MCP workspace and preserves the child 
   assert.deepEqual(cfg, configFor('antigravity'));
   assert.deepEqual(await readdir(temp), []);
 });
+
+// A harmless stand-in for an interactive agy. It records that the profile was
+// still available during shutdown; never launches an account, MCP or browser.
+for (const [signal, stubborn] of [
+  ['SIGTERM', false],
+  ['SIGINT', false],
+  ['SIGTERM', true],
+]) {
+  test(`wrapper PID ${signal} reaps ${stubborn ? 'unresponsive' : 'cooperative'} agy before cleanup`, {
+    skip: process.platform === 'win32',
+    timeout: 18000,
+  }, async (t) => {
+    const scratch = await mkdtemp(join(tmpdir(), 'treeglyph-agy-signal-'));
+    const bin = join(scratch, 'bin');
+    const temporary = join(scratch, 'tmp');
+    const ready = join(scratch, 'ready');
+    const notified = join(scratch, 'notified');
+    await mkdir(bin);
+    await mkdir(temporary);
+    const fake = `#!/usr/bin/env node
+const fs=require('node:fs'),path=require('node:path');
+const config=path.join(process.argv[4],'.agents/mcp_config.json');
+function stop() { fs.writeFileSync(${JSON.stringify(notified)},String(fs.existsSync(config))); ${stubborn ? '' : 'setTimeout(()=>process.exit(41),40);'} }
+process.on('SIGTERM',stop);process.on('SIGINT',stop);
+// Bounded fallback even if this same test runs on the old, orphaning wrapper.
+setTimeout(()=>process.exit(99),7000);
+const ready=${JSON.stringify(ready)};
+fs.writeFileSync(ready+'.tmp',JSON.stringify({pid:process.pid,config}));fs.renameSync(ready+'.tmp',ready);\n`;
+    await writeFile(join(bin, 'agy'), fake, { mode: 0o700 });
+    const preview = spawn('bash', [join(here, 'antigravity.sh')], {
+      cwd: scratch,
+      env: Object.fromEntries([
+        ['PATH', `${bin}:${dirname(process.execPath)}:/usr/bin:/bin`],
+        ['HOME', scratch],
+        ['TMPDIR', temporary],
+      ]),
+      stdio: 'ignore',
+    });
+    const exited = once(preview, 'exit');
+    let child;
+    t.after(async () => {
+      if (preview.exitCode === null && preview.signalCode === null)
+        preview.kill('SIGTERM');
+      // Let an old orphan exercise its own bounded timeout before removing its fixture.
+      if (child)
+        for (let n = 0; n < 75; n++) {
+          try {
+            process.kill(child.pid, 0);
+          } catch (e) {
+            if (e.code === 'ESRCH') break;
+            throw e;
+          }
+          await pause(100);
+        }
+      await rm(scratch, { recursive: true, force: true });
+    });
+    for (let n = 0; n < 350; n++) {
+      try {
+        child = JSON.parse(await readFile(ready, 'utf8'));
+        break;
+      } catch (e) {
+        if (e.code !== 'ENOENT') throw e;
+      }
+      await pause(20);
+    }
+    assert.ok(child, 'fake agy initialized');
+    preview.kill(signal);
+    const [code] = await exited;
+    assert.equal(
+      await readFile(notified, 'utf8'),
+      'true',
+      'agy received shutdown while config existed'
+    );
+    assert.equal(code, stubborn ? 137 : 41);
+    assert.throws(() => process.kill(child.pid, 0), { code: 'ESRCH' });
+    assert.deepEqual(await readdir(temporary), []);
+  });
+}
