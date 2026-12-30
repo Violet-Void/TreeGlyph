@@ -287,6 +287,7 @@ async function getRepositoryTreeData(
     treeData.tree.map(item => ({
       path: item.path || '',
       type: item.type || 'blob',
+      symlink: item.mode === '120000',
       name: item.path?.split('/').pop() || '',
       url:
         item.url && item.type && item.path

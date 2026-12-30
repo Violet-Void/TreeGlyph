@@ -21,6 +21,9 @@ export type Provider = {
   getIsDirectory: (params: { row: HTMLElement; icon: HTMLElement }) => boolean;
   getIsSubmodule: (params: { row: HTMLElement; icon: HTMLElement }) => boolean;
   getIsSymlink: (params: { row: HTMLElement; icon: HTMLElement }) => boolean;
+  // Only an explicit filename or wildcard association may override this
+  // provider's symlink icon. Built-in filename/extension matches may not.
+  symlinkFileBindingKeys?: ReadonlySet<string>;
   getIsExpanded?: (params: { row: HTMLElement; icon: HTMLElement }) => boolean;
   getIsLightTheme: () => boolean;
   replaceIcon: (oldIcon: HTMLElement, newIcon: HTMLElement) => void;

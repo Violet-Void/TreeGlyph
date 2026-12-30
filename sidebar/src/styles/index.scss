@@ -577,11 +577,19 @@ html {
           }
 
           &:not(:hover) {
-            .context-menu:not(.active),
             .go-to-button,
             .find-in-folder-button {
               display: none;
             }
+          }
+          // Arrow traversal focuses the tree container and marks the active row;
+          // Tab can also focus a row or its menu directly.
+          &:not(:hover, :focus-within, .file-explorer:focus .focused) .context-menu:not(.active) {
+            // Keep the anchor focusable while Primer returns focus on Escape.
+            // Out of flow, it neither takes label space nor intercepts clicks.
+            position: absolute;
+            opacity: 0;
+            pointer-events: none;
           }
         }
       }

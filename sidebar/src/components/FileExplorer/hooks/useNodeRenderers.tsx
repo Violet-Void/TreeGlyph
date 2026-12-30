@@ -71,6 +71,15 @@ export function useRenderMoreActions(methods: VisibleNodesGeneratorMethods) {
   return (node: TreeNode) => renderNodeContextMenu(node, methods)
 }
 
+function isolateMenuKey(event: React.KeyboardEvent, open: boolean) {
+  // While closed the anchor shares ordinary shortcuts with the tree, but its
+  // navigation keys must not also move a row. While open, keep all shortcuts
+  // inside the menu, including while focus is transferring from the anchor.
+  // Never cancel Tab's default or stop Primer's document-level Escape handler.
+  if (event.key !== 'Escape' && (open || ['Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)))
+    event.stopPropagation()
+}
+
 function NodeContextMenu({
   node,
   visibleNodesGeneratorMethods: { toggleExpansion },
@@ -200,6 +209,10 @@ function NodeContextMenu({
       renderAnchor={anchorProps => (
         <button
           {...anchorProps}
+          onKeyDown={event => {
+            anchorProps.onKeyDown?.(event)
+            isolateMenuKey(event, isOpen)
+          }}
           aria-label={`More actions`}
           className={cx('context-menu', anchorProps.className, { active: isOpen })}
         >
@@ -211,7 +224,7 @@ function NodeContextMenu({
       onClose={() => setIsOpen(false)}
       overlayProps={{
         portalContainerName: portalName || undefined,
-        onKeyDown: e => cancelEvent(e),
+        onKeyDown: event => isolateMenuKey(event, true),
       }}
     >
       <ActionList>

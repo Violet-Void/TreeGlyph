@@ -1,3 +1,4 @@
+import type { IconAssociations } from 'material-icon-theme';
 import { Provider } from '../models';
 import { githubBlobPrefix, githubFilePath } from './github-file-path';
 
@@ -147,19 +148,7 @@ export default function github(): Provider {
       if (row.hasAttribute('data-treeglyph-material-filename')) {
         // React retains the IMG when a folder opens or a virtualized row is
         // reused. Clear the handled marker so the current name/state resolves.
-        const observer = new MutationObserver((mutations) => {
-          if (
-            !mutations.some(
-              (mutation) =>
-                mutation.type === 'attributes' &&
-                [
-                  'data-treeglyph-material-filename',
-                  'data-treeglyph-material-expanded',
-                  'data-treeglyph-material-type',
-                ].includes(mutation.attributeName ?? '')
-            )
-          )
-            return;
+        const observer = new MutationObserver(() => {
           row
             .querySelector('img[data-treeglyph-material-icon]')
             ?.removeAttribute('data-treeglyph-icons');
@@ -170,6 +159,7 @@ export default function github(): Provider {
           attributeFilter: [
             'data-treeglyph-material-filename',
             'data-treeglyph-material-expanded',
+            'data-treeglyph-material-symlink',
             'data-treeglyph-material-type',
           ],
         });
@@ -263,7 +253,7 @@ export default function github(): Provider {
 // The same SVG resolver works inside TreeGlyph on GitHub, Gitea, Gitee, or an
 // explicitly enabled enterprise origin. Never apply GitHub-native row behavior
 // to the rest of a custom host.
-export function sidebarProvider(): Provider {
+export function sidebarProvider(fileBindings?: IconAssociations): Provider {
   const provider = github();
   // The sidebar and host are independent surfaces. The sidebar replaces its
   // Material image slots on palette changes, just as on icon-mode changes.
@@ -282,6 +272,12 @@ export function sidebarProvider(): Provider {
     customMappings: undefined,
     transformFileName: (_row, _icon, name) => name,
     getIsLightTheme: readTheme,
+    getIsSymlink: ({ row }) => row.dataset.treeglyphMaterialSymlink === 'true',
+    // Material indexes both *.ext and **.ext under the same extension; use
+    // its generated manifest (not the raw input value) for the winning asset.
+    symlinkFileBindingKeys: new Set(Object.keys(fileBindings ?? {}).map(
+      key => key.toLowerCase().replace(/^\*\*\./, '*.')
+    )),
     filePaths: {
       context: () => null,
       fromRow: githubFilePath,

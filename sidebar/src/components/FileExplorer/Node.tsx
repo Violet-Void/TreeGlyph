@@ -64,6 +64,7 @@ export const Node = React.memo(function Node({
       data-treeglyph-material-filename={materialFileName}
       data-treeglyph-material-type={materialIconEnabled ? node.type : undefined}
       data-treeglyph-material-expanded={materialIconEnabled ? String(expanded) : undefined}
+      data-treeglyph-material-symlink={materialIconEnabled && node.symlink ? 'true' : undefined}
       target={node.type === 'commit' ? '_blank' : undefined}
       rel="noopener noreferrer"
       {...(node.type === 'blob' ? platform.delegateFastRedirectAnchorProps?.({ node }) : null)}
