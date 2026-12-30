@@ -8,20 +8,16 @@ import { readSurfacePixel } from './surface-color';
 const bundle = path.resolve(__dirname, '../dist/chrome-edge');
 const src = 'https://github.com/acme/demo/tree/main';
 const symlinks = ['shortcut.py', 'bound.py', 'alias.d.ts', 'single.ts', 'Caddyfile', 'Makefile'];
-const tree = [
-  'src',
-  'src/components',
-  'src/components/Button.tsx',
-  'sample.py',
-  'sample.toml',
-  ...symlinks,
-].map((name, i) => ({
+const apiTreeEntry = (name: string, i: number) => ({
   path: name,
   mode: i < 2 ? '040000' : symlinks.includes(name) ? '120000' : '100644',
   type: i < 2 ? 'tree' : 'blob',
   sha: (i + 1).toString(16).padStart(40, '0'),
   url: 'https://api.github.com/fixture/' + i,
-}));
+});
+const tree = [
+  'src', 'src/components', 'src/components/Button.tsx', 'sample.py', 'sample.toml', ...symlinks,
+].map(apiTreeEntry);
 // These are the rendered design values, independent of production theme tokens.
 const whitePalettes = [
   { id: 'light-snow', label: 'Snow', surface: [241, 247, 253, 255], card: [251, 253, 255, 255] },
@@ -77,7 +73,13 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
         u.origin === 'https://api.github.com' &&
         u.pathname === '/repos/acme/demo/git/trees/main'
       )
-        return json({ sha: '0'.repeat(40), tree, truncated: false });
+        return json({
+          sha: '0'.repeat(40), truncated: false,
+          // Short names isolate overflow from the hidden controls, while enough
+          // entries make an accidental page scroll remove the menu's anchor.
+          tree: [...tree, ...Array.from({ length: 64 }, (_, i) =>
+            apiTreeEntry('z' + i + '.txt', tree.length + i))],
+        });
       return route.abort();
     });
     const worker =
@@ -174,6 +176,12 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
     await page.getByRole('button', { name: 'main', exact: true }).click();
     await expect(menuButton).toHaveCSS('opacity', '0'); // No permanent toolbar on blur.
     await expect(menuButton).toHaveCSS('pointer-events', 'none');
+    const scrollport = page.locator('#treeglyph-root .file-explorer .files > [tabindex="-1"]');
+    const dimensions = await scrollport.evaluate(el => ({
+      horizontal: el.scrollWidth - el.clientWidth, vertical: el.scrollHeight - el.clientHeight,
+    }));
+    expect(dimensions.vertical).toBeGreaterThan(100);
+    expect.soft(dimensions.horizontal).toBe(0);
     await page.keyboard.press('Alt+k');
     await expect(page.getByRole('textbox', { name: 'Search files' })).toBeFocused();
     await page.keyboard.press('ArrowDown');
@@ -192,6 +200,18 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
     await expect(page.locator(':focus')).toHaveText('Copy permalink');
     await page.keyboard.press('ArrowDown');
     await expect(page.locator(':focus')).toHaveText('Copy link');
+    // Chromium applies default key scrolling asynchronously. Sample across
+    // rendering frames, not immediately after dispatch, to catch that scroll.
+    const settledScrollTop = () => scrollport.evaluate(async el => {
+      for (let i = 0; i < 6; i++) await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      return el.scrollTop;
+    });
+    const beforeMenuKeys = await settledScrollTop();
+    for (const key of ['Space', 'PageDown']) {
+      await page.keyboard.press(key);
+      expect(await settledScrollTop()).toBe(beforeMenuKeys);
+      await expect(page.locator(':focus')).toHaveText('Copy link');
+    }
     // Keep configured sidebar shortcuts outside the open menu's focus trap.
     // They still work after dismissal (exercised below).
     const wrapper = page.locator('#treeglyph-root .treeglyph-side-bar-body-wrapper');
@@ -204,6 +224,11 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
     await expect(folder).toHaveClass(/focused/);
     await page.keyboard.press('Escape');
     await expect(copyLink).toHaveCount(0);
+    await expect(menuButton).toBeFocused();
+    // Space still activates the native trigger button outside the open overlay.
+    await page.keyboard.press('Space');
+    await expect(copyLink).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(menuButton).toBeFocused();
     await expect(page).toHaveURL(before);
     await expect(folder).toHaveAttribute('aria-expanded', 'false');
@@ -284,6 +309,24 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
         await expect(slot).toHaveAttribute('src', base + '/folder-images.svg');
       else await expect(page.locator('#treeglyph-root')).toHaveCount(0);
     }
+
+    // PageUp is vacuous at the first row. From Search, ArrowUp selects the
+    // last file and scrolls it into view, giving its menu room to scroll back.
+    await page.bringToFront(); // Back from the settings tab for real keyboard input and animation frames.
+    await page.keyboard.press('Alt+k');
+    await expect(page.getByRole('textbox', { name: 'Search files' })).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    const deepMenu = scrollport.locator('.node-item.focused').getByRole('button', { name: 'More actions' });
+    await deepMenu.click();
+    await expect(page.locator(':focus')).toHaveText('Copy permalink');
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator(':focus')).toHaveText('Copy link');
+    const scrolledTop = await settledScrollTop();
+    expect(scrolledTop).toBeGreaterThan(0);
+    await page.keyboard.press('PageUp');
+    expect(await settledScrollTop()).toBe(scrolledTop);
+    await expect(deepMenu).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator(':focus')).toHaveText('Copy link');
 
     expect(
       context.serviceWorkers().map((w) => new URL(w.url()).hostname)
