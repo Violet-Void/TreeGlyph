@@ -13,9 +13,10 @@ const tree = [
   'src/components/Button.tsx',
   'sample.py',
   'sample.toml',
+  'shortcut.py',
 ].map((name, i) => ({
   path: name,
-  mode: i < 2 ? '040000' : '100644',
+  mode: i < 2 ? '040000' : name === 'shortcut.py' ? '120000' : '100644',
   type: i < 2 ? 'tree' : 'blob',
   sha: String(i + 1).repeat(40),
   url: 'https://api.github.com/fixture/' + i,
@@ -50,7 +51,13 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
         u.origin === 'https://github.com' &&
         u.pathname === '/acme/demo/tree/main'
       )
-        return route.fulfill({ contentType: 'text/html', body: doc });
+        return route.fulfill({
+          contentType: 'text/html',
+          body: doc.replace('data-color-mode="light"', 'data-color-mode="auto"').replace(
+            '</main>',
+            '<div class="react-directory-filename-column"><svg class="octicon-file"></svg><a href="/acme/demo/blob/main/sample.toml">sample.toml</a></div></main>'
+          ),
+        });
       const json = (data: unknown) =>
         route.fulfill({
           contentType: 'application/json',
@@ -124,6 +131,53 @@ test('one installed TreeGlyph owns native file icons, the compressed sidebar, an
         '.react-directory-filename-column [data-treeglyph-icons-filename="sample.py"]'
       )
     ).toHaveAttribute('data-treeglyph-icons-iconname', 'python.svg');
+    const nativeToml = page.locator('.react-directory-filename-column [data-treeglyph-icons-filename="sample.toml"]');
+    const sidebarToml = page.locator('#treeglyph-root a.node-item[title="sample.toml"] img[data-treeglyph-material-icon]');
+    // The host follows OS appearance; the user's independent sidebar stays dark.
+    for (const [mode, asset] of [['light', 'toml_light.svg'], ['dark', 'toml.svg']] as const) {
+      await page.emulateMedia({ colorScheme: mode });
+      await expect(nativeToml).toHaveAttribute('data-treeglyph-icons-iconname', asset);
+      await expect(sidebarToml).toHaveAttribute('src', base + '/toml.svg');
+    }
+    const symlink = page.locator('#treeglyph-root a.node-item[title="shortcut.py"] img[data-treeglyph-material-icon]');
+    await expect(symlink).toHaveAttribute('src', base + '/folder-symlink.svg');
+    // Without hovering, enter the tree from its search box, then tab from its
+    // selected row onto its own actions button. No row should navigate or open.
+    const menuButton = folder.getByRole('button', { name: 'More actions' });
+    await page.keyboard.press('Alt+k');
+    await expect(page.getByRole('textbox', { name: 'Search files' })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(folder).toHaveClass(/focused/);
+    await expect(menuButton).toHaveCSS('opacity', '1');
+    await page.getByRole('button', { name: 'main', exact: true }).click();
+    await expect(menuButton).toHaveCSS('opacity', '0'); // No permanent toolbar on blur.
+    await expect(menuButton).toHaveCSS('pointer-events', 'none');
+    await page.keyboard.press('Alt+k');
+    await expect(page.getByRole('textbox', { name: 'Search files' })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(menuButton).toHaveCSS('opacity', '1');
+    // Arrow traversal focuses the tree container. Walk the browser's real tab
+    // sequence to the row rather than forcing DOM focus onto the hidden anchor.
+    for (let i = 0; i < 8 && !(await folder.evaluate(el => el === document.activeElement)); i++)
+      await page.keyboard.press('Tab');
+    await expect(folder).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(menuButton).toBeFocused();
+    const before = page.url();
+    await page.keyboard.press('ArrowDown');
+    const copyLink = page.getByText('Copy link', { exact: true });
+    await expect(copyLink).toBeVisible();
+    await expect(page.locator(':focus')).toHaveText('Copy permalink');
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator(':focus')).toHaveText('Copy link');
+    await expect(folder).toHaveClass(/focused/);
+    await page.keyboard.press('Escape');
+    await expect(copyLink).toHaveCount(0);
+    await expect(menuButton).toBeFocused();
+    await expect(page).toHaveURL(before);
+    await expect(folder).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('Shift+Tab');
+    await expect(folder).toBeFocused();
     const chevron = folder.locator('.node-item-disclosure svg');
     await expect(folder).toHaveAttribute('aria-expanded', 'false');
     await expect(chevron).toHaveAttribute('aria-hidden', 'true');

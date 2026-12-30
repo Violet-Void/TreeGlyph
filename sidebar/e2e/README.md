@@ -136,6 +136,6 @@ is a future incident.
 
 ### Built-in TreeGlyph icon coverage
 
-Run the root command `npm run test:e2e -- e2e/treeglyph.spec.ts --workers=1` for the one-install offline Chromium proof. It checks a real native file row, a compressed sidebar folder with a custom association, folder expansion, VSCode fallback and the shared settings page. No companion or account is required.
+Run the root command `npm run test:e2e -- e2e/treeglyph.spec.ts --workers=1` for the one-install offline Chromium proof. It checks a real native file row, a compressed sidebar folder with a custom association, folder expansion, GitHub symlink icons, VSCode fallback and the shared settings page. The same fixture exercises keyboard-only access to the existing More actions menu, arrow navigation without moving the tree selection, Escape dismissal and return to the anchor. No companion or account is required.
 
 The root offline Chromium suite also exercises one settings cog, the inset panel on either side, float exit with and without motion, immediate keyboard/native handoff, and replacement/restoration across a new GitHub code-view shell without hiding nested review controls.

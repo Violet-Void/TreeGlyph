@@ -11,6 +11,9 @@ vi.mock('../icon-list.json', () => ({
   default: {
     file: 'file.svg',
     python: 'python.svg',
+    toml: 'toml.svg',
+    // biome-ignore lint/style/useNamingConvention: the manifest names the light asset toml_light.
+    toml_light: 'toml_light.svg',
     'script-terminal': 'script-terminal.svg',
     'script-terminal-light': 'script-terminal-light.svg',
   },
@@ -26,7 +29,7 @@ function row(id: string, dir: string, name: string) {
   </div>`;
 }
 
-it('repaints only the same live script fallback and honors GitHub’s forced mode over OS appearance', async () => {
+it('repaints changed script and ordinary light assets without touching fixed bindings', async () => {
   const scheme = Object.assign(new EventTarget(), { matches: false });
   vi.stubGlobal('matchMedia', (query: string) => {
     expect(query).toBe('(prefers-color-scheme: light)');
@@ -43,13 +46,20 @@ it('repaints only the same live script fallback and honors GitHub’s forced mod
       <a data-testid="breadcrumbs-repo-link" href="${repo}/tree/main">repo</a>
     </nav>
     ${row('fallback', 'scripts', 'deploy-probe')}
+    ${row('ordinary', 'cfg', 'app.toml')}
+    ${row('rebound', 'cfg', 'rebound.toml')}
     ${row('binding', 'bin', 'explicit-probe')}
     ${row('language', 'scripts', 'code.py')}
     ${row('outside', 'notes', 'deploy-probe')}`;
   const provider = github();
   const paint = vi.spyOn(provider, 'replaceIcon');
-  observePage(provider, 'react', { 'explicit-probe': 'script-terminal' });
+  observePage(provider, 'react', {
+    'explicit-probe': 'script-terminal',
+    'rebound.toml': 'python',
+  });
   const icon = document.querySelector('#fallback svg')!;
+  const ordinary = document.querySelector('#ordinary svg')!;
+  expect(ordinary.getAttribute(iconName)).toBe('toml.svg');
   expect(icon.getAttribute(iconName)).toBe('script-terminal.svg');
   expect(document.querySelector('#binding svg')?.getAttribute(iconName)).toBe(
     'script-terminal.svg'
@@ -70,6 +80,10 @@ it('repaints only the same live script fallback and honors GitHub’s forced mod
 
   pageMode.colorMode = 'light';
   await flush();
+  expect(ordinary.getAttribute(iconName)).toBe('toml_light.svg');
+  expect(document.querySelector('#rebound svg')?.getAttribute(iconName)).toBe(
+    'python.svg'
+  );
   expect(icon.getAttribute(iconName)).toBe('script-terminal-light.svg');
   switchOs(false);
   await flush();
@@ -77,6 +91,7 @@ it('repaints only the same live script fallback and honors GitHub’s forced mod
 
   pageMode.colorMode = 'auto';
   await flush();
+  expect(ordinary.getAttribute(iconName)).toBe('toml.svg');
   expect(icon.getAttribute(iconName)).toBe('script-terminal.svg');
   switchOs(true);
   await flush();
@@ -87,8 +102,11 @@ it('repaints only the same live script fallback and honors GitHub’s forced mod
   await flush();
   expect(paint.mock.calls.map(([target]) => target)).toEqual([
     icon,
+    ordinary,
     icon,
+    ordinary,
     icon,
+    ordinary,
   ]);
   expect(document.querySelector('#binding svg')?.getAttribute(iconName)).toBe(
     'script-terminal.svg'

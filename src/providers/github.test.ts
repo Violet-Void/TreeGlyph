@@ -365,6 +365,25 @@ describe('TreeGlyph sidebar icon slots', () => {
     expect(row.querySelector('button')?.textContent).toBe('Menu');
   });
 
+  it('refreshes a reused Material row when its Git symlink marker changes, without reclassifying native rows', async () => {
+    document.body.innerHTML = '<div id="treeglyph-root"><a class="node-item" data-treeglyph-material-filename="link.py"><img data-treeglyph-material-icon="true"></a></div>';
+    const row = document.querySelector('a')!;
+    const icon = row.querySelector('img')!;
+    const callback = vi.fn();
+    provider.onAdd(row, callback);
+    for (const linked of [true, false]) {
+      icon.setAttribute('data-treeglyph-icons', 'icon');
+      if (linked) row.dataset.treeglyphMaterialSymlink = 'true';
+      else delete row.dataset.treeglyphMaterialSymlink;
+      await Promise.resolve();
+      expect(callback).toHaveBeenCalledOnce();
+      callback.mockClear();
+      expect(icon.hasAttribute('data-treeglyph-icons')).toBe(false);
+      expect(provider.getIsSymlink({ row, icon })).toBe(linked);
+      expect(github().getIsSymlink({ row, icon })).toBe(false);
+    }
+  });
+
   it('reprocesses an icon when TreeGlyph expands the folder', async () => {
     document.body.innerHTML = `
       <a data-treeglyph-material-filename="src" data-treeglyph-material-type="tree"

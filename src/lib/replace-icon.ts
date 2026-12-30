@@ -10,7 +10,7 @@ const iconsListTyped = iconsList as Record<string, string>;
 // background request can fail or arrive after the row moves again.
 const pathIconRequests = new WeakMap<
   HTMLElement,
-  { scriptPath: boolean; iconName: string; scriptTheme?: boolean }
+  { scriptPath: boolean; iconName: string; assetTheme?: boolean }
 >();
 
 export function replaceIconInRow(
@@ -56,15 +56,15 @@ export function replaceIconInRow(
     lastRequest.iconName ===
       iconEl.getAttribute('data-treeglyph-icons-iconname') &&
     iconEl.getAttribute('data-treeglyph-icons-filename') === fileName &&
-    (lastRequest.scriptTheme === undefined ||
-      lastRequest.scriptTheme === provider.getIsLightTheme())
+    (lastRequest.assetTheme === undefined ||
+      lastRequest.assetTheme === provider.getIsLightTheme())
   ) {
     return;
   }
   replaceIcon(iconEl, fileName, itemRow, provider, manifest, scriptPath);
 }
 
-export function refreshScriptPathTheme(
+export function refreshPathTheme(
   provider: Provider,
   manifest: Manifest,
   pathContext: string | null
@@ -74,7 +74,7 @@ export function refreshScriptPathTheme(
   )) {
     const icon = row.querySelector<HTMLElement>(provider.selectors.icon);
     // Include pending Safari fallback requests, not just already-painted SVGs.
-    if (icon && pathIconRequests.get(icon)?.scriptTheme !== undefined) {
+    if (icon && pathIconRequests.get(icon)?.assetTheme !== undefined) {
       replaceIconInRow(row, provider, manifest, pathContext);
     }
   }
@@ -112,11 +112,9 @@ function replaceIcon(
   }
 
   const isLightTheme = provider.getIsLightTheme();
-  const scriptIcon = isLightTheme ? 'script-terminal-light' : 'script-terminal';
-
-  let iconName = customIconName;
-  if (!iconName) {
-    iconName = lookForMatch(
+  const matched =
+    customIconName ??
+    lookForMatch(
       fileName,
       lowerFileName,
       fileExtensions,
@@ -125,44 +123,38 @@ function replaceIcon(
       isSymlink,
       manifest
     );
-  }
-
-  const usesScriptFallback = !iconName && scriptPath;
-  iconName ??= usesScriptFallback ? scriptIcon : 'file';
-
-  if (isLightTheme) {
-    iconName = lookForLightMatch(
-      iconName,
-      fileName,
-      fileExtensions,
-      isDir,
-      manifest
-    );
-  }
-
-  // If the folder is expanded, use the expanded variant of the icon
   const isExpanded =
     isDir && provider.getIsExpanded?.({ row: itemRow, icon: iconEl });
-  if (isExpanded) {
-    const lowerFN = fileName.toLowerCase();
-    const expandedName =
-      manifest.folderNamesExpanded?.[fileName] ??
-      manifest.folderNamesExpanded?.[lowerFN] ??
-      `${iconName}-open`;
-    iconName = expandedName;
-  }
-
-  // An explicit binding may use the very same asset but must not be retinted.
-  const scriptTheme =
-    usesScriptFallback && iconName === scriptIcon ? isLightTheme : undefined;
-
-  // get correct icon name from icon list
-  iconName =
-    iconsListTyped[iconName] ??
-    (isDir ? (isExpanded ? 'folder-open.svg' : 'folder.svg') : 'file.svg');
-
+  const resolveAsset = (light: boolean) => {
+    let name =
+      matched ??
+      (scriptPath
+        ? light
+          ? 'script-terminal-light'
+          : 'script-terminal'
+        : 'file');
+    if (light)
+      name = lookForLightMatch(name, fileName, fileExtensions, isDir, manifest);
+    if (isExpanded) {
+      name =
+        manifest.folderNamesExpanded?.[fileName] ??
+        manifest.folderNamesExpanded?.[lowerFileName] ??
+        `${name}-open`;
+    }
+    return (
+      iconsListTyped[name] ??
+      (isDir ? (isExpanded ? 'folder-open.svg' : 'folder.svg') : 'file.svg')
+    );
+  };
+  const iconName = resolveAsset(isLightTheme);
   if (provider.filePaths) {
-    pathIconRequests.set(iconEl, { scriptPath, iconName, scriptTheme });
+    // Watch only surfaces that change theme in place, and only repaint rows
+    // whose winning association actually selects a different asset.
+    const assetTheme =
+      provider.filePaths.watchTheme && resolveAsset(!isLightTheme) !== iconName
+        ? isLightTheme
+        : undefined;
+    pathIconRequests.set(iconEl, { scriptPath, iconName, assetTheme });
   }
   replaceElementWithIcon(iconEl, iconName, fileName, provider);
 }

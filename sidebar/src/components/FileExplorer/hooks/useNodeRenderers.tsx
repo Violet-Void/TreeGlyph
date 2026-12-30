@@ -71,6 +71,13 @@ export function useRenderMoreActions(methods: VisibleNodesGeneratorMethods) {
   return (node: TreeNode) => renderNodeContextMenu(node, methods)
 }
 
+// The menu owns these keys; they must not also move or open a tree node.
+// Leave Tab and Escape to Primer/browser focus and dismissal handling.
+function stopTreeKeys(event: React.KeyboardEvent) {
+  if (['Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key))
+    event.stopPropagation()
+}
+
 function NodeContextMenu({
   node,
   visibleNodesGeneratorMethods: { toggleExpansion },
@@ -200,6 +207,10 @@ function NodeContextMenu({
       renderAnchor={anchorProps => (
         <button
           {...anchorProps}
+          onKeyDown={event => {
+            anchorProps.onKeyDown?.(event)
+            stopTreeKeys(event)
+          }}
           aria-label={`More actions`}
           className={cx('context-menu', anchorProps.className, { active: isOpen })}
         >
@@ -211,7 +222,7 @@ function NodeContextMenu({
       onClose={() => setIsOpen(false)}
       overlayProps={{
         portalContainerName: portalName || undefined,
-        onKeyDown: e => cancelEvent(e),
+        onKeyDown: stopTreeKeys,
       }}
     >
       <ActionList>

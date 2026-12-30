@@ -147,19 +147,7 @@ export default function github(): Provider {
       if (row.hasAttribute('data-treeglyph-material-filename')) {
         // React retains the IMG when a folder opens or a virtualized row is
         // reused. Clear the handled marker so the current name/state resolves.
-        const observer = new MutationObserver((mutations) => {
-          if (
-            !mutations.some(
-              (mutation) =>
-                mutation.type === 'attributes' &&
-                [
-                  'data-treeglyph-material-filename',
-                  'data-treeglyph-material-expanded',
-                  'data-treeglyph-material-type',
-                ].includes(mutation.attributeName ?? '')
-            )
-          )
-            return;
+        const observer = new MutationObserver(() => {
           row
             .querySelector('img[data-treeglyph-material-icon]')
             ?.removeAttribute('data-treeglyph-icons');
@@ -170,6 +158,7 @@ export default function github(): Provider {
           attributeFilter: [
             'data-treeglyph-material-filename',
             'data-treeglyph-material-expanded',
+            'data-treeglyph-material-symlink',
             'data-treeglyph-material-type',
           ],
         });
@@ -282,6 +271,7 @@ export function sidebarProvider(): Provider {
     customMappings: undefined,
     transformFileName: (_row, _icon, name) => name,
     getIsLightTheme: readTheme,
+    getIsSymlink: ({ row }) => row.dataset.treeglyphMaterialSymlink === 'true',
     filePaths: {
       context: () => null,
       fromRow: githubFilePath,

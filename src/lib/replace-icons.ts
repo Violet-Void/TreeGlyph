@@ -5,7 +5,7 @@ import {
 } from 'material-icon-theme';
 import { Provider } from '../models';
 import {
-  refreshScriptPathTheme,
+  refreshPathTheme,
   replaceIconInRow,
   replayRenderedIcon,
 } from './replace-icon';
@@ -86,7 +86,7 @@ export const observePage = (
     subtree: true,
   });
   gitProvider.filePaths?.watchTheme?.(() =>
-    refreshScriptPathTheme(gitProvider, manifest, pathContext)
+    refreshPathTheme(gitProvider, manifest, pathContext)
   );
 };
 
