@@ -224,7 +224,16 @@ function NodeContextMenu({
       onClose={() => setIsOpen(false)}
       overlayProps={{
         portalContainerName: portalName || undefined,
-        onKeyDown: event => isolateMenuKey(event, true),
+        onKeyDown: event => {
+          isolateMenuKey(event, true)
+          // These keys scroll the parent tree behind the portal, virtualizing
+          // away its anchor. Leave Tab, Escape and normal menu navigation alone.
+          const scrollKey = event.key === 'PageUp' || event.key === 'PageDown' ||
+            (event.key === ' ' && !(event.target instanceof HTMLButtonElement))
+          if (scrollKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
+            event.preventDefault()
+          }
+        },
       }}
     >
       <ActionList>

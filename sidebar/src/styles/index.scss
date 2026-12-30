@@ -586,8 +586,10 @@ html {
           // Tab can also focus a row or its menu directly.
           &:not(:hover, :focus-within, .file-explorer:focus .focused) .context-menu:not(.active) {
             // Keep the anchor focusable while Primer returns focus on Escape.
-            // Out of flow, it neither takes label space nor intercepts clicks.
+            // Pin the hidden button inside its row: the static position of
+            // this out-of-flow flex child can extend the virtual scrollport.
             position: absolute;
+            inset-inline-end: 8px;
             opacity: 0;
             pointer-events: none;
           }
