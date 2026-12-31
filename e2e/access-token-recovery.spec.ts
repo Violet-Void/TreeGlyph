@@ -15,7 +15,7 @@ type Extension = typeof globalThis & { chrome: typeof Browser };
 const accepted = 'test-fixture.v2:enterprise'; // No prefix/length/issuer-format assumption.
 const rejected = 'test-fixture.expired';
 
-async function openRepo(initialToken = '', { discoverBranch = false, extensionDir = bundle } = {}) {
+async function openRepo(initialToken = '', { discoverBranch = false, extensionDir = bundle, treeData = tree } = {}) {
   const pageUrl = discoverBranch ? 'https://github.com/acme/demo/releases' : repoUrl;
   const context = await chromium.launchPersistentContext('', {
     channel: 'chromium', executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
@@ -45,7 +45,7 @@ async function openRepo(initialToken = '', { discoverBranch = false, extensionDi
       if (reply === 'rate') return json(403, { message: 'API rate limit exceeded' }, { 'x-ratelimit-remaining': '0' });
       if (reply === 'forbidden') return json(403, { message: 'Resource not accessible by personal access token' });
       if (header && header !== 'token ' + accepted) return json(401, { message: 'Bad credentials' });
-      return json(200, tree);
+      return json(200, treeData);
     });
     const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
     const configKey = 'platform_github.com';
@@ -285,6 +285,22 @@ test('a replaced token cannot seed a truncated tree with obsolete folder SHAs or
     expect(retiredBlobRequests).toBe(0);
     await expect(panel.locator('.node-item[title="src/new.md"]')).toBeVisible();
   } finally { release.resolve(); await context.close(); }
+});
+
+test('opening an empty folder in a complete repository tree leaves the sidebar usable', async () => {
+  const { context, panel } = await openRepo('', { treeData: { ...tree, tree: [
+    ...tree.tree, { ...tree.tree[0], type: 'tree', path: 'empty', sha: 'd'.repeat(40) },
+  ] } });
+  try {
+    const folder = panel.locator('.node-item[title="empty"]');
+    await folder.click();
+    await expect(folder).toHaveAttribute('aria-expanded', 'true');
+    await folder.click();
+    await expect(folder).toHaveAttribute('aria-expanded', 'false');
+    await expect(panel.locator('.node-item[title="README.md"]')).toBeVisible();
+    await panel.getByRole('button', { name: 'Settings', exact: true }).click();
+    await expect(panel.getByRole('region', { name: 'TreeGlyph settings' })).toBeVisible();
+  } finally { await context.close(); }
 });
 
 test('a later 401 while expanding a deferred folder allows retry with the saved token', async () => {

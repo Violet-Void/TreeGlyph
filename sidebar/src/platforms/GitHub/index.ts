@@ -171,11 +171,12 @@ export const GitHub: Platform = {
     }
   },
   getTreeData(metaData, path = '/', recursive, accessToken, signal) {
+    signal?.throwIfAborted()
     const pullId = URLHelper.isInPullPage()
-    if (pullId) return getPullRequestTreeData(metaData, pullId, accessToken)
+    if (pullId) return getPullRequestTreeData(metaData, pullId, accessToken, undefined, signal)
 
     const commitId = URLHelper.isInCommitPage()
-    if (commitId) return getCommitTreeData(metaData, commitId, accessToken)
+    if (commitId) return getCommitTreeData(metaData, commitId, accessToken, signal)
 
     return getRepositoryTreeData(metaData, path, recursive, accessToken, signal)
   },
@@ -262,7 +263,6 @@ async function getRepositoryTreeData(
   accessToken: string | undefined,
   signal?: AbortSignal,
 ) {
-  signal?.throwIfAborted()
   const sha = path === '/' ? branchName : pathSHAMap.get(path)
   if (!sha) throw new Error(`No sha for path "${path}"`)
   const treeData = await API.getTreeData(userName, repoName, sha, recursive, accessToken)

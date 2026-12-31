@@ -194,10 +194,14 @@ export async function requestCommitTreeData(
   return await request(url, { accessToken }, responseBodyResolvers.asIs)
 }
 
-export async function getPaginatedData<T>(sendRequest: (page: number) => Promise<Response>) {
+export async function getPaginatedData<T>(
+  sendRequest: (page: number) => Promise<Response>,
+  signal?: AbortSignal,
+) {
   const responses: Response[] = []
   let page = 1
   while (true) {
+    signal?.throwIfAborted()
     const response = await sendRequest(page)
     responses.push(response)
 

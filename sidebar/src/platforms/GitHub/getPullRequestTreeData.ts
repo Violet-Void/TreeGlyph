@@ -29,15 +29,17 @@ export async function getPullRequestTreeData(
   pullId: string,
   accessToken?: string,
   shouldSafeGet = checkShouldSafeGet(),
+  signal?: AbortSignal,
 ) {
   const { userName, repoName } = metaData
   const [treeData, commentData] = await Promise.all([
     shouldSafeGet
-      ? safeGetPullRequestTreeData(metaData, pullId, accessToken)
-      : fastGetPullRequestTreeData(metaData, pullId, accessToken),
+      ? safeGetPullRequestTreeData(metaData, pullId, accessToken, signal)
+      : fastGetPullRequestTreeData(metaData, pullId, accessToken, signal),
     API.getPullComments(userName, repoName, pullId, accessToken),
   ])
 
+  signal?.throwIfAborted()
   const [fileChangesPagePath, docs] = await API.getPullPageDocuments(
     userName,
     repoName,
@@ -176,10 +178,11 @@ async function safeGetPullRequestTreeData(
   { userName, repoName }: Pick<MetaData, 'userName' | 'repoName' | 'branchName'>,
   pullId: string,
   accessToken?: string,
+  signal?: AbortSignal,
 ) {
   return (
-    await API.getPaginatedData<GitHubAPI.PullTreeData>(page =>
-      API.requestPullTreeData(
+    await API.getPaginatedData<GitHubAPI.PullTreeData>(
+      page => API.requestPullTreeData(
         userName,
         repoName,
         pullId,
@@ -187,6 +190,7 @@ async function safeGetPullRequestTreeData(
         GITHUB_API_RESPONSE_MAX_SIZE_PER_PAGE,
         accessToken,
       ),
+      signal,
     )
   ).flat()
 }
@@ -195,6 +199,7 @@ async function fastGetPullRequestTreeData(
   { userName, repoName }: Pick<MetaData, 'userName' | 'repoName' | 'branchName'>,
   pullId: string,
   accessToken?: string,
+  signal?: AbortSignal,
 ) {
   const treeData = await API.getPullTreeData(
     userName,
@@ -205,6 +210,7 @@ async function fastGetPullRequestTreeData(
     accessToken,
   )
 
+  signal?.throwIfAborted()
   const count = getPullRequestFilesCount()
   if (count !== null && treeData.length < count) {
     let page = 1
