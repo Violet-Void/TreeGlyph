@@ -37,15 +37,22 @@ The E2E smoke test uses a new temporary profile and synthetic GitHub/API respons
 
 ### Experimental GitHub file column
 
-In the file tree's gear, enable **Use GitHub’s file column (experimental)** to
-fit the open TreeGlyph panel inside GitHub’s existing code-view file column.
-The inset panel follows GitHub’s width and scroll position, without overlaying
-the source, adding another gutter or changing GitHub’s saved pane preference.
-Collapse TreeGlyph to see the original Files pane again. If repository access
-fails, GitHub’s Files stay usable; the TreeGlyph handle opens access settings
-inside the same space. Pages without a visible
-side-by-side code tree (including PRs and mobile drawers) keep your normal
-sidebar placement. The existing right-floating layout remains the default.
+In the file tree's gear, enable **Use GitHub’s file column (experimental)**.
+When GitHub actually reserves a left Files column, the open TreeGlyph tree
+fits inside it. In a pull request’s **Files changed** view with a supported
+split, TreeGlyph shows changed files there: the diff keeps its original width.
+Use **GitHub files** to restore GitHub’s file filter and navigation;
+review actions and the diff stay available. An explicit preference for
+GitHub’s native tree is honored on auto-expand.
+
+On ordinary repository pages without that column, TreeGlyph returns to your
+saved side and pin mode. On review pages without a usable split (including
+Conversation, hidden/native overlays and unrecognized layouts), a handle on
+your saved side opens a temporary drawer; it never reserves another column
+next to status, assignees or diffs. The preference does not overwrite your
+saved placement or GitHub’s pane state. On access failure, native files stay
+available; the TreeGlyph handle opens access settings. The existing
+right-floating layout remains the default with this experiment off.
 
 ## Features and permissions
 

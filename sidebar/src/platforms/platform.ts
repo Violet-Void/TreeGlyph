@@ -1,5 +1,9 @@
 import { VisibleNodesGenerator } from 'utils/VisibleNodesGenerator'
 
+// Only a laid-out, non-overlapping native pane is a dock target. Other PR
+// routes keep review/metadata full width and expose the preferred-side drawer.
+export type NativeColumnMode = 'ordinary' | 'code' | 'review' | 'review-drawer'
+
 export type Platform = {
   shouldActivate?(): boolean
   isEnterprise(): boolean
@@ -29,7 +33,8 @@ export type Platform = {
   // deferral (when false, TreeGlyph does not collapse for the native tree).
   isSideBarCollapsedByNativeFileTree?(deferToNativeFileTree?: boolean | null): boolean
   markNativeCodeTreeParts?(): () => void
-  dockInNativeCodeColumn?(panel: HTMLElement, onDock: (docked: boolean) => void): () => void
+  watchNativeColumn?(panel: HTMLElement, onMode: (mode: NativeColumnMode) => void): () => void
+  focusNativeReviewNavigation?(): void
   shouldExpandAll?(): boolean
   getCurrentPath(branchName: string): string[] | null
   setOAuth(code: string): Promise<string | null>

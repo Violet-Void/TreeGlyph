@@ -62,11 +62,11 @@ export function SidebarSettings() {
           },
         ]}
       />
-      {platform.dockInNativeCodeColumn && (
+      {platform.watchNativeColumn && (
         <SimpleConfigFieldCheckbox field={{
           key: 'useNativeCodeColumn',
           label: 'Use GitHub’s file column (experimental)',
-          tooltip: 'Fit the open panel inside GitHub’s visible file-tree column. Elsewhere, use your normal sidebar placement.',
+          tooltip: 'Reuse GitHub’s left Files pane on code and review pages. Elsewhere, keep your chosen side; reviews without a reserved pane use a drawer.',
         }} />
       )}
       <SimpleConfigFieldCheckbox

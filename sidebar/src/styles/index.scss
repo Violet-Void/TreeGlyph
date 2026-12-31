@@ -118,7 +118,7 @@ html {
 
   z-index: $minimal-z-index;
   position: fixed;
-  top: 124px; // align with GitHub's navbar items
+  top: var(--treeglyph-handle-y, 124px); // saved drag height outside a native slot
   display: inline-flex;
   align-items: center;
   transition: all 0.25s linear;
@@ -170,6 +170,25 @@ html {
     }
   }
 
+  // The host's sticky column establishes a local stacking context. A
+  // viewport-edge handle from that context can be painted under the diff.
+  // Keep the entire pointer target inside its actual native column.
+  html[data-treeglyph-column-docked] ##{$name}-root & {
+    position: absolute;
+    left: calc(var(--treeglyph-column-left) + var(--treeglyph-panel-gap));
+    right: auto;
+    top: clamp(
+      calc(var(--treeglyph-column-top) + var(--treeglyph-panel-gap)),
+      calc(var(--treeglyph-handle-y, 124px) - var(--treeglyph-column-origin-top)),
+      calc(var(--treeglyph-column-top) + var(--treeglyph-column-height) - 40px - var(--treeglyph-panel-gap))
+    );
+    transition: none;
+    &.hidden { visibility: hidden; pointer-events: none; }
+    width: 40px;
+    .#{$name}-toggle-show-button { left: 0; width: 40px; height: 40px; }
+    .#{$name}-toggle-show-button .tentacle { transform: none; }
+  }
+
   .#{$name}-toggle-show-button {
     @include icon-button(transparent, transparent, transparent);
     background: transparent;
@@ -212,6 +231,35 @@ html {
       display: inline-flex;
       align-items: center;
     }
+  }
+}
+
+// The PR sidebar has its own searchable navigation. When the native view
+// is visible, offer a real, in-flow switch instead of covering the search
+// field or asking users to find a tiny handle at the other viewport edge.
+html[data-treeglyph-column-docked='review'] ##{$name}-root:has(.#{$name}-toggle-show-button-wrapper:not(.hidden)) {
+  position: relative;
+  top: auto;
+  left: auto;
+  width: auto;
+  height: 36px;
+  .#{$name}-toggle-show-button-wrapper {
+    top: 0;
+    right: 2px;
+    left: auto;
+    width: auto;
+  }
+  .#{$name}-toggle-show-button {
+    width: auto;
+    height: 30px;
+    padding: 3px 8px;
+    border-radius: 7px;
+    font: inherit;
+    font-size: 12px;
+    color: var(--color-accent-fg);
+    background: var(--color-btn-bg);
+    border: 1px solid var(--color-btn-border);
+    &:focus-visible { outline: 2px solid var(--color-accent-fg); }
   }
 }
 
@@ -341,6 +389,17 @@ html {
           }
         }
 
+        .treeglyph-native-files {
+          font: inherit;
+          font-size: 11px;
+          color: var(--color-accent-fg);
+          background: var(--color-btn-bg);
+          border: 1px solid var(--color-btn-border);
+          border-radius: 7px;
+          padding: 3px 6px;
+          cursor: pointer;
+          &:focus-visible { outline: 2px solid var(--color-accent-fg); }
+        }
         .side-bar-position-controls {
           float: right;
           z-index: 1; // prevent being covered by following elements

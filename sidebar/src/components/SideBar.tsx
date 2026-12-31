@@ -9,6 +9,7 @@ import { Portal } from 'components/Portal'
 import { ToggleShowButton } from 'components/ToggleShowButton'
 import { useConfigs } from 'containers/ConfigsContext'
 import { platform, platformName } from 'platforms'
+import type { NativeColumnMode } from 'platforms/platform'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { IIFC } from 'react-iifc'
 import { Config } from 'utils/config/helper'
@@ -67,7 +68,17 @@ export function SideBar() {
       document.removeEventListener('keydown', clearOnOutsideKeydown, true)
     }
   }, [])
+  const configContext = useConfigs()
+  const panelRef = useRef<HTMLDivElement>(null)
+  const preferColumn = Boolean(configContext.value.useNativeCodeColumn && platform.watchNativeColumn)
+  const [columnMode, setColumnMode] = useState<NativeColumnMode>('ordinary')
+  const docked = preferColumn && (columnMode === 'code' || columnMode === 'review')
+  useLayoutEffect(() => {
+    if (preferColumn && panelRef.current)
+      return platform.watchNativeColumn?.(panelRef.current, setColumnMode)
+  }, [preferColumn])
   const [shouldExpand, setShouldExpand, toggleShowSideBar] = useShouldExpand(
+    preferColumn ? columnMode : 'ordinary',
     onAutoCollapseByNativeTree,
     keyboardNavRef,
     pendingFocusTarget.onChange,
@@ -87,8 +98,6 @@ export function SideBar() {
     dismissSettings,
   )
 
-  const configContext = useConfigs()
-
   const blockLeaveRef = useRef(false)
   const { sidebarToggleMode, shortcut } = configContext.value
   const onResizeStateChange = useCallback((state: ResizeState) => {
@@ -100,16 +109,17 @@ export function SideBar() {
     [pendingFocusTarget],
   )
 
-  const panelRef = useRef<HTMLDivElement>(null)
   const collapsed = Boolean(error || !shouldExpand)
-  const preferColumn = Boolean(configContext.value.useNativeCodeColumn && platform.dockInNativeCodeColumn)
-  const [docked, setDocked] = useState(false)
   const state = useLoadedContext(SideBarStateContext).value
   const authUnavailable = state === 'error-due-to-auth'
   const [recoveryOpen, setRecoveryOpen] = useState(false)
+  const requestedFocus = useRef<'access' | 'review' | null>(null)
   const showRecovery = preferColumn && docked && authUnavailable && recoveryOpen
   useEffect(() => {
-    if (!authUnavailable || collapsed) setRecoveryOpen(false)
+    if (!authUnavailable || collapsed) {
+      setRecoveryOpen(false)
+      if (requestedFocus.current === 'access') requestedFocus.current = null
+    }
   }, [authUnavailable, collapsed])
   useLayoutEffect(() => {
     // During float exit the panel is still painted, but must immediately
@@ -117,14 +127,6 @@ export function SideBar() {
     if (panelRef.current) panelRef.current.inert = collapsed
     if (!collapsed && !preferColumn) return platform.markNativeCodeTreeParts?.()
   }, [collapsed, preferColumn])
-  // Preserve the host allocation even during loading and auth failure. A
-  // failed tree hands navigation back until the user explicitly opens recovery.
-  const readyForColumn = preferColumn && !collapsed
-  useLayoutEffect(() => {
-    if (readyForColumn && panelRef.current)
-      return platform.dockInNativeCodeColumn?.(panelRef.current, setDocked)
-  }, [readyForColumn])
-
   const gearRef = useRef<HTMLButtonElement>(null)
   const treeRef = useRef<HTMLDivElement>(null)
   const toggleSettings = useCallback(() => setShowSettings(open => !open), [])
@@ -138,20 +140,49 @@ export function SideBar() {
     if (treeRef.current) treeRef.current.inert = showSettings
   }, [showSettings])
 
+  // The return switch disappears and recovery may open from an inert,
+  // remembered collapse. Move focus only after an *explicit* open and only
+  // once the requested destination is actually interactive.
+  useLayoutEffect(() => {
+    if (!requestedFocus.current || collapsed) return
+    const selector = requestedFocus.current === 'access'
+      ? showSettings && '#treeglyph-sidebar-settings [aria-label="Close settings"]'
+      : docked && columnMode === 'review' && state === 'tree-rendered' && '.treeglyph-native-files'
+    const target = selector && panelRef.current?.querySelector<HTMLButtonElement>(selector)
+    if (target) {
+      target.focus({ preventScroll: true })
+      if (document.activeElement === target) requestedFocus.current = null
+    }
+  }, [showSettings, collapsed, showRecovery, docked, columnMode, state])
+
+  const returnToNative = useRef(false)
+  useEffect(() => {
+    if (!returnToNative.current || !collapsed) return
+    returnToNative.current = false
+    platform.focusNativeReviewNavigation?.()
+  }, [collapsed])
+
   const placement = configContext.value.sidebarPlacement
+  const reviewDrawer = preferColumn && columnMode === 'review-drawer'
 
   return (
     <Theme>
       <ToggleShowButtonWrapper
-        shouldExpand={shouldExpand && (!docked || state === 'tree-rendered' || showRecovery)}
+        shouldExpand={shouldExpand && (!docked || !authUnavailable || showRecovery)}
+        nativeReview={docked && columnMode === 'review'}
+        reviewDrawer={reviewDrawer}
         setShouldExpand={setShouldExpand}
         recovery={preferColumn && authUnavailable}
         toggleShowSideBar={() => {
           if (preferColumn && authUnavailable && (!shouldExpand || (docked && !recoveryOpen))) {
+            requestedFocus.current = 'access'
             setRecoveryOpen(true)
             setShowSettings(true)
             setShouldExpand(true)
-          } else toggleShowSideBar()
+          } else {
+            requestedFocus.current = !shouldExpand && columnMode === 'review' ? 'review' : null
+            toggleShowSideBar()
+          }
         }}
         showCollapseHint={showCollapseHint}
         dismissCollapseHint={() => setShowCollapseHint(false)}
@@ -180,14 +211,23 @@ export function SideBar() {
                 <div ref={treeRef} className={'treeglyph-side-bar-content'}>
                   <div className={'header'}>
                     <div className={'side-bar-position-controls'}>
-                      {(docked || sidebarToggleMode === 'persistent') && (
+                      {docked && columnMode === 'review' ? (
+                        <button className="treeglyph-native-files" type="button" aria-label="Show GitHub file tree"
+                          title="Show GitHub's file filter and navigation"
+                          onClick={() => {
+                            returnToNative.current = true
+                            setShouldExpand(false)
+                          }}>
+                          GitHub files
+                        </button>
+                      ) : (docked || reviewDrawer || sidebarToggleMode === 'persistent') && (
                         <RoundIconButton
                           icon={CollapsePanelIcon}
                           aria-label={formatWithShortcut('Collapse sidebar', shortcut)}
                           onClick={toggleShowSideBar}
                         />
                       )}
-                      {!docked && platformName !== 'Gitee' && (
+                      {!docked && !reviewDrawer && platformName !== 'Gitee' && (
                         <RoundIconButton
                           icon={PinIcon}
                           aria-label={'Toggle sidebar dock mode between float and persistent'}
@@ -248,6 +288,8 @@ function ToggleShowButtonWrapper({
   setShouldExpand,
   toggleShowSideBar,
   recovery,
+  nativeReview,
+  reviewDrawer,
   showCollapseHint,
   dismissCollapseHint,
 }: {
@@ -255,6 +297,8 @@ function ToggleShowButtonWrapper({
   setShouldExpand: React.Dispatch<React.SetStateAction<boolean>>
   toggleShowSideBar: () => void
   recovery: boolean
+  nativeReview: boolean
+  reviewDrawer: boolean
   showCollapseHint: boolean
   dismissCollapseHint: () => void
 }) {
@@ -264,8 +308,9 @@ function ToggleShowButtonWrapper({
     <Portal into={logoContainerElement}>
       <ToggleShowButton
         hidden={shouldExpand}
-        label={recovery ? 'Open TreeGlyph access settings' : undefined}
-        onHover={sidebarToggleMode === 'float' ? () => setShouldExpand(true) : undefined}
+        label={recovery ? 'Open TreeGlyph access settings' : nativeReview ? 'Open TreeGlyph file tree' : undefined}
+        nativeReview={nativeReview}
+        onHover={sidebarToggleMode === 'float' && !nativeReview && !reviewDrawer ? () => setShouldExpand(true) : undefined}
         onClick={toggleShowSideBar}
       >
         {showCollapseHint && !shouldExpand && (
@@ -390,6 +435,7 @@ function useGetDerivedExpansion() {
 }
 
 function useUpdateBodyIndentAfterRedirect(
+  enabled: boolean,
   update: (shouldExpand: boolean) => void,
   onAutoCollapseByNativeTree?: () => void,
   keyboardNavRef?: React.MutableRefObject<boolean>,
@@ -403,6 +449,10 @@ function useUpdateBodyIndentAfterRedirect(
     deferToNativeFileTree,
   } = useConfigs().value
   const updateForCurrentLocation = useCallback(() => {
+    if (!enabled) {
+      DOMHelper.setBodyIndent(false)
+      return
+    }
     // check and update expand state if pinned and auto-expand checked
     if (sidebarToggleMode === 'persistent') {
       let shouldExpand = getDerivedExpansion({
@@ -449,6 +499,7 @@ function useUpdateBodyIndentAfterRedirect(
       }
     }
   }, [
+    enabled,
     update,
     sidebarToggleMode,
     intelligentToggle,
@@ -469,12 +520,12 @@ function useUpdateBodyIndentAfterRedirect(
 }
 
 // Save expand state on toggle if auto expand is off
-function useSaveExpandStateOnToggle(shouldExpand: boolean) {
+function useSaveExpandStateOnToggle(shouldExpand: boolean, enabled: boolean) {
   const configContext = useConfigs()
   const { intelligentToggle } = configContext.value
   useEffect(() => {
-    if (intelligentToggle !== null) configContext.onChange({ intelligentToggle: shouldExpand })
-  }, [shouldExpand, intelligentToggle]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (enabled && intelligentToggle !== null) configContext.onChange({ intelligentToggle: shouldExpand })
+  }, [shouldExpand, intelligentToggle, enabled]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 function useCollapseOnNoPermissionWhenTokenHasBeenSet(
@@ -493,6 +544,7 @@ function useCollapseOnNoPermissionWhenTokenHasBeenSet(
 }
 
 function useShouldExpand(
+  columnMode: NativeColumnMode,
   onAutoCollapseByNativeTree?: () => void,
   keyboardNavRef?: React.MutableRefObject<boolean>,
   setPendingFocusTarget?: (target: FocusTarget) => void,
@@ -504,17 +556,37 @@ function useShouldExpand(
   // file tree). Start expanded anyway so focus can stay in the tree; the user
   // is mid-keyboard-navigation. keyboardNavRef survives the remount because it
   // is a module singleton (see SidebarContext).
-  const [shouldExpand, setShouldExpand] = useState(() =>
+  const [normalOpen, setNormalOpen] = useState(() =>
     keyboardNavRef?.current ? true : getDerivedExpansion(),
   )
+  // Review pages have their own transient presentation. Never rewrite a
+  // user's ordinary pin, saved side, or remembered expansion to open the
+  // native view or reveal a drawer next to a full-width conversation/diff.
+  const { sidebarToggleMode, intelligentToggle, deferToNativeFileTree } = useConfigs().value
+  const review = columnMode === 'review' || columnMode === 'review-drawer'
+  const context = review ? columnMode + location.pathname : ''
+  const autoReview = columnMode === 'review' && sidebarToggleMode === 'persistent' &&
+    (intelligentToggle ?? deferToNativeFileTree !== true)
+  const [override, setOverride] = useState<boolean | null>(null)
+  useLayoutEffect(() => setOverride(null), [context])
+  const reviewOpen = override ?? autoReview
+  const shouldExpand = review ? reviewOpen : normalOpen
+  const setShouldExpand = useCallback<React.Dispatch<React.SetStateAction<boolean>>>(value => {
+    if (review) {
+      setOverride(previous => typeof value === 'function' ? value(previous ?? autoReview) : value)
+    } else {
+      setNormalOpen(value)
+    }
+  }, [review, autoReview])
   const toggleShowSideBar = useCallback(() => setShouldExpand(show => !show), [setShouldExpand])
 
   const $shouldExpand = error ? false : shouldExpand
 
-  useSaveExpandStateOnToggle($shouldExpand)
-  useUpdateBodyIndentOnStateUpdate($shouldExpand)
+  useSaveExpandStateOnToggle(error ? false : normalOpen, !review)
+  useUpdateBodyIndentOnStateUpdate($shouldExpand && !review)
   useUpdateBodyIndentAfterRedirect(
-    setShouldExpand,
+    !review,
+    setNormalOpen,
     onAutoCollapseByNativeTree,
     keyboardNavRef,
     setPendingFocusTarget,

@@ -1,5 +1,6 @@
 import { raiseError } from 'analytics'
 import { Clippy, ClippyClassName } from 'components/Clippy'
+import type { NativeColumnMode } from 'platforms/platform'
 import React from 'react'
 import * as s from 'superstruct'
 import { $, make$ } from 'utils/$'
@@ -517,27 +518,72 @@ export function getPRDiffTotalStat() {
   }
 }
 
+// A PR Files pane and a repository code pane have different contracts. Only
+// use the concrete, scoped split that GitHub has actually laid out. In
+// particular, neither a PR assignee sidebar nor a mobile overlay is a dock.
+function nativeColumnTarget(isPR: boolean) {
+  if (isPR) {
+    if (!URLHelper.isInPullFilesPage()) return null
+    const tree = document.querySelector<HTMLElement>(prTree)
+    const column = tree?.closest<HTMLElement>('[data-target~="diff-layout.sidebarContainer"]')
+    const split = column?.parentElement
+    const content = split?.querySelector<HTMLElement>(':scope > [data-target~="diff-layout.mainContainer"]')
+    if (!tree || !column || !content || !split?.matches('[data-target~="diff-layout.layoutContainer"]') ||
+      split.closest('diff-layout') !== tree.closest('diff-layout') || !tree.closest('diff-layout')) return null
+    // GitHub's file filter and navigation are one child of the sidebar.
+    // Replace only that child; toolbar, review actions and diff stay intact.
+    let source = tree
+    while (source.parentElement && source.parentElement !== column) source = source.parentElement
+    if (source.parentElement !== column || Array.from(column.children).some(child =>
+      child !== source && child.id !== 'treeglyph-root')) return null
+    return { tree, source, column, content, slot: column }
+  }
+  const route = location.pathname.split('/')[3]
+  if (route && route !== 'tree' && route !== 'blob') return null
+  const tree = document.getElementById('repos-file-tree')
+  const column = document.getElementById('repos-file-tree-sidebar')
+  const content = document.getElementById('repos-split-pane-content')
+  const shell = column?.closest('react-app')
+  if (!tree || !column || !content || !column.contains(tree) || !column.parentElement?.contains(content) ||
+    !shell?.matches(codeShell) || content.closest('react-app') !== shell || tree.closest('react-app') !== shell ||
+    tree.closest(prTree)) return null
+  return { tree, source: tree, column, content, slot: tree }
+}
+
+export function focusNativeReviewNavigation() {
+  const target = nativeColumnTarget(true)
+  if (!target) return
+  const filter = target.source.querySelector<HTMLElement>('[data-target~="diff-layout.fileTreePathFilter"], input:not([disabled])')
+  const firstFile = target.tree.querySelector<HTMLElement>('[role="treeitem"][tabindex="0"], a[href], button:not([disabled])')
+  const control = filter?.getClientRects().length ? filter : firstFile
+  control?.focus({ preventScroll: true })
+}
+
 // GitHub owns both panes, their state and their splitter. Move ONLY our own
 // mount next to the native tree so normal forward/reverse Tab order follows
 // the replacement. Never move GitHub's DOM or click its controls.
-export function dockInNativeCodeColumn(panel: HTMLElement, onDock: (docked: boolean) => void) {
+export function watchNativeColumn(panel: HTMLElement, onMode: (mode: NativeColumnMode) => void) {
   const page = document.documentElement
   const root = panel.closest<HTMLElement>('#treeglyph-root')
-  if (!root || !root.parentElement) return () => {}
+  if (!root?.parentElement) return () => {}
   const mount = root
   const home = root.parentElement
-  const nextAtHome = root.nextSibling
+  const nextAtHome = mount.nextSibling
   const sourceAttr = 'data-treeglyph-column-source'
   const panelAttr = 'data-treeglyph-column-panel'
   const pageAttr = 'data-treeglyph-column-docked'
   let source: HTMLElement | null = null
   let observed: (HTMLElement | null)[] = []
+  let mode: NativeColumnMode = 'ordinary'
   let frame = 0
 
+  function select(next: NativeColumnMode) {
+    if (mode === next) return
+    mode = next
+    onMode(next)
+  }
   function place(parent: HTMLElement, before: ChildNode | null) {
     if (before === mount || (mount.parentElement === parent && mount.nextSibling === before)) return
-    // moveBefore preserves focused descendants. Preserve focus explicitly
-    // when an older engine or a replacement body requires ordinary insertion.
     const destination = parent as HTMLElement & { moveBefore?: (node: Node, child: Node | null) => void }
     if (mount.isConnected && parent.isConnected && destination.moveBefore) {
       destination.moveBefore(mount, before)
@@ -548,73 +594,70 @@ export function dockInNativeCodeColumn(panel: HTMLElement, onDock: (docked: bool
         focused.focus({ preventScroll: true })
     }
   }
-  function release() {
-    if (!source) return
-    source.removeAttribute(sourceAttr)
-    source = null
-    panel.removeAttribute(panelAttr)
-    page.removeAttribute(pageAttr)
-    for (const key of ['left', 'top', 'width', 'height'])
-      panel.style.removeProperty('--treeglyph-column-' + key)
-    const parent = home.isConnected ? home : document.body
-    if (parent) place(parent, nextAtHome?.parentNode === parent ? nextAtHome : null)
-    onDock(false)
+  function release(fallback: NativeColumnMode) {
+    if (source) {
+      source.removeAttribute(sourceAttr)
+      source = null
+      panel.removeAttribute(panelAttr)
+      page.removeAttribute(pageAttr)
+      for (const key of ['left', 'top', 'width', 'height', 'origin-top'])
+        mount.style.removeProperty('--treeglyph-column-' + key)
+      const parent = home.isConnected ? home : document.body
+      if (parent) place(parent, nextAtHome?.parentNode === parent ? nextAtHome : null)
+    }
+    select(fallback)
   }
   function update() {
     frame = 0
-    const tree = document.getElementById('repos-file-tree')
-    const column = document.getElementById('repos-file-tree-sidebar')
-    const content = document.getElementById('repos-split-pane-content')
-    const elements = [tree, column, content, document.body]
-    if (elements.some((el, i) => observed[i] !== el)) {
+    const isPR = !!URLHelper.isInPullPage()
+    const fallback = isPR ? 'review-drawer' : 'ordinary'
+    const target = nativeColumnTarget(isPR)
+    const elements = target ? [target.tree, target.source, target.column, target.content, mount, document.body] : [document.body]
+    if (elements.length !== observed.length || elements.some((el, i) => observed[i] !== el)) {
       observed = elements
       resize.disconnect()
       for (const el of observed) if (el) resize.observe(el)
     }
-    const route = location.pathname.split('/')[3]
-    const shell = column?.closest('react-app')
-    if ((route && route !== 'tree' && route !== 'blob') || !tree || !column || !content ||
-      !column.contains(tree) || !column.parentElement?.contains(content) ||
-      !shell?.matches(codeShell) || content.closest('react-app') !== shell || tree.closest('react-app') !== shell ||
-      tree.closest(prTree) ||
-      tree.closest('[hidden],[inert],[aria-hidden="true"]') || getComputedStyle(tree).visibility !== 'visible')
-      return release()
+    if (!target) return release(fallback)
+    const { tree, column, content, slot } = target
+    if (tree.closest('[hidden],[inert],[aria-hidden="true"]') || getComputedStyle(target.source).visibility !== 'visible' ||
+      !tree.getBoundingClientRect().height) return release(fallback)
     const c = column.getBoundingClientRect()
     const code = content.getBoundingClientRect()
-    const rect = tree.getBoundingClientRect()
-    // A mobile slide-over may have real dimensions but reserves no column.
-    if (!c.width || !code.width || !(c.right <= code.left + 1 || code.right <= c.left + 1))
-      return release()
+    const rect = slot.getBoundingClientRect()
+    // Stacked or overlapping panes do not reserve a side column.
+    if (!c.width || !code.width || c.right > code.left + 1 ||
+      Math.min(c.bottom, code.bottom) <= Math.max(c.top, code.top)) return release(fallback)
     const left = Math.max(0, c.left, rect.left)
     const right = Math.min(page.clientWidth, c.right, rect.right)
     const top = Math.max(0, c.top, rect.top)
     const bottom = Math.min(page.clientHeight, c.bottom, rect.bottom)
-    if (!rect.height || right <= left || bottom <= top) return release()
-    if (source !== tree) {
+    if (right <= left || bottom <= top) return release(fallback)
+    if (source !== target.source) {
       source?.removeAttribute(sourceAttr)
-      source = tree
-      onDock(true)
+      source = target.source
     }
-    // GitHub may remove unknown attributes during a same-node reconciliation.
-    // Reassert only missing attributes: observing our own writes must settle.
     if (!source.hasAttribute(sourceAttr)) source.setAttribute(sourceAttr, '')
-    if (!page.hasAttribute(pageAttr)) page.setAttribute(pageAttr, '')
+    const kind = isPR ? 'review' : 'code'
+    if (page.getAttribute(pageAttr) !== kind) page.setAttribute(pageAttr, kind)
     if (!panel.hasAttribute(panelAttr)) panel.setAttribute(panelAttr, '')
-    if (tree.parentElement) place(tree.parentElement, tree.nextSibling)
+    // In native PR view our return switch sits ABOVE the native filter,
+    // not over a GitHub control. Code-view entry stays before the splitter.
+    if (source.parentElement) place(source.parentElement, isPR ? source : source.nextSibling)
     const origin = mount.getBoundingClientRect()
-    const bounds = [left - origin.left, top - origin.top, right - left, bottom - top]
-    ;['left', 'top', 'width', 'height'].forEach((key, index) => {
+    const bounds = [left - origin.left, top - origin.top, right - left, bottom - top, origin.top]
+    ;['left', 'top', 'width', 'height', 'origin-top'].forEach((key, index) => {
       const property = '--treeglyph-column-' + key
       const value = bounds[index] + 'px'
-      if (panel.style.getPropertyValue(property) !== value) panel.style.setProperty(property, value)
+      if (mount.style.getPropertyValue(property) !== value) mount.style.setProperty(property, value)
     })
+    select(kind)
   }
   function schedule() {
     if (!frame) frame = requestAnimationFrame(update)
   }
   const resize = new ResizeObserver(schedule)
   const mutations = new MutationObserver(records => {
-    // Widget changes (virtualized rows, our own coordinates) are irrelevant.
     if (records.some(record => !mount.contains(record.target) || record.attributeName === panelAttr)) schedule()
   })
   mutations.observe(document, { subtree: true, childList: true, attributes: true,
@@ -622,6 +665,7 @@ export function dockInNativeCodeColumn(panel: HTMLElement, onDock: (docked: bool
   window.addEventListener('resize', schedule)
   document.addEventListener('scroll', schedule, { capture: true, passive: true })
   document.addEventListener('turbo:load', schedule)
+  document.addEventListener('pjax:end', schedule)
   window.addEventListener('popstate', schedule)
   update()
   return () => {
@@ -630,8 +674,9 @@ export function dockInNativeCodeColumn(panel: HTMLElement, onDock: (docked: bool
     window.removeEventListener('resize', schedule)
     document.removeEventListener('scroll', schedule, true)
     document.removeEventListener('turbo:load', schedule)
+    document.removeEventListener('pjax:end', schedule)
     window.removeEventListener('popstate', schedule)
     cancelAnimationFrame(frame)
-    release()
+    release('ordinary')
   }
 }
