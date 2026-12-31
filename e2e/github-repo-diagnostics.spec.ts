@@ -36,11 +36,11 @@ test('only report missing repository identity after the URL fallback also fails'
       if (event.type === 'warning' && event.args[0]?.value === '[TreeGlyph]')
         warnings.push(String(event.args[1]?.value));
     });
-    const message = 'Cannot resolve meta from DOM';
+    const message = 'Cannot resolve repository metadata from DOM or URL';
     // Negative control: detected repo markup, but neither a DOM identity
     // nor a usable repo name in the path. Do not lose the diagnostic.
     await page.goto('https://github.com/acme');
-    await expect.poll(() => warnings.includes(message)).toBe(true);
+    await expect.poll(() => warnings).toContain(message);
     warnings.length = 0;
     await page.goto('https://github.com/acme/demo/releases?treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=true');
     await expect(page.locator('#treeglyph-root a.node-item[title="README.md"]')).toBeVisible();

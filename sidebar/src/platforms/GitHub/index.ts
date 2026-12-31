@@ -126,7 +126,7 @@ export const GitHub: Platform = {
     const repoName: MetaData['repoName'] | undefined = metaFromDOM.repoName || metaFromURL.repoName
     if (!userName || !repoName) {
       // Anonymous code/release views can supply a valid identity only in the URL.
-      raiseError(new Error('Cannot resolve meta from DOM'))
+      raiseError(new Error('Cannot resolve repository metadata from DOM or URL'))
       return null
     }
 
