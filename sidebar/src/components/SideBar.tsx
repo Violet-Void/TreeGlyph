@@ -32,6 +32,8 @@ import { SettingsBarContent } from './settings/SettingsBar'
 import { keyboardNavRef, SidebarContext } from './SidebarContext'
 import { SideBarResizeHandler } from './SideBarResizeHandler'
 
+const settingsCloseSelector = '#treeglyph-sidebar-settings [aria-label="Close settings"]'
+
 export function SideBar() {
   usePJAXAPI()
   platform.usePlatformHooks?.()
@@ -94,15 +96,7 @@ export function SideBar() {
     if (shouldExpand && (docked || reviewDrawer)) requestedFocus.current = 'reveal'
     toggleShowSideBar()
   }, [shouldExpand, docked, reviewDrawer, toggleShowSideBar])
-  const dismissSettings = useCallback(() => setShowSettings(false), [])
   useFocusSidebarOnExpand(shouldExpand)
-  useShowSidebarKeyboard(
-    shouldExpand,
-    setShouldExpand,
-    toggleFromPanel,
-    pendingFocusTarget.onChange,
-    dismissSettings,
-  )
 
   const blockLeaveRef = useRef(false)
   const { sidebarToggleMode, shortcut } = configContext.value
@@ -120,7 +114,35 @@ export function SideBar() {
   const authUnavailable = state === 'error-due-to-auth'
   const [recoveryOpen, setRecoveryOpen] = useState(false)
   const closeTreeRef = useRef<HTMLButtonElement>(null)
-  const showRecovery = preferColumn && docked && authUnavailable && recoveryOpen
+  const canRecover = preferColumn && authUnavailable
+  const showRecovery = docked && canRecover && recoveryOpen
+  // A remembered expansion does not mean the panel is visible: on failure
+  // the native tree stays in charge until the user explicitly opens recovery.
+  const expandedForToggle = shouldExpand && (!docked || !authUnavailable || showRecovery)
+  const openAccessSettings = useCallback(() => {
+    if (expandedForToggle && showSettings) {
+      // The search shortcut can be pressed on the host while recovery is
+      // already open. No render is pending to carry focus into it this time.
+      if (!document.activeElement?.closest('#treeglyph-sidebar-settings'))
+        panelRef.current?.querySelector<HTMLButtonElement>(settingsCloseSelector)?.focus({ preventScroll: true })
+      return
+    }
+    requestedFocus.current = 'panel'
+    setRecoveryOpen(true)
+    setShowSettings(true)
+    setShouldExpand(true)
+  }, [expandedForToggle, showSettings, setShouldExpand])
+  const setFocusTarget = pendingFocusTarget.onChange
+  const openFromShortcut = useCallback((target: 'files' | 'search') => {
+    if (canRecover) {
+      openAccessSettings()
+      return
+    }
+    setShowSettings(false)
+    if (!expandedForToggle) setShouldExpand(true)
+    setFocusTarget(target)
+  }, [canRecover, expandedForToggle, openAccessSettings, setShouldExpand, setFocusTarget])
+  useShowSidebarKeyboard(expandedForToggle, toggleFromPanel, openFromShortcut)
   useEffect(() => {
     if (!authUnavailable || collapsed) setRecoveryOpen(false)
   }, [authUnavailable, collapsed])
@@ -160,7 +182,7 @@ export function SideBar() {
     } else if (!collapsed && request === 'panel' && showSettings) {
       // A collapsed drawer can retain its settings page. The underlying tree
       // controls stay inert until the user actually leaves settings.
-      target = panelRef.current?.querySelector('#treeglyph-sidebar-settings [aria-label="Close settings"]')
+      target = panelRef.current?.querySelector(settingsCloseSelector)
     } else if (!collapsed && request === 'panel' && (!docked || state === 'tree-rendered')) {
       target = closeTreeRef.current
     }
@@ -182,17 +204,14 @@ export function SideBar() {
   return (
     <Theme>
       <ToggleShowButtonWrapper
-        shouldExpand={shouldExpand && (!docked || !authUnavailable || showRecovery)}
+        shouldExpand={expandedForToggle}
         nativeSwitch={docked}
         reviewDrawer={reviewDrawer}
         setShouldExpand={setShouldExpand}
-        recovery={preferColumn && authUnavailable}
+        recovery={canRecover}
         toggleShowSideBar={() => {
-          if (preferColumn && authUnavailable && (!shouldExpand || (docked && !recoveryOpen))) {
-            requestedFocus.current = 'panel'
-            setRecoveryOpen(true)
-            setShowSettings(true)
-            setShouldExpand(true)
+          if (canRecover && !expandedForToggle) {
+            openAccessSettings()
           } else {
             requestedFocus.current = !shouldExpand && (docked || reviewDrawer) ? 'panel' : null
             toggleShowSideBar()
@@ -319,13 +338,14 @@ function ToggleShowButtonWrapper({
 }) {
   const logoContainerElement = useLogoContainerElement()
   const { sidebarToggleMode, sidebarPlacement } = useConfigs().value
+  const opensOnHover = sidebarToggleMode === 'float' && !nativeSwitch && !reviewDrawer
   return (
     <Portal into={logoContainerElement}>
       <ToggleShowButton
         hidden={shouldExpand}
-        label={recovery ? 'Open TreeGlyph access settings' : nativeSwitch ? 'Open TreeGlyph file tree' : undefined}
+        label={recovery && !opensOnHover ? 'Open TreeGlyph access settings' : nativeSwitch ? 'Open TreeGlyph file tree' : undefined}
         nativeSwitch={nativeSwitch}
-        onHover={sidebarToggleMode === 'float' && !nativeSwitch && !reviewDrawer ? () => setShouldExpand(true) : undefined}
+        onHover={opensOnHover ? () => setShouldExpand(true) : undefined}
         onClick={toggleShowSideBar}
       >
         {showCollapseHint && !shouldExpand && (
@@ -613,11 +633,9 @@ function useShouldExpand(
 }
 
 function useShowSidebarKeyboard(
-  shouldExpand: boolean,
-  setShouldExpand: React.Dispatch<React.SetStateAction<boolean>>,
-  toggleShowSideBar: () => void,
-  setFocusTarget: React.Dispatch<React.SetStateAction<FocusTarget>>,
-  dismissSettings: () => void,
+  expanded: boolean,
+  closeSidebar: () => void,
+  openSidebarAt: (target: 'files' | 'search') => void,
 ) {
   const config = useConfigs().value
 
@@ -626,13 +644,10 @@ function useShowSidebarKeyboard(
     useCallback(
       e => {
         DOMHelper.cancelEvent(e)
-        if (!shouldExpand) {
-          dismissSettings()
-          setFocusTarget('files')
-        }
-        toggleShowSideBar()
+        if (expanded) closeSidebar()
+        else openSidebarAt('files')
       },
-      [dismissSettings, shouldExpand, toggleShowSideBar, setFocusTarget],
+      [expanded, closeSidebar, openSidebarAt],
     ),
   )
 
@@ -641,13 +656,9 @@ function useShowSidebarKeyboard(
     useCallback(
       e => {
         DOMHelper.cancelEvent(e)
-        // Dismiss in this same event, before issuing the focus request. A
-        // separate key listener may run after the pending target is consumed.
-        dismissSettings()
-        if (!shouldExpand) setShouldExpand(true)
-        setFocusTarget('search')
+        openSidebarAt('search')
       },
-      [dismissSettings, shouldExpand, setShouldExpand, setFocusTarget],
+      [openSidebarAt],
     ),
   )
 }

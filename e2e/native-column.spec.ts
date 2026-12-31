@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { chromium, expect, test } from '@playwright/test';
+import { chromium, expect, type Page, test } from '@playwright/test';
 
 const bundle = path.resolve(__dirname, '../dist/chrome-edge');
 const url = 'https://github.com/acme/demo/blob/main/README.md';
@@ -222,6 +222,86 @@ test('experimental native column preserves source geometry and hands the pane ba
     }
   } finally { releaseTree(); await context.close(); }
 });
+
+// A real tree request is denied, not a mocked sidebar state. Keep the
+// ordinary Float case on the same repository with its native pane closed.
+async function withDeniedTree(mode: 'persistent' | 'float', expanded: boolean, check: (page: Page) => Promise<void>) {
+  const context = await chromium.launchPersistentContext('', {
+    channel: 'chromium', executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
+    args: ['--disable-sync', '--disable-background-networking', '--no-proxy-server',
+      '--host-resolver-rules=MAP * ~NOTFOUND', '--disable-extensions-except=' + bundle, '--load-extension=' + bundle],
+    viewport: { width: 1280, height: 800 },
+  });
+  try {
+    await context.route(/^https?:\/\//, route => {
+      const u = new URL(route.request().url());
+      if (u.origin === 'https://github.com') return route.fulfill({ contentType: 'text/html', body: mode === 'float'
+        ? fixture.replace('<div id="repos-file-tree-sidebar">', '<div id="repos-file-tree-sidebar" hidden>') : fixture });
+      if (u.origin !== 'https://api.github.com') return route.abort();
+      const headers = { 'access-control-allow-origin': '*' };
+      // biome-ignore lint/style/useNamingConvention: the fixture mirrors GitHub's API.
+      if (u.pathname === '/repos/acme/demo') return route.fulfill({ json: { default_branch: 'main' }, headers });
+      if (u.pathname === '/repos/acme/demo/git/trees/main') return route.fulfill({ status: 404, json: { message: 'Not Found' }, headers });
+      return route.abort();
+    });
+    const page = await context.newPage();
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries({ useNativeCodeColumn: true, sidebarToggleMode: mode,
+      intelligentToggle: expanded, shortcut: 'alt+j', focusSearchInputShortcut: 'alt+k' })) {
+      query.set('treeglyph-config-' + key, JSON.stringify(value));
+    }
+    await page.goto(url + '?' + query);
+    await expect(page.getByRole('heading', { name: 'Access Denied', includeHidden: true })).toBeAttached();
+    await check(page);
+  } finally { await context.close(); }
+}
+
+for (const expanded of [false, true]) {
+  test(`denied native column opens access settings by shortcut (saved expansion ${expanded})`, () =>
+    withDeniedTree('persistent', expanded, async page => {
+      const panel = page.locator('#treeglyph-root .treeglyph-side-bar-body-wrapper');
+      const native = page.getByRole('treeitem', { name: 'Native code files' });
+      const handle = page.getByRole('button', { name: 'Open TreeGlyph access settings' });
+      const source = page.locator('#repos-split-pane-content');
+      const dimensions = () => source.evaluate(el => {
+        const { x, width } = el.getBoundingClientRect(); return { x, width };
+      });
+      await expect(panel).toHaveClass(/placement-left/);
+      await expect(native).toBeVisible();
+      const before = await dimensions();
+      for (const keys of ['Alt+j', 'Alt+k']) {
+        await page.locator('#branch-picker-repos-header-ref-selector').click();
+        await page.keyboard.press(keys);
+        await expect(panel.getByRole('button', { name: 'Close settings' })).toBeFocused();
+        await expect(panel.getByRole('heading', { name: 'Access Token' })).toBeVisible();
+        await expect(native).toBeHidden();
+        await expect.poll(dimensions).toEqual(before);
+        await page.locator('#branch-picker-repos-header-ref-selector').click();
+        await page.keyboard.press('Alt+k'); // already open; re-enter rather than target missing files
+        await expect(panel.getByRole('button', { name: 'Close settings' })).toBeFocused();
+        await page.keyboard.press('Alt+j');
+        await expect(handle).toBeFocused();
+        await expect(native).toBeVisible();
+        await expect.poll(dimensions).toEqual(before);
+      }
+    }));
+}
+
+test('denied ordinary Float handle advertises the hover panel, with settings still available from the gear', () =>
+  withDeniedTree('float', false, async page => {
+    const panel = page.locator('#treeglyph-root .treeglyph-side-bar-body-wrapper');
+    const handle = page.locator('.treeglyph-toggle-show-button');
+    const host = page.locator('#branch-picker-repos-header-ref-selector');
+    await expect(panel).toHaveClass(/placement-right/);
+    await expect(page.getByText('Native code files', { exact: true })).toBeHidden();
+    await expect(handle).toHaveAttribute('title', 'TreeGlyph (draggable)');
+    await host.click();
+    await handle.hover();
+    await expect(panel.getByRole('heading', { name: 'Access Denied' })).toBeVisible();
+    await expect(host).toBeFocused(); // Hovering does not steal focus or enter settings.
+    await panel.getByRole('button', { name: 'Settings', exact: true }).click();
+    await expect(panel.getByRole('heading', { name: 'Access Token' })).toBeVisible();
+  }));
 
 test('adaptive placement follows a reserved PR file pane and leaves other review pages full width', async () => {
   const context = await chromium.launchPersistentContext('', {

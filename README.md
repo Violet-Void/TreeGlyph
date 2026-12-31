@@ -51,7 +51,9 @@ Conversation, hidden/native overlays and unrecognized layouts), a handle on
 your saved side opens a temporary drawer; it never reserves another column
 next to status, assignees or diffs. The preference does not overwrite your
 saved placement or GitHub’s pane state. On access failure, native files stay
-available; the TreeGlyph handle opens access settings. The existing
+available; use the in-column switch or your sidebar shortcut to open access
+settings. Outside the native column, an ordinary Float handle still opens on
+hover; use its gear for settings. The existing
 right-floating layout remains the default with this experiment off.
 
 ## Features and permissions
