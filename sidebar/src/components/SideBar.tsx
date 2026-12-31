@@ -89,7 +89,7 @@ export function SideBar() {
   }, [shouldExpand])
   const [showSettings, setShowSettings] = useState(false)
   const reviewDrawer = preferColumn && columnMode === 'review-drawer'
-  const requestedFocus = useRef<'access' | 'tree' | 'reveal' | null>(null)
+  const requestedFocus = useRef<'panel' | 'reveal' | null>(null)
   const toggleFromPanel = useCallback(() => {
     if (shouldExpand && (docked || reviewDrawer)) requestedFocus.current = 'reveal'
     toggleShowSideBar()
@@ -122,10 +122,7 @@ export function SideBar() {
   const closeTreeRef = useRef<HTMLButtonElement>(null)
   const showRecovery = preferColumn && docked && authUnavailable && recoveryOpen
   useEffect(() => {
-    if (!authUnavailable || collapsed) {
-      setRecoveryOpen(false)
-      if (requestedFocus.current === 'access') requestedFocus.current = null
-    }
+    if (!authUnavailable || collapsed) setRecoveryOpen(false)
   }, [authUnavailable, collapsed])
   useLayoutEffect(() => {
     // During float exit the panel is still painted, but must immediately
@@ -152,13 +149,19 @@ export function SideBar() {
   useLayoutEffect(() => {
     const request = requestedFocus.current
     if (!request) return
+    if (collapsed && request === 'panel') {
+      requestedFocus.current = null
+      return
+    }
     let target: HTMLButtonElement | null | undefined
     if ((request === 'reveal' && collapsed) ||
-      (request === 'tree' && docked && authUnavailable && !showRecovery)) {
+      (request === 'panel' && docked && authUnavailable && !showRecovery)) {
       target = panelRef.current?.closest('#treeglyph-root')?.querySelector('.treeglyph-toggle-show-button')
-    } else if (!collapsed && request === 'access' && showSettings) {
+    } else if (!collapsed && request === 'panel' && showSettings) {
+      // A collapsed drawer can retain its settings page. The underlying tree
+      // controls stay inert until the user actually leaves settings.
       target = panelRef.current?.querySelector('#treeglyph-sidebar-settings [aria-label="Close settings"]')
-    } else if (!collapsed && request === 'tree' && (!docked || state === 'tree-rendered')) {
+    } else if (!collapsed && request === 'panel' && (!docked || state === 'tree-rendered')) {
       target = closeTreeRef.current
     }
     if (target) {
@@ -186,12 +189,12 @@ export function SideBar() {
         recovery={preferColumn && authUnavailable}
         toggleShowSideBar={() => {
           if (preferColumn && authUnavailable && (!shouldExpand || (docked && !recoveryOpen))) {
-            requestedFocus.current = 'access'
+            requestedFocus.current = 'panel'
             setRecoveryOpen(true)
             setShowSettings(true)
             setShouldExpand(true)
           } else {
-            requestedFocus.current = !shouldExpand && (docked || reviewDrawer) ? 'tree' : null
+            requestedFocus.current = !shouldExpand && (docked || reviewDrawer) ? 'panel' : null
             toggleShowSideBar()
           }
         }}

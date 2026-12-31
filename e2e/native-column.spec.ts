@@ -267,23 +267,26 @@ test('adaptive placement follows a reserved PR file pane and leaves other review
     // never persist a temporary left docking decision over saved Right.
     const options = await context.newPage();
     await options.goto(new URL('/options.html', worker.url()).href);
-    const seed = async (defer: boolean | null) => options.evaluate(value => {
+    const seed = async (defer: boolean | null, mode: 'persistent' | 'float' = 'persistent', shortcut?: string) => options.evaluate(({ defer, mode, shortcut }) => {
       return (globalThis as typeof globalThis & { chrome: typeof import('webextension-polyfill') }).chrome.storage.local.set({
-        'platform_github.com': { sidebarToggleMode: 'persistent', intelligentToggle: null, deferToNativeFileTree: value,
+        'platform_github.com': { sidebarToggleMode: mode, intelligentToggle: null, deferToNativeFileTree: defer, ...(shortcut && { shortcut }),
           sidebarPlacement: 'right', useNativeCodeColumn: true },
       });
-    }, defer);
+    }, { defer, mode, shortcut });
     await seed(null);
     const panel = page.locator('#treeglyph-root .treeglyph-side-bar-body-wrapper');
     const handle = page.locator('.treeglyph-toggle-show-button');
     const native = page.getByRole('link', { name: 'Native changed file' });
     const review = page.getByRole('button', { name: 'Review changes' });
     // Start from the host controls, just as a keyboard-only reviewer does.
-    const openDrawerByKeyboard = async () => {
+    const activateRevealByKeyboard = async () => {
       for (let i = 0; i < 15 && !(await handle.evaluate(e => e === document.activeElement)); i++)
         await page.keyboard.press('Tab');
       await expect(handle).toBeFocused();
       await page.keyboard.press('Enter');
+    };
+    const openDrawerByKeyboard = async () => {
+      await activateRevealByKeyboard();
       const close = panel.getByRole('button', { name: 'Collapse sidebar' });
       await expect(close).toBeFocused();
       await page.keyboard.press('Tab');
@@ -367,5 +370,30 @@ test('adaptive placement follows a reserved PR file pane and leaves other review
     const saved = await options.evaluate(async () =>
       (await (globalThis as typeof globalThis & { chrome: typeof import('webextension-polyfill') }).chrome.storage.local.get('platform_github.com'))['platform_github.com']);
     expect(saved).toMatchObject({ sidebarPlacement: 'right', intelligentToggle: null, deferToNativeFileTree: true });
+
+    // Both ways of closing a drawer can retain the current settings page.
+    // Reopening must focus that page, not its mounted but inert file tree.
+    for (const mode of ['persistent', 'float'] as const) {
+      await page.goto('about:blank');
+      await seed(null, mode, 'alt+j');
+      await page.goto(pr);
+      await expect(panel).toHaveClass(/collapsed/);
+      await activateRevealByKeyboard();
+      await expect(panel.getByRole('button', { name: 'Collapse sidebar' })).toBeFocused();
+      await panel.getByRole('button', { name: 'Settings', exact: true }).click();
+      const settings = panel.getByRole('region', { name: 'TreeGlyph settings' });
+      const closeSettings = settings.getByRole('button', { name: 'Close settings' });
+      await expect(closeSettings).toBeFocused();
+      if (mode === 'persistent') await page.keyboard.press('Alt+j');
+      else await page.mouse.move(8, 600);
+      await expect(panel).toHaveClass(/collapsed/);
+      if (mode === 'persistent') await expect(handle).toBeFocused();
+      await activateRevealByKeyboard();
+      await expect(settings).toBeVisible();
+      await expect.soft(closeSettings, mode + ' reopens the current settings view').toBeFocused();
+      await page.keyboard.press('Tab');
+      expect.soft(await settings.evaluate(el => el.contains(document.activeElement)), mode + ' Tab enters settings').toBe(true);
+      await expect(page.getByText('Assignees and status')).toBeVisible();
+    }
   } finally { await context.close(); }
 });
