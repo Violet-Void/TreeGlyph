@@ -148,7 +148,8 @@ The root offline `e2e/native-column.spec.ts` checks the optional GitHub file
 column against the native source geometry before opening TreeGlyph, including
 host resizing, scrolling, settings, collapse, shell replacement, mobile drawer
 fallback, PR controls, native Tab order, in-place host reconciliation and
+separate hit targets for GitHub’s collapse button and TreeGlyph’s return switch,
 off-center pointer/keyboard auth recovery without an extra gutter, PR changed-file docking,
-filter restoration, preferred-side fallback, and no second gutter for PR review drawers. The offline
+filter restoration, preferred-side fallback, and keyboard entry/return in full-width PR review drawers. The offline
 `e2e/github-repo-diagnostics.spec.ts` separately covers a successful URL-only
 repository identity and the warning for genuinely missing identity.

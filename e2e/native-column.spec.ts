@@ -9,15 +9,17 @@ const fixture = `<!doctype html><html lang="en"><head>
     body{margin:0 9px 0 7px} header{height:100px} react-app{display:flex}
     #repos-file-tree-sidebar{width:var(--width,300px);flex:none}
     .sticky{position:sticky;top:0;height:100vh;display:flex;z-index:1}
-    #repos-file-tree{flex:1;background:#eee} #splitter{width:12px}
+    #repos-file-tree{flex:1;background:#eee;min-width:0} #splitter{width:12px}
+    #native-collapse{width:32px;height:32px;margin:12px;display:block}
+    #repos-file-tree-sidebar[hidden]{display:none}
     .content-wrap{flex:1;min-width:0;background:white;position:relative;z-index:2} #repos-split-pane-content{height:1400px}
     @media(max-width:850px){#repos-file-tree-sidebar{width:0}.sticky{width:300px;position:fixed;top:100px}}
   </style></head><body><main>
   <header><span itemprop="author"><a rel="author">acme</a></span><strong itemprop="name"><a href="/acme/demo">demo</a></strong><button id="branch-picker-repos-header-ref-selector">main</button></header>
   <react-app app-name="code-view"><div id="repos-file-tree-sidebar"><div class="sticky" tabindex="0" aria-label="Files pane">
-    <nav id="repos-file-tree"><a href="#file">Native code files</a></nav>
+    <nav id="repos-file-tree"><div><button id="native-collapse" aria-label="Collapse file tree" onclick="document.getElementById('repos-file-tree-sidebar').hidden=true">←</button></div><div role="tree"><a href="#file" role="treeitem">Native code files</a></div></nav>
     <button id="splitter" aria-label="Widen native column" onclick="document.body.style.setProperty('--width','355px')">↔</button>
-  </div></div><div class="content-wrap"><div><section id="repos-split-pane-content"><h1 id="file">File contents</h1></section></div></div></react-app>
+  </div></div><div class="content-wrap"><div><section id="repos-split-pane-content"><button aria-label="Expand file tree" onclick="document.getElementById('repos-file-tree-sidebar').hidden=false">→</button><h1 id="file">File contents</h1></section></div></div></react-app>
   <file-tree data-target="diff-layout.fileTree"><button>Review navigation</button></file-tree>
   </main></body></html>`;
 
@@ -49,7 +51,7 @@ test('experimental native column preserves source geometry and hands the pane ba
       return route.abort();
     });
     const page = await context.newPage();
-    await page.goto(url + '?treeglyph-config-useNativeCodeColumn=true&treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=false');
+    await page.goto(url + '?treeglyph-config-useNativeCodeColumn=true&treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=false&treeglyph-config-toggleButtonVerticalDistance=64');
     const panel = page.locator('#treeglyph-root .treeglyph-side-bar-body-wrapper');
     const code = page.locator('#repos-split-pane-content');
     const native = page.getByText('Native code files', { exact: true });
@@ -62,7 +64,21 @@ test('experimental native column preserves source geometry and hands the pane ba
       const { x, width } = e.getBoundingClientRect();
       return { x, width };
     });
+    await expect(panel).toHaveClass(/placement-left/); // wait for the real split to be detected
     const before = await sourceBounds();
+    const hostCollapse = page.getByRole('button', { name: 'Collapse file tree' });
+    // The native button and TreeGlyph switch must both be usable. The old
+    // left overlay covered the whole host button at a saved handle height of 64.
+    const hostBox = await hostCollapse.boundingBox();
+    if (!hostBox) throw new Error('Missing native collapse control');
+    await page.mouse.click(hostBox.x + hostBox.width / 2, hostBox.y + hostBox.height / 2);
+    await expect(native).toBeHidden();
+    await expect(panel).toHaveClass(/collapsed/);
+    await expect(panel).toHaveClass(/placement-right/);
+    await expect.poll(sourceBounds).toEqual({ x: before.x - 300, width: before.width + 300 });
+    await page.getByRole('button', { name: 'Expand file tree' }).click();
+    await expect(native).toBeVisible();
+    await expect.poll(sourceBounds).toEqual(before);
     await handle.click();
     await expect(panel).not.toHaveClass(/collapsed/);
     await expect(native).toBeVisible(); // Native navigation remains useful while loading.
@@ -135,6 +151,10 @@ test('experimental native column preserves source geometry and hands the pane ba
     await page.locator('#branch-picker-repos-header-ref-selector').click();
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
+    await expect(hostCollapse).toBeFocused(); // native keyboard order remains intact
+    await page.keyboard.press('Tab');
+    await expect(handle).toBeFocused(); // switch has its own row before the file list
+    await page.keyboard.press('Tab');
     await expect(native).toBeFocused(); // native focus order restored
     await handle.click();
     await expect(native).toBeHidden();
@@ -183,11 +203,8 @@ test('experimental native column preserves source geometry and hands the pane ba
       await page.locator('#branch-picker-repos-header-ref-selector').click();
       await page.keyboard.press('Tab');
       await page.keyboard.press('Tab');
-      await expect(native).toBeFocused();
-      // Already docked recovery follows the native files; the remembered
-      // collapsed tree still has its ordinary reveal handle later in the page.
-      for (let n = 0; n < 8 && !(await recovery.evaluate(e => e === document.activeElement)); n++)
-        await page.keyboard.press('Tab');
+      await expect(hostCollapse).toBeFocused();
+      await page.keyboard.press('Tab');
       await expect(recovery).toBeFocused();
       await page.keyboard.press('Enter');
       await expect(panel.getByRole('heading', { name: 'Access Token' })).toBeVisible();
@@ -261,6 +278,23 @@ test('adaptive placement follows a reserved PR file pane and leaves other review
     const handle = page.locator('.treeglyph-toggle-show-button');
     const native = page.getByRole('link', { name: 'Native changed file' });
     const review = page.getByRole('button', { name: 'Review changes' });
+    // Start from the host controls, just as a keyboard-only reviewer does.
+    const openDrawerByKeyboard = async () => {
+      for (let i = 0; i < 15 && !(await handle.evaluate(e => e === document.activeElement)); i++)
+        await page.keyboard.press('Tab');
+      await expect(handle).toBeFocused();
+      await page.keyboard.press('Enter');
+      const close = panel.getByRole('button', { name: 'Collapse sidebar' });
+      await expect(close).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect.poll(() => panel.evaluate(e => e.contains(document.activeElement))).toBe(true);
+      await page.keyboard.press('Shift+Tab');
+      await expect(close).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(handle).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(close).toBeFocused();
+    };
     const diffWidth = () => page.locator('#diff-column').evaluate(el => el.getBoundingClientRect().width);
     await page.goto(pr + '/files');
     await expect(panel.locator('a.node-item').first()).toBeVisible();
@@ -290,7 +324,7 @@ test('adaptive placement follows a reserved PR file pane and leaves other review
     await page.getByRole('button', { name: 'Toggle native files' }).click();
     await expect(panel).toHaveClass(/collapsed/);
     await expect.poll(diffWidth).toBe(1280);
-    await handle.click();
+    await openDrawerByKeyboard();
     await expect(panel).toHaveClass(/placement-right/);
     await expect(file).toBeVisible();
     await expect.poll(diffWidth).toBe(1280); // opened explicitly but reserves no gutter
@@ -310,7 +344,7 @@ test('adaptive placement follows a reserved PR file pane and leaves other review
     await page.getByRole('link', { name: 'Conversation' }).click();
     await expect(panel).toHaveClass(/collapsed/);
     await expect(page.getByText('Assignees and status')).toBeVisible();
-    await handle.click();
+    await openDrawerByKeyboard();
     await expect(panel.locator('a.node-item').first()).toBeVisible();
     await expect(panel).toHaveClass(/placement-right/);
     expect(await page.locator('body').evaluate(el => el.getBoundingClientRect().width)).toBe(1280);

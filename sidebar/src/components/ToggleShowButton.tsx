@@ -13,7 +13,7 @@ import { RoundIconButton } from './RoundIconButton'
 type Props = {
   hidden?: boolean
   label?: string
-  nativeReview?: boolean
+  nativeSwitch?: boolean
   onHover?: React.HTMLAttributes<HTMLButtonElement>['onMouseEnter']
   onClick?: () => void
   children?: React.ReactNode
@@ -25,7 +25,7 @@ function getSafeDistance(y: number, height: number) {
   return Math.max(0, Math.min(y, height - buttonHeight))
 }
 
-export function ToggleShowButton({ hidden, label, nativeReview, onClick, onHover, children }: Props) {
+export function ToggleShowButton({ hidden, label, nativeSwitch, onClick, onHover, children }: Props) {
   const reload = useContext(ReloadContext)
   const error = useLoadedContext(SideBarErrorContext).value
 
@@ -78,12 +78,12 @@ export function ToggleShowButton({ hidden, label, nativeReview, onClick, onHover
           error,
         })}
         onPointerEnter={onHover}
-        onPointerDown={nativeReview ? undefined : onPointerDown}
+        onPointerDown={nativeSwitch ? undefined : onPointerDown}
         tabIndex={hidden ? -1 : undefined}
-        onClick={event => { if (nativeReview || event.detail === 0) onClick?.() }}
+        onClick={event => { if (nativeSwitch || event.detail === 0) onClick?.() }}
         title={label || 'TreeGlyph (draggable)'}
       >
-        {nativeReview ? label : <img className={'tentacle'} draggable={false} src={iconURL} />}
+        {nativeSwitch ? label : <img className={'tentacle'} draggable={false} src={iconURL} />}
       </button>
       {error && (
         <span className={'error-message'}>

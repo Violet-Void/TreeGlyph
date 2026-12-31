@@ -560,7 +560,7 @@ export function focusNativeReviewNavigation() {
 }
 
 // GitHub owns both panes, their state and their splitter. Move ONLY our own
-// mount next to the native tree so normal forward/reverse Tab order follows
+// mount into the native column so normal forward/reverse Tab order follows
 // the replacement. Never move GitHub's DOM or click its controls.
 export function watchNativeColumn(panel: HTMLElement, onMode: (mode: NativeColumnMode) => void) {
   const page = document.documentElement
@@ -600,7 +600,7 @@ export function watchNativeColumn(panel: HTMLElement, onMode: (mode: NativeColum
       source = null
       panel.removeAttribute(panelAttr)
       page.removeAttribute(pageAttr)
-      for (const key of ['left', 'top', 'width', 'height', 'origin-top'])
+      for (const key of ['left', 'top', 'width', 'height'])
         mount.style.removeProperty('--treeglyph-column-' + key)
       const parent = home.isConnected ? home : document.body
       if (parent) place(parent, nextAtHome?.parentNode === parent ? nextAtHome : null)
@@ -641,12 +641,20 @@ export function watchNativeColumn(panel: HTMLElement, onMode: (mode: NativeColum
     const kind = isPR ? 'review' : 'code'
     if (page.getAttribute(pageAttr) !== kind) page.setAttribute(pageAttr, kind)
     if (!panel.hasAttribute(panelAttr)) panel.setAttribute(panelAttr, '')
-    // In native PR view our return switch sits ABOVE the native filter,
-    // not over a GitHub control. Code-view entry stays before the splitter.
-    if (source.parentElement) place(source.parentElement, isPR ? source : source.nextSibling)
+    // Give the reveal switch a real row in both host layouts. A fixed
+    // corner inside the native tree can completely cover its own controls.
+    if (isPR && source.parentElement) place(source.parentElement, source)
+    else if (mount.parentElement !== source) {
+      // Keep GitHub's collapse button and toolbar in their original places.
+      // Insert before the host file list; if its markup is unknown, prepend
+      // an independent row. Only discover this anchor when entering a pane.
+      let files = source.querySelector('[role="tree"]')
+      while (files && files.parentElement !== source) files = files.parentElement
+      place(source, files ?? source.firstChild)
+    }
     const origin = mount.getBoundingClientRect()
-    const bounds = [left - origin.left, top - origin.top, right - left, bottom - top, origin.top]
-    ;['left', 'top', 'width', 'height', 'origin-top'].forEach((key, index) => {
+    const bounds = [left - origin.left, top - origin.top, right - left, bottom - top]
+    ;['left', 'top', 'width', 'height'].forEach((key, index) => {
       const property = '--treeglyph-column-' + key
       const value = bounds[index] + 'px'
       if (mount.style.getPropertyValue(property) !== value) mount.style.setProperty(property, value)

@@ -88,12 +88,18 @@ export function SideBar() {
     if (shouldExpand) setShowCollapseHint(false)
   }, [shouldExpand])
   const [showSettings, setShowSettings] = useState(false)
+  const reviewDrawer = preferColumn && columnMode === 'review-drawer'
+  const requestedFocus = useRef<'access' | 'tree' | 'reveal' | null>(null)
+  const toggleFromPanel = useCallback(() => {
+    if (shouldExpand && (docked || reviewDrawer)) requestedFocus.current = 'reveal'
+    toggleShowSideBar()
+  }, [shouldExpand, docked, reviewDrawer, toggleShowSideBar])
   const dismissSettings = useCallback(() => setShowSettings(false), [])
   useFocusSidebarOnExpand(shouldExpand)
   useShowSidebarKeyboard(
     shouldExpand,
     setShouldExpand,
-    toggleShowSideBar,
+    toggleFromPanel,
     pendingFocusTarget.onChange,
     dismissSettings,
   )
@@ -113,7 +119,7 @@ export function SideBar() {
   const state = useLoadedContext(SideBarStateContext).value
   const authUnavailable = state === 'error-due-to-auth'
   const [recoveryOpen, setRecoveryOpen] = useState(false)
-  const requestedFocus = useRef<'access' | 'review' | null>(null)
+  const closeTreeRef = useRef<HTMLButtonElement>(null)
   const showRecovery = preferColumn && docked && authUnavailable && recoveryOpen
   useEffect(() => {
     if (!authUnavailable || collapsed) {
@@ -144,16 +150,22 @@ export function SideBar() {
   // remembered collapse. Move focus only after an *explicit* open and only
   // once the requested destination is actually interactive.
   useLayoutEffect(() => {
-    if (!requestedFocus.current || collapsed) return
-    const selector = requestedFocus.current === 'access'
-      ? showSettings && '#treeglyph-sidebar-settings [aria-label="Close settings"]'
-      : docked && columnMode === 'review' && state === 'tree-rendered' && '.treeglyph-native-files'
-    const target = selector && panelRef.current?.querySelector<HTMLButtonElement>(selector)
+    const request = requestedFocus.current
+    if (!request) return
+    let target: HTMLButtonElement | null | undefined
+    if ((request === 'reveal' && collapsed) ||
+      (request === 'tree' && docked && authUnavailable && !showRecovery)) {
+      target = panelRef.current?.closest('#treeglyph-root')?.querySelector('.treeglyph-toggle-show-button')
+    } else if (!collapsed && request === 'access' && showSettings) {
+      target = panelRef.current?.querySelector('#treeglyph-sidebar-settings [aria-label="Close settings"]')
+    } else if (!collapsed && request === 'tree' && (!docked || state === 'tree-rendered')) {
+      target = closeTreeRef.current
+    }
     if (target) {
       target.focus({ preventScroll: true })
       if (document.activeElement === target) requestedFocus.current = null
     }
-  }, [showSettings, collapsed, showRecovery, docked, columnMode, state])
+  }, [showSettings, collapsed, showRecovery, authUnavailable, docked, columnMode, state])
 
   const returnToNative = useRef(false)
   useEffect(() => {
@@ -163,13 +175,12 @@ export function SideBar() {
   }, [collapsed])
 
   const placement = configContext.value.sidebarPlacement
-  const reviewDrawer = preferColumn && columnMode === 'review-drawer'
 
   return (
     <Theme>
       <ToggleShowButtonWrapper
         shouldExpand={shouldExpand && (!docked || !authUnavailable || showRecovery)}
-        nativeReview={docked && columnMode === 'review'}
+        nativeSwitch={docked}
         reviewDrawer={reviewDrawer}
         setShouldExpand={setShouldExpand}
         recovery={preferColumn && authUnavailable}
@@ -180,7 +191,7 @@ export function SideBar() {
             setShowSettings(true)
             setShouldExpand(true)
           } else {
-            requestedFocus.current = !shouldExpand && columnMode === 'review' ? 'review' : null
+            requestedFocus.current = !shouldExpand && (docked || reviewDrawer) ? 'tree' : null
             toggleShowSideBar()
           }
         }}
@@ -212,7 +223,7 @@ export function SideBar() {
                   <div className={'header'}>
                     <div className={'side-bar-position-controls'}>
                       {docked && columnMode === 'review' ? (
-                        <button className="treeglyph-native-files" type="button" aria-label="Show GitHub file tree"
+                        <button ref={closeTreeRef} className="treeglyph-native-files" type="button" aria-label="Show GitHub file tree"
                           title="Show GitHub's file filter and navigation"
                           onClick={() => {
                             returnToNative.current = true
@@ -222,9 +233,10 @@ export function SideBar() {
                         </button>
                       ) : (docked || reviewDrawer || sidebarToggleMode === 'persistent') && (
                         <RoundIconButton
+                          ref={closeTreeRef}
                           icon={CollapsePanelIcon}
                           aria-label={formatWithShortcut('Collapse sidebar', shortcut)}
-                          onClick={toggleShowSideBar}
+                          onClick={toggleFromPanel}
                         />
                       )}
                       {!docked && !reviewDrawer && platformName !== 'Gitee' && (
@@ -288,7 +300,7 @@ function ToggleShowButtonWrapper({
   setShouldExpand,
   toggleShowSideBar,
   recovery,
-  nativeReview,
+  nativeSwitch,
   reviewDrawer,
   showCollapseHint,
   dismissCollapseHint,
@@ -297,7 +309,7 @@ function ToggleShowButtonWrapper({
   setShouldExpand: React.Dispatch<React.SetStateAction<boolean>>
   toggleShowSideBar: () => void
   recovery: boolean
-  nativeReview: boolean
+  nativeSwitch: boolean
   reviewDrawer: boolean
   showCollapseHint: boolean
   dismissCollapseHint: () => void
@@ -308,9 +320,9 @@ function ToggleShowButtonWrapper({
     <Portal into={logoContainerElement}>
       <ToggleShowButton
         hidden={shouldExpand}
-        label={recovery ? 'Open TreeGlyph access settings' : nativeReview ? 'Open TreeGlyph file tree' : undefined}
-        nativeReview={nativeReview}
-        onHover={sidebarToggleMode === 'float' && !nativeReview && !reviewDrawer ? () => setShouldExpand(true) : undefined}
+        label={recovery ? 'Open TreeGlyph access settings' : nativeSwitch ? 'Open TreeGlyph file tree' : undefined}
+        nativeSwitch={nativeSwitch}
+        onHover={sidebarToggleMode === 'float' && !nativeSwitch && !reviewDrawer ? () => setShouldExpand(true) : undefined}
         onClick={toggleShowSideBar}
       >
         {showCollapseHint && !shouldExpand && (
@@ -373,7 +385,8 @@ function CollapseHintPopover({
 function useFocusSidebarOnExpand(shouldExpand: boolean) {
   useEffect(() => {
     // prevent keeping focus within TreeGlyph
-    if (!shouldExpand) document.body.focus()
+    if (!shouldExpand && document.activeElement?.closest('.treeglyph-side-bar-body-wrapper'))
+      document.body.focus()
   }, [shouldExpand])
 }
 

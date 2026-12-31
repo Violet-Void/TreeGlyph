@@ -88,7 +88,7 @@ export function SidebarSettings() {
           key: 'deferToNativeFileTree',
           label: 'Preferred tree on auto-expand',
           disabled: sidebarToggleMode === 'float',
-          tooltip: "Auto uses TreeGlyph on code pages and keeps GitHub's changed-files tree on pull requests. You can always open TreeGlyph manually.",
+          tooltip: "Auto uses TreeGlyph on code pages and keeps GitHub’s PR tree by default. With the experimental file column, Auto opens TreeGlyph in a supported Files changed pane; other review pages use a manual drawer.",
         }}
         options={[
           { key: 'auto', value: null, label: 'Auto (code / PR review)' },
