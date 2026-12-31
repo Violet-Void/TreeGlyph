@@ -1,3 +1,4 @@
+import { fetchWithAccessToken } from 'platforms/accessToken'
 import { errors } from 'platforms'
 import { isEnterprise } from '.'
 import { is } from '../../utils/is'
@@ -41,27 +42,13 @@ async function request<T>(
   } = {},
   bodyResolver: (response: Response) => Async<T> = responseBodyResolvers.json,
 ) {
-  const headers = {} as HeadersInit & {
-    Authorization?: string
-  }
-  if (accessToken) {
-    headers.Authorization = `token ${accessToken}`
-  }
-
-  let res: Response
-  try {
-    res = await fetch(url, { headers })
-  } catch {
-    throw new Error(errors.CONNECTION_BLOCKED)
-  }
+  const res = await fetchWithAccessToken(url, accessToken)
 
   // About res.ok:
   // True if res.status between 200~299
   // Ref: https://developer.mozilla.org/en-US/docs/Web/API/Response/ok
   if (res.ok) return bodyResolver(res)
 
-  if (res.status === 404 || res.status === 401) throw new Error(errors.NOT_FOUND)
-  if (res.status === 403) throw new Error(errors.API_RATE_LIMIT)
   if (res.status === 500) throw new Error(errors.SERVER_FAULT)
 
   const content = await responseBodyResolvers.json(res)

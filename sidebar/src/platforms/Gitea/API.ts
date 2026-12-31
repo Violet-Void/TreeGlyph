@@ -1,3 +1,4 @@
+import { fetchWithAccessToken } from 'platforms/accessToken'
 import { raiseError } from 'analytics'
 import { errors } from 'platforms'
 import { is } from 'utils/is'
@@ -19,19 +20,7 @@ async function request(
     accessToken?: string
   } = {},
 ) {
-  const headers: HeadersInit & {
-    Authorization?: string
-  } = {}
-  if (accessToken) {
-    headers.Authorization = `token ${accessToken}`
-  }
-
-  let res: Response
-  try {
-    res = await fetch(url, { headers })
-  } catch {
-    throw new Error(errors.CONNECTION_BLOCKED)
-  }
+  const res = await fetchWithAccessToken(url, accessToken)
 
   const contentType = res.headers.get('Content-Type') || res.headers.get('content-type')
   if (!contentType) {
@@ -46,8 +35,7 @@ async function request(
   if (res.ok) {
     return res.json()
   } else {
-    if (res.status === 404 || res.status === 401) throw new Error(errors.NOT_FOUND)
-    else if (res.status === 500) throw new Error(errors.SERVER_FAULT)
+    if (res.status === 500) throw new Error(errors.SERVER_FAULT)
     else {
       const content = await res.json()
       if (isEmptyProject(content)) throw new Error(errors.EMPTY_PROJECT)
