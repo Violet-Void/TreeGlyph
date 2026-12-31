@@ -102,6 +102,7 @@ spec actively asserts the behavior — not merely that the page renders.
 | Absent on github.com home       | `nav.homepage-absent`                  | ✅ |
 | Empty repo handling             | `feature.empty-project`                | ✅ |
 | Branch name resolution / switch | `feature.branch-switch`, `nav.branch-content` | ✅ |
+| Repository file and raw links | Root `repository-tree-links.spec` (offline) | On a slash-named branch, a real file and its raw menu action both reach the correctly escaped filename. |
 | Auto-expand to current file     | `feature.expand-to-target`             | ✅ |
 | File search                     | `ui.search`                            | ✅ |
 | Copy-snippet button             | `feature.copy-snippet`                 | ✅ |
