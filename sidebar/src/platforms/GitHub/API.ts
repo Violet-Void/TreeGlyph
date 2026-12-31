@@ -24,12 +24,28 @@ function isBlockedProject(content: JSONValue) {
   return is.JSON.object(content) && content?.['message'] === 'Repository access blocked'
 }
 
+// Fetch resolves at the headers. An interrupted body is a connection failure;
+// a fully received response that cannot be parsed is not a credential error.
+async function readJsonBody(response: Response) {
+  let text: string
+  try {
+    text = await response.text()
+  } catch {
+    throw new Error(errors.CONNECTION_BLOCKED)
+  }
+  try {
+    return JSON.parse(text)
+  } catch {
+    throw new Error(errors.INVALID_RESPONSE)
+  }
+}
+
 export const responseBodyResolvers = {
   asIs: (response: Response) => response,
   json(response: Response) {
     const contentType = response.headers.get('Content-Type') || response.headers.get('content-type')
-    if (contentType?.includes('application/json')) return response.json()
-    throw new Error(`Response content type is "${contentType}"`)
+    if (contentType?.includes('application/json')) return readJsonBody(response)
+    throw new Error(errors.INVALID_RESPONSE)
   },
 }
 
@@ -118,7 +134,7 @@ export async function getPullTreeData(
   pageSize?: number,
   accessToken?: string,
 ): Promise<GitHubAPI.PullTreeData> {
-  return (await requestPullTreeData(userName, repoName, pullId, page, pageSize, accessToken)).json()
+  return readJsonBody(await requestPullTreeData(userName, repoName, pullId, page, pageSize, accessToken))
 }
 
 export async function getPullComments(

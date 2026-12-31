@@ -20,6 +20,8 @@ export function AccessDeniedDescription() {
         return accessToken
           ? ['Access token rejected', `The token saved for ${location.host} is invalid or expired. Replace or clear it, then try again.`]
           : ['Access Denied', 'Authentication is required to load this tree.']
+      case 'response':
+        return [`${platformName} returned an unreadable response.`, 'Try again. This does not mean your token is invalid.']
       case 'connection':
         return [`Cannot connect to ${platformName}.`, 'Check your connection and retry. This does not mean your token is invalid.']
       case 'rate-limit':

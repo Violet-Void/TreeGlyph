@@ -26,6 +26,7 @@ export function useHandleNetworkError() {
         case errors.NOT_FOUND: return changeStateContext({ accessIssue: 'not-found' })
         case errors.FORBIDDEN: return changeStateContext({ accessIssue: 'forbidden' })
         case errors.API_RATE_LIMIT: return changeStateContext({ accessIssue: 'rate-limit' })
+        case errors.INVALID_RESPONSE: return changeStateContext({ accessIssue: 'response' })
         case errors.CONNECTION_BLOCKED: return changeStateContext({ accessIssue: 'connection' })
       }
 

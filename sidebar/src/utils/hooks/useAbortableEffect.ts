@@ -1,35 +1,18 @@
 import { useEffect } from 'react'
 
-/**
- * This effect addresses such a problem:
- * the later effect ends earlier than the previous one, and the previous effect overlaps later effect's result.
- */
-export function useAbortableEffect<T, TReturn, TNext>(
-  effect: () => {
-    getAsyncGenerator: () => AsyncGenerator<T, TReturn, TNext>
-    cancel?: () => void
-  },
+// A request outlives its effect when the repository or its credential changes.
+// Callers check the signal after an await, including the rejection path, before
+// publishing any result to shared sidebar state.
+export function useAbortableEffect(
+  effect: (signal: AbortSignal) => Promise<void>,
+  cleanup?: () => void,
 ) {
   useEffect(() => {
-    const abortController = new AbortController()
-    // The previous effect should stop running if the signal indicates should abort
-    const { getAsyncGenerator, cancel } = effect()
-    runAbortableAsyncGenerator(getAsyncGenerator(), abortController.signal)
+    const controller = new AbortController()
+    void effect(controller.signal)
     return () => {
-      cancel?.()
-      abortController.abort()
+      controller.abort()
+      cleanup?.()
     }
-  }, [effect])
-}
-
-async function runAbortableAsyncGenerator<T>(
-  generator: AsyncGenerator<unknown, T, unknown>,
-  signal?: AbortSignal,
-) {
-  let latestResult: IteratorResult<unknown> | undefined
-  do {
-    if (signal?.aborted) return
-    latestResult = await generator.next(await latestResult?.value)
-  } while (!latestResult.done)
-  return latestResult.value
+  }, [effect, cleanup])
 }

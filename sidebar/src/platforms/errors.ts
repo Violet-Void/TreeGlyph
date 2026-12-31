@@ -6,5 +6,6 @@ export const errors = {
   API_RATE_LIMIT: 'API rate limit',
   EMPTY_PROJECT: 'Empty project',
   BLOCKED_PROJECT: 'Blocked project',
+  INVALID_RESPONSE: 'Invalid API response',
   CONNECTION_BLOCKED: 'Connection blocked',
 }
