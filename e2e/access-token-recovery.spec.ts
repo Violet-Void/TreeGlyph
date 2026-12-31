@@ -37,9 +37,10 @@ async function openRepo(initialToken = '', { discoverBranch = false, extensionDi
       if (u.pathname === '/repos/acme/demo')
         // biome-ignore lint/style/useNamingConvention: the GitHub API requires this key.
         return json(200, { default_branch: 'main' });
-      if (u.pathname !== '/repos/acme/demo/git/trees/main') return route.abort();
+      if (!u.pathname.startsWith('/repos/acme/demo/git/trees/')) return route.abort();
       const header = (await route.request().allHeaders()).authorization;
-      treeRequests.push(header ? 'authenticated' : 'anonymous'); // Never record a credential.
+      treeRequests.push(header ? 'authenticated' : 'anonymous'); // Count all tree refs, never a credential.
+      if (u.pathname !== '/repos/acme/demo/git/trees/main') return route.abort();
       if (reply === 'offline') return route.abort('failed');
       if (reply === 'private') return json(404, { message: 'Not Found' });
       if (reply === 'rate') return json(403, { message: 'API rate limit exceeded' }, { 'x-ratelimit-remaining': '0' });
@@ -288,11 +289,14 @@ test('a replaced token cannot seed a truncated tree with obsolete folder SHAs or
 });
 
 test('opening an empty folder in a complete repository tree leaves the sidebar usable', async () => {
-  const { context, panel } = await openRepo('', { treeData: { ...tree, tree: [
+  const { context, panel, treeRequests } = await openRepo('', { treeData: { ...tree, tree: [
     ...tree.tree, { ...tree.tree[0], type: 'tree', path: 'empty', sha: 'd'.repeat(40) },
   ] } });
   try {
     const folder = panel.locator('.node-item[title="empty"]');
+    await expect(folder).toBeVisible();
+    const loaded = treeRequests.length;
+    expect(loaded).toBeGreaterThan(0); // The same counter observed the initial tree request.
     await folder.click();
     await expect(folder).toHaveAttribute('aria-expanded', 'true');
     await folder.click();
@@ -300,6 +304,7 @@ test('opening an empty folder in a complete repository tree leaves the sidebar u
     await expect(panel.locator('.node-item[title="README.md"]')).toBeVisible();
     await panel.getByRole('button', { name: 'Settings', exact: true }).click();
     await expect(panel.getByRole('region', { name: 'TreeGlyph settings' })).toBeVisible();
+    expect(treeRequests).toHaveLength(loaded);
   } finally { await context.close(); }
 });
 

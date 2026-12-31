@@ -37,3 +37,15 @@ it.each([
   const meta = { userName: 'fixture', repoName: 'demo', branchName: 'main' }
   await expect(Gitee.getTreeData(meta, '/', true, 'fixture-only')).rejects.toThrow(expected)
 })
+
+it.each([
+  [500, {}, errors.SERVER_FAULT],
+  [409, { message: 'Git Repository is empty.' }, errors.EMPTY_PROJECT],
+  [451, { message: 'Repository access blocked' }, errors.BLOCKED_PROJECT],
+  [400, { message: 'Only signed in user is allowed to call APIs.' }, errors.BAD_CREDENTIALS],
+  [422, { message: 'Unrecognized fixture response' }, errors.INVALID_RESPONSE],
+] as const)('retains the Gitee API failure category for HTTP %s', async (status, body, expected) => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json(body, { status })))
+  const meta = { userName: 'fixture', repoName: 'demo', branchName: 'main' }
+  await expect(Gitee.getTreeData(meta, '/', true, 'fixture-only')).rejects.toThrow(expected)
+})

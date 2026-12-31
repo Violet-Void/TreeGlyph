@@ -170,7 +170,7 @@ export const GitHub: Platform = {
       branchUrl,
     }
   },
-  getTreeData(metaData, path = '/', recursive, accessToken, signal) {
+  async getTreeData(metaData, path = '/', recursive, accessToken, signal) {
     signal?.throwIfAborted()
     const pullId = URLHelper.isInPullPage()
     if (pullId) return getPullRequestTreeData(metaData, pullId, accessToken, undefined, signal)

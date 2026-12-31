@@ -59,3 +59,15 @@ for (const kind of ['link-paginated PR', 'count-paginated PR', 'link-paginated c
     expect(outcome).toBe(retired ? 'AbortError' : 'complete')
   })
 }
+
+it('returns a rejected promise without fetching when its signal is already aborted', async () => {
+  const controller = new AbortController()
+  controller.abort()
+  const fetch = vi.fn()
+  vi.stubGlobal('fetch', fetch)
+  const result = GitHub.getTreeData(
+    { userName: 'acme', repoName: 'demo', branchName: 'main' }, '/', true, 'fixture-only', controller.signal,
+  )
+  await expect(result).rejects.toMatchObject({ name: 'AbortError' })
+  expect(fetch).not.toHaveBeenCalled()
+})

@@ -1,17 +1,8 @@
 import { fetchWithAccessToken } from 'platforms/accessToken'
-import { raiseError } from 'analytics'
 import { errors } from 'platforms/errors'
 import { readJsonResponse } from 'platforms/jsonResponse'
 import { is } from 'utils/is'
 import { treeglyphServiceHost } from 'utils/networkService'
-
-function isEmptyProject(content: JSONValue) {
-  return is.JSON.object(content) && content?.['message'] === 'Git Repository is empty.'
-}
-
-function isBlockedProject(content: JSONValue) {
-  return is.JSON.object(content) && content?.['message'] === 'Repository access blocked'
-}
 
 async function request(
   url: string,
@@ -27,23 +18,18 @@ async function request(
     throw new Error(errors.TOKEN_ORIGIN_MISMATCH)
   }
   const res = await fetchWithAccessToken(url, accessToken)
-  if (res.ok) return readJsonResponse(res)
+  if (res.status >= 500) throw new Error(errors.SERVER_FAULT)
+  const content = await readJsonResponse(res)
+  if (res.ok) return content
 
-  try {
-    const contentType = res.headers.get('Content-Type') || res.headers.get('content-type')
-    if (!contentType) {
-      throw new Error(`Response has no content type`)
-    } else if (!contentType.includes('application/json')) {
-      throw new Error(`Response content type is ${contentType}`)
-    }
-    if (res.status === 500) throw new Error(errors.SERVER_FAULT)
-    const content = await res.json()
-    if (isEmptyProject(content)) throw new Error(errors.EMPTY_PROJECT)
-    if (isBlockedProject(content)) throw new Error(errors.BLOCKED_PROJECT)
-    raiseError(new Error(res.statusText))
-    throw new Error(content && content.message)
-  } catch {
-    throw new Error(errors.CONNECTION_BLOCKED)
+  const message = is.JSON.object(content) ? content.message : undefined
+  switch (message) {
+    case 'Git Repository is empty.': throw new Error(errors.EMPTY_PROJECT)
+    case 'Repository access blocked': throw new Error(errors.BLOCKED_PROJECT)
+    case 'Only signed in user is allowed to call APIs.': throw new Error(errors.BAD_CREDENTIALS)
+    // Keep an unsupported API response recoverable; don't expose arbitrary
+    // response text or misreport a completed HTTP exchange as a connection loss.
+    default: throw new Error(errors.INVALID_RESPONSE)
   }
 }
 
