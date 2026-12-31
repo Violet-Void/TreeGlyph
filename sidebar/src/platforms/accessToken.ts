@@ -1,4 +1,5 @@
 import { errors } from './errors'
+import { readJsonBody } from './jsonResponse'
 
 // PAT formats differ between hosts and can change. Check only transport safety,
 // not a vendor prefix or length: reject whitespace, controls and non-ByteString
@@ -23,8 +24,14 @@ export async function fetchWithAccessToken(url: string, token?: string): Promise
     if (response.headers.get('x-ratelimit-remaining') === '0' || response.headers.has('retry-after')) {
       throw new Error(errors.API_RATE_LIMIT)
     }
-    const body = await response.json().catch(() => null)
-    if (typeof body?.message === 'string' && /\brate limit/i.test(body.message)) {
+    const body = await readJsonBody(response)
+    const message = body?.message
+    if (message === 'Repository access blocked') throw new Error(errors.BLOCKED_PROJECT)
+    if (message === 'Git Repository is empty.') throw new Error(errors.EMPTY_PROJECT)
+    if (
+      body?.documentation_url === 'https://developer.github.com/v3/#rate-limiting' ||
+      (typeof message === 'string' && /\brate limit/i.test(message))
+    ) {
       throw new Error(errors.API_RATE_LIMIT)
     }
     throw new Error(errors.FORBIDDEN)

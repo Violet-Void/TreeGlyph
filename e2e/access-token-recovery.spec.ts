@@ -246,11 +246,11 @@ test('interrupted response bodies and malformed JSON leave distinct recovery con
               c.enqueue(new TextEncoder().encode('{"tree":'));
             } else {
               data.testBodyConsumed = mode;
-              if (mode === 'interrupted') c.error(new TypeError('Fixture connection interrupted'));
+              if (mode.startsWith('interrupted')) c.error(new TypeError('Fixture connection interrupted'));
               else c.close();
             }
           }
-        }), {status: 200, headers: {'content-type': 'application/json'}}));
+        }), {status: mode.endsWith('403') ? 403 : 200, headers: {'content-type': 'application/json'}}));
       };
     })();`);
     const mf = path.join(dir, 'manifest.json');
@@ -265,6 +265,8 @@ test('interrupted response bodies and malformed JSON leave distinct recovery con
       for (const [mode, heading] of [
         ['interrupted', 'Cannot connect to GitHub.'],
         ['malformed', 'GitHub returned an unreadable response.'],
+        ['interrupted403', 'Cannot connect to GitHub.'],
+        ['malformed403', 'GitHub returned an unreadable response.'],
       ] as const) {
         // Arm only the test double; the owner still edits/retries in the real UI.
         await page.evaluate(mode => { document.documentElement.dataset.testBodyFault = mode; }, mode);
