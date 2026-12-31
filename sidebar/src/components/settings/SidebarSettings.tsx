@@ -52,6 +52,7 @@ export function SidebarSettings() {
           disabled: floating,
           tooltip:
             'Auto uses TreeGlyph on code pages and keeps GitHub’s changed-files tree on pull requests.',
+          showHint: true,
         }}
         options={[
           { key: 'auto', value: null, label: 'Auto' },

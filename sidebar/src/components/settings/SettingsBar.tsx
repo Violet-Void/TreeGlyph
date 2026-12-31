@@ -2,12 +2,14 @@ import { RoundIconButton } from 'components/RoundIconButton'
 import { BackChevron } from 'components/TreeChevron'
 import { useConfigs } from 'containers/ConfigsContext'
 import { ReloadContext } from 'containers/ReloadContext'
+import { SideBarStateContext } from 'containers/SideBarState'
 import { useAppearance } from 'containers/Theme'
 import { platform } from 'platforms'
 import { GitHub } from 'platforms/GitHub'
 import React, { useContext } from 'react'
 import { useUpdateEffect } from 'react-use'
 import { subIO } from 'utils/general'
+import { useLoadedContext } from 'utils/hooks/useLoadedContext'
 import { appearanceLabels } from '../../../../src/shared/appearance'
 import { AccessTokenSettings } from './AccessTokenSettings'
 import { AppearanceSettings } from './AppearanceSettings'
@@ -21,6 +23,7 @@ export function SettingsBarContent({ toggleShow }: { toggleShow: () => void }) {
   const reload = useContext(ReloadContext)
   const config = useConfigs()
   const appearance = useAppearance()
+  const exchangingToken = useLoadedContext(SideBarStateContext).value === 'getting-access-token'
   useUpdateEffect(() => {
     window.location.reload()
   }, [config.value.pjaxMode])
@@ -75,7 +78,11 @@ export function SettingsBarContent({ toggleShow }: { toggleShow: () => void }) {
               {...subIO(config, 'focusSearchInputShortcut')}
             />
           </SettingsDisclosure>
-          <SettingsDisclosure title="Access token" hint="Access for this host">
+          <SettingsDisclosure
+            title="Access token"
+            hint="Access for this host"
+            reveal={exchangingToken}
+          >
             <AccessTokenSettings />
           </SettingsDisclosure>
           {platform === GitHub && (

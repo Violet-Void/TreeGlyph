@@ -14,6 +14,18 @@ export async function checkGroupedSettings(page: Page, panel: Locator) {
       settings.getByRole('region', { name, exact: true })
     ).toBeVisible();
   }
+  // Accessible text can still be clipped to a 1px screen-reader-only box.
+  // These instructions must be readable without hovering, even on touch.
+  for (const text of [
+    'Hold this key while toggling a folder to include its descendants.',
+    'Auto uses TreeGlyph on code pages and keeps GitHub’s changed-files tree on pull requests.',
+  ]) {
+    const hint = settings.getByText(text, { exact: true });
+    await expect(hint).toBeVisible();
+    await expect
+      .poll(async () => (await hint.boundingBox())?.width ?? 0)
+      .toBeGreaterThan(1);
+  }
   const compact = settings.getByRole('switch', { name: 'Compact layout' });
   await expect(compact).not.toBeChecked();
   await compact.focus();

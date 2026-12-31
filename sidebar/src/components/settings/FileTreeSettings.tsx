@@ -33,6 +33,7 @@ export function FileTreeSettings() {
           key: 'recursiveToggleFolder',
           label: 'Recursive toggle',
           tooltip: 'Hold this key while toggling a folder to include its descendants.',
+          showHint: true,
         }}
         options={[
           { key: 'shift', value: 'shift', label: 'Shift' },
