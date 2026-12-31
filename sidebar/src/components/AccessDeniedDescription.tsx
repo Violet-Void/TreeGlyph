@@ -16,6 +16,8 @@ export function AccessDeniedDescription() {
   const [edit, setEdit] = useState(false)
   const [heading, detail] = (() => {
     switch (accessIssue) {
+      case 'token-origin':
+        return ['Token not sent', 'The API is on a different origin from this site. Clear the saved token to try without it.']
       case 'credentials':
         return accessToken
           ? ['Access token rejected', `The token saved for ${location.host} is invalid or expired. Replace or clear it, then try again.`]

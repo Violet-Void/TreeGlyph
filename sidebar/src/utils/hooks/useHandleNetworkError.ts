@@ -22,6 +22,7 @@ export function useHandleNetworkError() {
       }
 
       switch (message) {
+        case errors.TOKEN_ORIGIN_MISMATCH: return changeStateContext({ accessIssue: 'token-origin' })
         case errors.BAD_CREDENTIALS: return changeStateContext({ accessIssue: 'credentials' })
         case errors.NOT_FOUND: return changeStateContext({ accessIssue: 'not-found' })
         case errors.FORBIDDEN: return changeStateContext({ accessIssue: 'forbidden' })

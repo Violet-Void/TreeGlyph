@@ -33,6 +33,7 @@ export function useVisibleNodesGenerator(metaData: MetaData | null) {
           '/',
           true,
           config.accessToken,
+          signal,
         )
         if (signal.aborted) return
         setStateContext('tree-rendering')
@@ -43,8 +44,17 @@ export function useVisibleNodesGenerator(metaData: MetaData | null) {
             defer,
             compress: config.compressSingletonFolder,
             async getTreeData(path) {
-              const { root } = await platform.getTreeData(metaData, path, false, config.accessToken)
-              return root
+              if (signal.aborted) return null
+              try {
+                const { root } = await platform.getTreeData(metaData, path, false, config.accessToken, signal)
+                return signal.aborted ? null : root
+              } catch (err) {
+                if (!signal.aborted) {
+                  if (err instanceof Error) handleNetworkError(err)
+                  else throw err
+                }
+                return null
+              }
             },
           }),
         )

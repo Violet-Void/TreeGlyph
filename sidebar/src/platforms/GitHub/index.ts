@@ -170,14 +170,14 @@ export const GitHub: Platform = {
       branchUrl,
     }
   },
-  getTreeData(metaData, path = '/', recursive, accessToken) {
+  getTreeData(metaData, path = '/', recursive, accessToken, signal) {
     const pullId = URLHelper.isInPullPage()
     if (pullId) return getPullRequestTreeData(metaData, pullId, accessToken)
 
     const commitId = URLHelper.isInCommitPage()
     if (commitId) return getCommitTreeData(metaData, commitId, accessToken)
 
-    return getRepositoryTreeData(metaData, path, recursive, accessToken)
+    return getRepositoryTreeData(metaData, path, recursive, accessToken, signal)
   },
   shouldExpandSideBar(deferToNativeFileTree = null) {
     return Boolean(
@@ -260,10 +260,17 @@ async function getRepositoryTreeData(
   path: string,
   recursive: boolean | undefined,
   accessToken: string | undefined,
+  signal?: AbortSignal,
 ) {
+  signal?.throwIfAborted()
   const sha = path === '/' ? branchName : pathSHAMap.get(path)
   if (!sha) throw new Error(`No sha for path "${path}"`)
   const treeData = await API.getTreeData(userName, repoName, sha, recursive, accessToken)
+
+  // The token or repository can change while the body is arriving. An old
+  // response must neither seed deferred folder paths nor request .gitmodules.
+  signal?.throwIfAborted()
+  if (path === '/') pathSHAMap.clear()
 
   // remove deep items
   if (treeData.truncated) {

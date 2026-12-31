@@ -116,9 +116,10 @@ export const Gitee: Platform = {
       branchUrl,
     }
   },
-  async getTreeData(metaData, path, recursive, accessToken) {
+  async getTreeData(metaData, path, recursive, accessToken, signal) {
     const { userName, repoName, branchName } = metaData
-    const treeData = await API.getTreeData(userName, repoName, branchName)
+    const treeData = await API.getTreeData(userName, repoName, branchName, accessToken)
+    signal?.throwIfAborted()
 
     const root = processTree(
       treeData.tree.map(item => ({

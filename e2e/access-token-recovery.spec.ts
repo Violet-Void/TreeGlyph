@@ -223,6 +223,105 @@ for (const stage of ['metadata', 'tree'] as const) {
   }
 }
 
+test('a replaced token cannot seed a truncated tree with obsolete folder SHAs or fetch its submodule blob', async () => {
+  const { context, page, panel, isStored } = await openRepo();
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const folderA = '1'.repeat(40);
+  const folderB = '2'.repeat(40);
+  const blobA = '3'.repeat(40);
+  const childRequests: string[] = [];
+  let retiredBlobRequests = 0;
+  try {
+    await expect(panel.locator('.node-item[title="README.md"]')).toBeVisible();
+    await context.route(/^https:\/\/api\.github\.com\/repos\/acme\/demo\/git\/(trees|blobs)\//, async route => {
+      const url = new URL(route.request().url());
+      const key = url.pathname.split('/').pop();
+      const json = (body: unknown, headers: Record<string, string> = {}) => route.fulfill({
+        status: 200, contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*', ...headers }, body: JSON.stringify(body),
+      });
+      if (key === blobA) {
+        retiredBlobRequests++;
+        return json({ content: '', encoding: 'base64' });
+      }
+      if (key === folderA || key === folderB) {
+        childRequests.push(key);
+        return json({ ...tree, tree: [{ ...tree.tree[0], path: key === folderA ? 'old.md' : 'new.md' }] });
+      }
+      if (key !== 'main') return route.abort();
+      const old = (await route.request().allHeaders()).authorization === 'token ' + rejected;
+      if (old) { held.resolve(); await release.promise; }
+      return json({ ...tree, truncated: true, tree: [
+        { ...tree.tree[0], path: 'src', type: 'tree', sha: old ? folderA : folderB },
+        ...(old ? [{ ...tree.tree[0], path: '.gitmodules', sha: blobA }] : []),
+      ] }, old ? { 'x-treeglyph-fixture': 'old-generation' } : {});
+    });
+    const gear = panel.getByRole('button', { name: 'Settings', exact: true });
+    const settings = panel.getByRole('region', { name: 'TreeGlyph settings' });
+    await gear.click();
+    await settings.getByLabel('Access token for github.com', { exact: true }).fill(rejected);
+    await settings.getByRole('button', { name: 'Save', exact: true }).click();
+    await held.promise;
+    if (!await settings.isVisible()) await gear.click();
+    await settings.getByRole('button', { name: 'Replace token' }).click();
+    const input = settings.getByLabel('Access token for github.com', { exact: true });
+    await input.fill(accepted);
+    await input.press('Enter');
+    await expect.poll(() => isStored(accepted)).toBe(true);
+    if (await settings.isVisible()) await panel.getByRole('button', { name: 'Close settings' }).click();
+    const folder = panel.locator('.node-item[title="src"]');
+    await expect(folder).toBeVisible();
+    const stale = page.waitForResponse(r => r.headers()['x-treeglyph-fixture'] === 'old-generation');
+    release.resolve();
+    expect(await (await stale).finished()).toBeNull();
+    // The superseded response has arrived. Let its body and UI callbacks settle
+    // before exercising the current tree with a real folder click.
+    await page.evaluate(() => new Promise<void>(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await folder.click();
+    await expect.poll(() => childRequests.length).toBeGreaterThan(0);
+    expect(childRequests).toEqual([folderB]);
+    expect(retiredBlobRequests).toBe(0);
+    await expect(panel.locator('.node-item[title="src/new.md"]')).toBeVisible();
+  } finally { release.resolve(); await context.close(); }
+});
+
+test('a later 401 while expanding a deferred folder allows retry with the saved token', async () => {
+  const { context, page, panel, isStored } = await openRepo(accepted);
+  const sha = '4'.repeat(40);
+  let deny = true;
+  let children = 0;
+  try {
+    await expect(panel.locator('.node-item[title="README.md"]')).toBeVisible();
+    await context.route(/^https:\/\/api\.github\.com\/repos\/acme\/demo\/git\/trees\//, async route => {
+      const key = new URL(route.request().url()).pathname.split('/').pop();
+      if (key !== 'main' && key !== sha) return route.abort();
+      if (key === sha) children++;
+      const denied = key === sha && (deny || (await route.request().allHeaders()).authorization !== 'token ' + accepted);
+      return route.fulfill({ status: denied ? 401 : 200, contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(denied ? {} : {
+          ...tree, truncated: key === 'main', tree: key === 'main'
+            ? [{ ...tree.tree[0], path: 'src', type: 'tree', sha }]
+            : [{ ...tree.tree[0], path: 'fresh.md' }],
+        }),
+      });
+    });
+    await page.reload();
+    const folder = panel.locator('.node-item[title="src"]');
+    await folder.click();
+    await expect(panel.getByRole('heading', { name: 'Access token rejected' })).toBeVisible();
+    await panel.getByRole('button', { name: 'Manage access token' }).click();
+    await expect(panel.getByRole('button', { name: 'Clear', exact: true })).toBeVisible();
+    expect(await isStored(accepted)).toBe(true);
+    deny = false;
+    await panel.getByRole('button', { name: 'Retry loading tree' }).click();
+    await folder.click();
+    await expect(panel.locator('.node-item[title="src/fresh.md"]')).toBeVisible();
+    expect(children).toBe(2);
+  } finally { await context.close(); }
+});
+
 test('interrupted response bodies and malformed JSON leave distinct recovery controls after a real save', async () => {
   // Routing only supplies complete bodies or aborts before headers. Add a
   // fixture-only fetch wrapper to the sidebar's isolated world so a native

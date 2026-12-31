@@ -20,7 +20,7 @@ export type SideBarState =
 
 // A recoverable failure never sets the fatal error context. Keep that category
 // stable for the sidebar's layout/navigation, with a specific reason for its UI.
-export type AccessIssue = 'credentials' | 'not-found' | 'forbidden' | 'rate-limit' | 'connection' | 'response'
+export type AccessIssue = 'credentials' | 'token-origin' | 'not-found' | 'forbidden' | 'rate-limit' | 'connection' | 'response'
 type StateUpdate = SideBarState | { accessIssue: AccessIssue }
 export type SideBarStateContextShape = IO<SideBarState, StateUpdate> & { accessIssue?: AccessIssue }
 

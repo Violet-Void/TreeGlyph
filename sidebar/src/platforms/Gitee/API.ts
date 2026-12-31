@@ -1,6 +1,6 @@
 import { fetchWithAccessToken } from 'platforms/accessToken'
 import { raiseError } from 'analytics'
-import { errors } from 'platforms'
+import { errors } from 'platforms/errors'
 import { is } from 'utils/is'
 import { treeglyphServiceHost } from 'utils/networkService'
 
@@ -20,6 +20,11 @@ async function request(
     accessToken?: string
   } = {},
 ) {
+  // Gitee API URLs point at gitee.com, including on opt-in custom sites.
+  // Never send another site's saved token or silently fall back to anonymous.
+  if (accessToken && new URL(url).origin !== window.location.origin) {
+    throw new Error(errors.TOKEN_ORIGIN_MISMATCH)
+  }
   const res = await fetchWithAccessToken(url, accessToken)
   try {
     const contentType = res.headers.get('Content-Type') || res.headers.get('content-type')

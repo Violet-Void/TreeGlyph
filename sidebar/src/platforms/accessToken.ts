@@ -24,7 +24,7 @@ export async function fetchWithAccessToken(url: string, token?: string): Promise
     if (response.headers.get('x-ratelimit-remaining') === '0' || response.headers.has('retry-after')) {
       throw new Error(errors.API_RATE_LIMIT)
     }
-    const body = await readJsonBody(response)
+    const body = await readJsonBody(response, { allowStatusOnly: true })
     const message = body?.message
     if (message === 'Repository access blocked') throw new Error(errors.BLOCKED_PROJECT)
     if (message === 'Git Repository is empty.') throw new Error(errors.EMPTY_PROJECT)

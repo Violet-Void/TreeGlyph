@@ -4,9 +4,6 @@ import { getRepoMeta as getGiteaRepo } from './Gitea/API'
 import { getRepoMeta as getGiteeRepo } from './Gitee/API'
 import { errors } from './errors'
 
-// These tests exercise the host adapters, not DOM-driven platform selection.
-vi.mock('platforms', () => import('./errors'))
-
 afterEach(() => vi.unstubAllGlobals())
 
 it('accepts opaque header-safe credentials without requiring a specific vendor prefix', () => {
@@ -37,11 +34,28 @@ it('recognizes secondary throttling but does not classify every forbidden respon
 })
 
 it.each([
+  ['bodyless', () => new Response(null, { status: 403 })],
+  ['plain text', () => new Response('Forbidden', { status: 403 })],
+  ['HTML', () => new Response('<h1>Forbidden</h1>', { status: 403, headers: { 'content-type': 'text/html' } })],
+] as const)('retains the permission diagnosis for %s HTTP 403 responses', async (_, response) => {
+  vi.stubGlobal('fetch', vi.fn(async () => response()))
+  await expect(fetchWithAccessToken('https://host.invalid/api')).rejects.toThrow(errors.FORBIDDEN)
+})
+
+it.each([
   [{ documentation_url: 'https://developer.github.com/v3/#rate-limiting' }, errors.API_RATE_LIMIT],
   [{ message: 'Git Repository is empty.' }, errors.EMPTY_PROJECT],
 ] as const)('preserves a recognized 403 API response %j', async (body, expected) => {
   vi.stubGlobal('fetch', vi.fn(async () => Response.json(body, { status: 403 })))
   await expect(fetchWithAccessToken('https://host.invalid/api')).rejects.toThrow(expected)
+})
+
+it('does not send a saved token from another origin to the Gitee API', async () => {
+  // The test page is github.com; the opt-in Gitee adapter always targets gitee.com.
+  const fetch = vi.fn()
+  vi.stubGlobal('fetch', fetch)
+  await expect(getGiteeRepo('fixture', 'repo', 'fixture-only')).rejects.toThrow(errors.TOKEN_ORIGIN_MISMATCH)
+  expect(fetch).not.toHaveBeenCalled()
 })
 
 it.each([
