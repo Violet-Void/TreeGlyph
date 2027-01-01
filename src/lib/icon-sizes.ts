@@ -2,8 +2,8 @@ import Browser from 'webextension-polyfill';
 import { observeBodyAttribute } from './observe-body-attribute';
 import { getConfig } from './user-config';
 
-export const iconSizes = ['sm', 'md', 'lg', 'xl'];
-export type IconSize = (typeof iconSizes)[number];
+import type { IconSize } from '../shared/display-settings';
+export { iconSizes, type IconSize } from '../shared/display-settings';
 
 const ATTRIBUTE_NAME = 'data-treeglyph-icons-size';
 

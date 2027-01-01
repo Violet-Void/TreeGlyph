@@ -48,7 +48,8 @@ const special = new Map([
 function packPreviews(assets) {
   return Object.fromEntries(
     ['', ...availableIconPacks].map((pack) => {
-      const manifest = generateManifest({ activeIconPack: pack });
+      // A stored empty string means the theme's own default in the renderer.
+      const manifest = generateManifest({ activeIconPack: pack || undefined });
       const example = special.get(pack);
       if (!example)
         throw Error(`Missing preview example for icon pack "${pack}"`);

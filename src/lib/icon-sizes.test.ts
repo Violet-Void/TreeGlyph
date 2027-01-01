@@ -6,7 +6,7 @@ vi.mock('./user-config', () => ({
   getConfig: vi.fn(() => Promise.resolve(mockIconSize)),
 }));
 
-import { iconSizes, initIconSizes } from './icon-sizes';
+import { type IconSize, iconSizes, initIconSizes } from './icon-sizes';
 import { getConfig } from './user-config';
 
 const { addStorageListener } = vi.hoisted(() => ({
@@ -80,9 +80,9 @@ describe('icon-sizes', () => {
 
   it('ignores a late initial read after a newer host size notification', async () => {
     vi.spyOn(document, 'readyState', 'get').mockReturnValue('complete');
-    let finish!: (value: string) => void;
+    let finish!: (value: IconSize) => void;
     vi.mocked(getConfig).mockReturnValueOnce(
-      new Promise<string>((resolve) => {
+      new Promise<IconSize>((resolve) => {
         finish = resolve;
       })
     );
@@ -156,10 +156,10 @@ describe('icon-sizes', () => {
       vi.spyOn(document, 'readyState', 'get').mockReturnValue('complete');
       const read = vi.mocked(getConfig);
       read.mockRejectedValueOnce(new Error('temporary storage failure'));
-      let finish: ((value: string) => void) | undefined;
+      let finish: ((value: IconSize) => void) | undefined;
       if (phase === 'during') {
         read.mockReturnValueOnce(
-          new Promise<string>((resolve) => {
+          new Promise<IconSize>((resolve) => {
             finish = resolve;
           })
         );

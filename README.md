@@ -2,14 +2,14 @@
 
 TreeGlyph puts a navigable repository sidebar and a configurable file-icon theme in **one browser extension**. Install one build, not a sidebar plus a companion.
 
-TreeGlyph starts dark without changing the site's theme. Choose **TreeGlyph appearance**
-in the sidebar gear or extension settings to choose **Dark**, **Void** (deep violet-black with lavender accents), **Light**, **Snow** (cool white and slate blue),
+TreeGlyph starts dark without changing the site's theme. Choose **Theme** in the sidebar gear’s **Appearance** section, or **TreeGlyph appearance**
+in extension settings, to select **Dark**, **Void** (deep violet-black with lavender accents), **Light**, **Snow** (cool white and slate blue),
 **Paper** (warm ivory and umber), or **Follow system** instead.
 The choice applies to TreeGlyph's sidebar, popup, icon picker and settings.
 
 ## Load the local build
 
-In Chromium or Edge, open the extensions page, enable developer mode, click **Load unpacked**, and select **`dist/chrome-edge`**. Reload a repository page. The TreeGlyph handle opens a floating panel on the right by default. A saved left-side preference still wins. While TreeGlyph’s own tree is open and available, the GitHub code-view tree gets out of the way; closing TreeGlyph restores GitHub’s original state. By default, Auto leaves GitHub’s pull-request files tree in place. With the optional [GitHub file column](#experimental-github-file-column), Auto opens TreeGlyph inside a supported Files changed pane instead. You can still prefer GitHub’s tree in Settings. Its gear groups settings into **Appearance**, **File tree**, **Sidebar**, and **Advanced**. Advanced holds pull-request controls, shortcuts, and host-specific access tokens; the GitHub tools group appears only on GitHub. Under Appearance, **Customize icon bindings** opens the extension’s icon options. The toolbar popup always offers global appearance and icon defaults, even on an unsupported or extension page. On a supported site, the popup also lets you override icon visibility, size and pack for that site. For per-site file/folder bindings, choose the toolbar gear (**Open options**), then **Configure icon bindings** on the site’s card. Options previews the selected pack and size using real file and folder icons. For a GitHub name override, use the sidebar gear → **Customize icon bindings** → **GitHub icon picker**. The host file listing stays free of TreeGlyph action buttons. A compressed row such as `src/components` keeps its full visible label but resolves its icon from `components`.
+In Chromium or Edge, open the extensions page, enable developer mode, click **Load unpacked**, and select **`dist/chrome-edge`**. Reload a repository page. The TreeGlyph handle opens a floating panel on the right by default. A saved left-side preference still wins. While TreeGlyph’s own tree is open and available, the GitHub code-view tree gets out of the way; closing TreeGlyph restores GitHub’s original state. By default, Auto leaves GitHub’s pull-request files tree in place. With the optional [GitHub file column](#experimental-github-file-column), Auto opens TreeGlyph inside a supported Files changed pane instead. You can still prefer GitHub’s tree in Settings. Its gear groups settings into **Appearance**, **File tree**, **Sidebar**, and **Advanced**. Advanced holds pull-request controls, shortcuts, and host-specific access tokens; the GitHub tools group appears only on GitHub. Under **File tree**, **Customize icon bindings** opens the extension’s icon options. The toolbar popup always offers global appearance and icon defaults, even on an unsupported or extension page. On a supported site, the popup also lets you override icon visibility, size and pack for that site. For per-site file/folder bindings, choose the toolbar gear (**Open options**), then **Configure icon bindings** on the site’s card. Options previews the selected pack and size using real file and folder icons. For a GitHub name override, use the sidebar gear → **Customize icon bindings** → **GitHub icon picker**. The host file listing stays free of TreeGlyph action buttons. A compressed row such as `src/components` keeps its full visible label but resolves its icon from `components`.
 
 Use Firefox’s **about:debugging → This Firefox → Load Temporary Add-on**, choosing `dist/firefox/manifest.json`. Safari packaging requires macOS and Xcode; `dist/safari` contains the extension resources. These are platform variants of the same extension, not separate products to install together. Disable other sidebar/icon extensions during testing to avoid two renderers drawing the same page.
 
@@ -34,6 +34,18 @@ For a local install or ZIP handoff, run `npm run bundle` after source changes. T
 
 For a one-shot development smoke build use `npm run dev -- --once`. Sidebar and icon settings keep separate React major versions and npm locks; root scripts manage both. The sidebar pins compatible React 18 typings and four patched dependency versions. Its package version tracks internal storage-schema migrations; only the root version identifies the installable extension. Optional live tests require `TREEGLYPH_LIVE_E2E=1` and an explicitly chosen `TREEGLYPH_LIVE_FIXTURE_REPO=owner/repo` with the expected fixture files/branches/PRs. Commit-page drift probes also read `TREEGLYPH_LIVE_FIXTURE_COMMIT` (the full 40-character SHA of a commit in that repository) and `TREEGLYPH_LIVE_FIXTURE_COMMIT_SUBJECT` (its actual subject, e.g. from `git show -s --format=%s <sha>`). Any subject works; these checks verify display, not a title format. The default tests never need that repository.
 The E2E smoke test uses a new temporary profile and synthetic GitHub/API responses. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to an available Chromium binary or use Playwright’s Chromium. The Chromium build is also the Edge target. On a Mac, run `npm run package-safari` after building to create a local Xcode wrapper. No release, upload, remote account, or installed browser profile is required for the local build.
+
+## Customize the file tree
+
+Open the tree’s **Settings** gear and look under **File tree**. **Icon size**
+updates file and folder glyphs immediately; **Compact layout** independently
+changes row density. With **File icons → Material**, choose a **Material pack**
+to preview its standard glyphs, then reload the page to use it. Icon size and
+Material pack are site overrides. If Options lists that site, its row reflects
+both icon settings; a sidebar-only custom host need not have an Options row.
+Choose **Use default** for size or pack to follow its global value again.
+Folder compression and expansion history are in the same section; PR comments
+and diff counts are under **Advanced**.
 
 ## Experimental GitHub file column
 

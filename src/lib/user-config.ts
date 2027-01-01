@@ -1,6 +1,7 @@
 import { IconAssociations, IconPackValue } from 'material-icon-theme';
 import Browser from 'webextension-polyfill';
-import { IconSize } from './icon-sizes';
+import { displayDefaults, displaySettings, type IconSize } from '../shared/display-settings';
+export { displaySettings, type DisplaySetting } from '../shared/display-settings';
 
 export type UserConfig = {
   iconPack: IconPackValue;
@@ -10,17 +11,8 @@ export type UserConfig = {
   folderIconBindings?: IconAssociations;
 };
 
-export const displaySettings = [
-  'extEnabled',
-  'iconSize',
-  'iconPack',
-] as const satisfies readonly (keyof UserConfig)[];
-export type DisplaySetting = (typeof displaySettings)[number];
-
 export const hardDefaults: UserConfig = {
-  iconPack: 'react',
-  iconSize: 'md',
-  extEnabled: true,
+  ...displayDefaults,
   fileIconBindings: {},
   folderIconBindings: {},
 };

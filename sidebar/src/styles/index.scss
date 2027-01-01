@@ -519,6 +519,15 @@ html[data-treeglyph-column-docked] ##{$name}-root {
             height: 16px;
           }
 
+          // Native file SVGs start at the clipped label's leading edge.
+          // Reserve their actual size instead of scaling from the center.
+          @each $size, $pixels in (sm: 14px, lg: 18px, xl: 20px) {
+            body[data-treeglyph-icons-size='#{$size}'] & .node-item-label > .octicon-wrapper {
+              width: $pixels;
+              min-width: $pixels;
+              > svg { width: $pixels; height: $pixels; }
+            }
+          }
           .octicon-wrapper:first-child {
             margin-right: 6px;
           }

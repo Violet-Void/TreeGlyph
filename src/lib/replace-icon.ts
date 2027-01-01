@@ -2,6 +2,7 @@ import { Manifest } from 'material-icon-theme';
 import Browser from 'webextension-polyfill';
 import iconsList from '../icon-list.json';
 import { Provider } from '../models';
+import { createBundledIconDataReader } from '../shared/bundled-icon-data';
 import { isExtensionlessScriptPath } from './script-paths';
 
 const iconsListTyped = iconsList as Record<string, string>;
@@ -247,26 +248,13 @@ export function replaceElementWithIcon(
 // Safari applies the page's CSP (img-src) to extension URLs, so icons are
 // inlined as data: URLs read by the background script.
 const isSafari = Browser.runtime.getURL('').startsWith('safari-web-extension:');
-const dataUrls = new Map<string, Promise<string | undefined>>();
+const getIconDataUrl = createBundledIconDataReader((message) =>
+  Browser.runtime.sendMessage(message)
+);
 const pendingIcons = new WeakMap<
   HTMLElement,
   { iconName: string; fileName: string; provider: Provider }
 >();
-
-function getIconDataUrl(iconName: string): Promise<string | undefined> {
-  let url = dataUrls.get(iconName);
-  if (!url) {
-    url = Browser.runtime.sendMessage({ cmd: 'getIconDataUrl', iconName }).then(
-      (res) => res as string | undefined,
-      () => {
-        dataUrls.delete(iconName); // retry on the next row; the original icon stays meanwhile
-        return undefined;
-      }
-    );
-    dataUrls.set(iconName, url);
-  }
-  return url;
-}
 
 function lookForMatch(
   fileName: string,
