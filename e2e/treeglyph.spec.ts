@@ -475,6 +475,17 @@ test('a usable inset panel replaces only the native code tree, never the listing
     await options.reload();
     await expect(root).toHaveAttribute('data-treeglyph-scheme', 'light');
     await expect(native).toBeHidden();
+    // A real, brief pointer excursion must not dismiss the floating panel.
+    // These waits deliberately measure the grace period, not rendering speed.
+    await surface.hover();
+    await page.mouse.move(2, 2);
+    await page.waitForTimeout(200);
+    await expect(panel).not.toHaveClass(/collapsed/);
+    await expect(native).toBeHidden();
+    await surface.hover();
+    await page.waitForTimeout(850);
+    await expect(panel).not.toHaveClass(/collapsed/);
+    await expect(native).toBeHidden();
     // Observe the first painted collapse frame, not a sleep inside a 160 ms
     // window. Keyboard/pointer ownership and native restoration change immediately.
     for (const motion of ['no-preference', 'reduce'] as const) {
