@@ -1,3 +1,4 @@
+import { raiseError } from 'analytics'
 import { useConfigs } from 'containers/ConfigsContext'
 import { GITHUB_OAUTH } from 'env'
 import { Base64 } from 'js-base64'
@@ -15,6 +16,7 @@ import { useEnterpriseStatBarStyleFix } from './hooks/useEnterpriseStatBarStyleF
 import { useGitHubAttachCopySnippetButton } from './hooks/useGitHubAttachCopySnippetButton'
 import { useGitHubCodeFold } from './hooks/useGitHubCodeFold'
 import { useGitHubReviewStatus } from './hooks/useGitHubReviewStatus'
+import { repositoryTreeNodes } from './repositoryTreeNodes'
 
 export function processTree(tree: TreeNode[]): TreeNode {
   // nodes are created from items and put onto tree
@@ -124,6 +126,8 @@ export const GitHub: Platform = {
     const userName: MetaData['userName'] | undefined = metaFromDOM.userName || metaFromURL.userName
     const repoName: MetaData['repoName'] | undefined = metaFromDOM.repoName || metaFromURL.repoName
     if (!userName || !repoName) {
+      // Anonymous code/release views can supply a valid identity only in the URL.
+      raiseError(new Error('Cannot resolve repository metadata from DOM or URL'))
       return null
     }
 
@@ -170,14 +174,15 @@ export const GitHub: Platform = {
       branchUrl,
     }
   },
-  getTreeData(metaData, path = '/', recursive, accessToken) {
+  async getTreeData(metaData, path = '/', recursive, accessToken, signal) {
+    signal?.throwIfAborted()
     const pullId = URLHelper.isInPullPage()
-    if (pullId) return getPullRequestTreeData(metaData, pullId, accessToken)
+    if (pullId) return getPullRequestTreeData(metaData, pullId, accessToken, undefined, signal)
 
     const commitId = URLHelper.isInCommitPage()
-    if (commitId) return getCommitTreeData(metaData, commitId, accessToken)
+    if (commitId) return getCommitTreeData(metaData, commitId, accessToken, signal)
 
-    return getRepositoryTreeData(metaData, path, recursive, accessToken)
+    return getRepositoryTreeData(metaData, path, recursive, accessToken, signal)
   },
   shouldExpandSideBar(deferToNativeFileTree = null) {
     return Boolean(
@@ -192,6 +197,8 @@ export const GitHub: Platform = {
     )
   },
   markNativeCodeTreeParts: DOMHelper.markNativeCodeTreeParts,
+  watchNativeColumn: DOMHelper.watchNativeColumn,
+  focusNativeReviewNavigation: DOMHelper.focusNativeReviewNavigation,
   shouldExpandAll() {
     return Boolean(URLHelper.isInPullPage() || URLHelper.isInCommitPage())
   },
@@ -260,10 +267,16 @@ async function getRepositoryTreeData(
   path: string,
   recursive: boolean | undefined,
   accessToken: string | undefined,
+  signal?: AbortSignal,
 ) {
   const sha = path === '/' ? branchName : pathSHAMap.get(path)
   if (!sha) throw new Error(`No sha for path "${path}"`)
   const treeData = await API.getTreeData(userName, repoName, sha, recursive, accessToken)
+
+  // The token or repository can change while the body is arriving. An old
+  // response must neither seed deferred folder paths nor request .gitmodules.
+  signal?.throwIfAborted()
+  if (path === '/') pathSHAMap.clear()
 
   // remove deep items
   if (treeData.truncated) {
@@ -283,25 +296,12 @@ async function getRepositoryTreeData(
     })
   }
 
-  const root = processTree(
-    treeData.tree.map(item => ({
-      path: item.path || '',
-      type: item.type || 'blob',
-      symlink: item.mode === '120000',
-      name: item.path?.split('/').pop() || '',
-      url:
-        item.url && item.type && item.path
-          ? URLHelper.getItemUrl(userName, repoName, branchName, item.type, item.path)
-          : undefined,
-      permalink: URLHelper.getItemUrl(userName, repoName, treeData.sha, item.type, item.path),
-      rawLink:
-        item.url && item.type === 'blob' && item.path
-          ? URLHelper.getItemUrl(userName, repoName, branchName, 'raw', item.path)
-          : undefined,
-      contents: item.type === 'tree' ? [] : undefined,
-      sha: item.sha,
-    })),
-  )
+  const root = processTree(repositoryTreeNodes(
+    treeData.tree,
+    `${window.location.origin}/${userName}/${repoName}`,
+    branchName,
+    treeData.sha,
+  ))
 
   const gitModules = root.contents?.find(
     item => item.type === 'blob' && item.name === '.gitmodules',

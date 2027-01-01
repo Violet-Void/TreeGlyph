@@ -6,15 +6,18 @@ export async function getCommitTreeData(
   { userName, repoName }: Pick<MetaData, 'userName' | 'repoName' | 'branchName'>,
   commitSHA: string,
   accessToken: string | undefined,
+  signal?: AbortSignal,
 ) {
   const treeData = (
-    await API.getPaginatedData<GitHubAPI.CommitResponseData>(page =>
-      API.requestCommitTreeData(userName, repoName, commitSHA, page, accessToken),
+    await API.getPaginatedData<GitHubAPI.CommitResponseData>(
+      page => API.requestCommitTreeData(userName, repoName, commitSHA, page, accessToken),
+      signal,
     )
   )
     .map(({ files }) => files)
     .flat()
 
+  signal?.throwIfAborted()
   const [, documents] = await API.getCommitPageDocuments(/* userName, repoName, commitSHA */)
 
   const getItemURL = (path: string) => {

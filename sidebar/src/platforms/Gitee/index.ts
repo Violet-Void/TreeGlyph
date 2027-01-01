@@ -1,6 +1,6 @@
 import { GITEE_OAUTH } from 'env'
 import { Base64 } from 'js-base64'
-import { errors, platform } from 'platforms'
+import { platform } from 'platforms'
 import { Platform } from 'platforms/platform'
 import { useCallback, useEffect } from 'react'
 import { resolveGitModules } from 'utils/gitSubmodule'
@@ -116,9 +116,10 @@ export const Gitee: Platform = {
       branchUrl,
     }
   },
-  async getTreeData(metaData, path, recursive, accessToken) {
+  async getTreeData(metaData, path, recursive, accessToken, signal) {
     const { userName, repoName, branchName } = metaData
-    const treeData = await API.getTreeData(userName, repoName, branchName)
+    const treeData = await API.getTreeData(userName, repoName, branchName, accessToken)
+    signal?.throwIfAborted()
 
     const root = processTree(
       treeData.tree.map(item => ({
@@ -181,10 +182,6 @@ export const Gitee: Platform = {
   usePlatformHooks() {
     useProgressBar()
   },
-  mapErrorMessage: (error: Error) =>
-    ({
-      ['Only signed in user is allowed to call APIs.']: errors.BAD_CREDENTIALS,
-    })[error.message],
 }
 
 export function useGiteeAttachCopySnippetButton(copySnippetButton: boolean) {

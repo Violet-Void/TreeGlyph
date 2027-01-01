@@ -18,13 +18,13 @@ export function useVisibleNodesGenerator(metaData: MetaData | null) {
 
   // Only run when metadata or accessToken changes
   const createVNG = useCallback(
-    async function* createVNG() {
+    async function createVNG(signal: AbortSignal) {
       if (!metaData) return
 
       setStateContext('tree-loading')
       const { userName, repoName, branchName } = metaData
       try {
-        const { root: treeRoot, defer = false } = yield await platform.getTreeData(
+        const { root: treeRoot, defer = false } = await platform.getTreeData(
           {
             branchName,
             userName,
@@ -33,7 +33,9 @@ export function useVisibleNodesGenerator(metaData: MetaData | null) {
           '/',
           true,
           config.accessToken,
+          signal,
         )
+        if (signal.aborted) return
         setStateContext('tree-rendering')
 
         setVisibleNodesGenerator(
@@ -42,14 +44,24 @@ export function useVisibleNodesGenerator(metaData: MetaData | null) {
             defer,
             compress: config.compressSingletonFolder,
             async getTreeData(path) {
-              const { root } = await platform.getTreeData(metaData, path, false, config.accessToken)
-              return root
+              if (signal.aborted) return null
+              try {
+                const { root } = await platform.getTreeData(metaData, path, false, config.accessToken, signal)
+                return signal.aborted ? null : root
+              } catch (err) {
+                if (!signal.aborted) {
+                  if (err instanceof Error) handleNetworkError(err)
+                  else throw err
+                }
+                return null
+              }
             },
           }),
         )
 
         setStateContext('tree-rendered')
       } catch (err) {
+        if (signal.aborted) return
         if (err instanceof Error) handleNetworkError(err)
         else throw err
       }
@@ -58,14 +70,7 @@ export function useVisibleNodesGenerator(metaData: MetaData | null) {
     [metaData, config.accessToken],
   )
 
-  useAbortableEffect(
-    useCallback(
-      () => ({
-        getAsyncGenerator: createVNG,
-      }),
-      [createVNG],
-    ),
-  )
+  useAbortableEffect(createVNG)
 
   return visibleNodesGenerator
 }

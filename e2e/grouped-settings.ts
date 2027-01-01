@@ -18,7 +18,7 @@ export async function checkGroupedSettings(page: Page, panel: Locator) {
   // These instructions must be readable without hovering, even on touch.
   for (const text of [
     'Hold this key while toggling a folder to include its descendants.',
-    'Auto uses TreeGlyph on code pages and keeps GitHub’s changed-files tree on pull requests.',
+    'Auto uses TreeGlyph on code pages and keeps GitHub’s PR tree by default. With the experimental file column, Auto opens TreeGlyph in a supported Files changed pane; other review pages use a manual drawer.',
   ]) {
     const hint = settings.getByText(text, { exact: true });
     await expect(hint).toBeVisible();

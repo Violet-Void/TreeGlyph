@@ -1,8 +1,13 @@
 @mixin github($github-content-width) {
   // Only a loaded, interactive file explorer replaces GitHub navigation. CSS follows settings, collapse,
   // errors, unmount and Turbo replacements without clicking GitHub's toggle
-  // or changing its saved preference. Never touch PR/diff or Copilot panes.
+  // or changing its saved preference. Never hide unrelated review or Copilot controls.
   @media screen {
+    // Hide the native tree contents, NOT its layout box or host splitter.
+    // Visibility also removes the controls from focus and accessibility.
+    html[data-treeglyph-column-docked]:has(#treeglyph-root [data-treeglyph-column-panel]:not(.collapsed) .file-explorer, #treeglyph-root [data-treeglyph-column-recovery]:not(.collapsed)) [data-treeglyph-column-source] {
+      > :not(#treeglyph-root), > :not(#treeglyph-root) * { visibility: hidden !important; }
+    }
     html[data-treeglyph-platform='GitHub']:has(#treeglyph-root .treeglyph-side-bar-body-wrapper:not(.collapsed) .treeglyph-side-bar-content:not([inert]) .file-explorer) {
       [data-treeglyph-native-code-tree] { display: none !important; }
     }
@@ -14,8 +19,8 @@
         min-width: $github-content-width;
       }
 
-      &[data-with-treeglyph-spacing='left'],
-      &[data-with-treeglyph-spacing='right'] {
+      &:not([data-treeglyph-column-docked])[data-with-treeglyph-spacing='left'],
+      &:not([data-treeglyph-column-docked])[data-with-treeglyph-spacing='right'] {
         body { min-width: 0; } // the inset panel reserves its gutter on either side
         #files-bucket,
         .files-bucket {
@@ -29,7 +34,7 @@
         }
       }
 
-      &[data-with-treeglyph-spacing='right'] {
+      &:not([data-treeglyph-column-docked])[data-with-treeglyph-spacing='right'] {
         body {
           .container-xl {
             margin-left: max(

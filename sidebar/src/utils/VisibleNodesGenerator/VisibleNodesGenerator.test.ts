@@ -102,3 +102,21 @@ describe('Singleton folder compression', () => {
     expect(getNodeBaseName(compressed)).toBe('components')
   })
 })
+
+it('expands a known-empty folder in a complete tree without consulting a deferred loader', async () => {
+  const folder: TreeNode = { name: 'empty', path: 'empty', type: 'tree', contents: [] }
+  let loads = 0
+  const generator = new VisibleNodesGenerator({
+    root: { name: '', path: '', type: 'tree', contents: [folder] },
+    defer: false,
+    compress: false,
+    async getTreeData() {
+      loads++
+      return null
+    },
+  })
+  await new Promise<VisibleNodes>(resolve => generator.onNextUpdate(resolve))
+  await generator.setExpand(folder, true)
+  expect(generator.expandedNodes.has(folder.path)).toBe(true)
+  expect(loads).toBe(0)
+})

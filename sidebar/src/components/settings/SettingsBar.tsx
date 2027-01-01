@@ -23,7 +23,8 @@ export function SettingsBarContent({ toggleShow }: { toggleShow: () => void }) {
   const reload = useContext(ReloadContext)
   const config = useConfigs()
   const appearance = useAppearance()
-  const exchangingToken = useLoadedContext(SideBarStateContext).value === 'getting-access-token'
+  const sidebarState = useLoadedContext(SideBarStateContext).value
+  const revealToken = sidebarState === 'getting-access-token' || sidebarState === 'error-due-to-auth'
   useUpdateEffect(() => {
     window.location.reload()
   }, [config.value.pjaxMode])
@@ -81,7 +82,7 @@ export function SettingsBarContent({ toggleShow }: { toggleShow: () => void }) {
           <SettingsDisclosure
             title="Access token"
             hint="Access for this host"
-            reveal={exchangingToken}
+            reveal={revealToken}
           >
             <AccessTokenSettings />
           </SettingsDisclosure>

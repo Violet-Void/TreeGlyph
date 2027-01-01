@@ -1,15 +1,8 @@
-import { raiseError } from 'analytics'
-import { errors } from 'platforms'
+import { fetchWithAccessToken } from 'platforms/accessToken'
+import { errors } from 'platforms/errors'
+import { readJsonResponse } from 'platforms/jsonResponse'
 import { is } from 'utils/is'
 import { treeglyphServiceHost } from 'utils/networkService'
-
-function isEmptyProject(content: JSONValue) {
-  return is.JSON.object(content) && content?.['message'] === 'Git Repository is empty.'
-}
-
-function isBlockedProject(content: JSONValue) {
-  return is.JSON.object(content) && content?.['message'] === 'Repository access blocked'
-}
 
 async function request(
   url: string,
@@ -19,39 +12,24 @@ async function request(
     accessToken?: string
   } = {},
 ) {
-  const headers = {} as HeadersInit & {
-    Authorization?: string
+  // Gitee API URLs point at gitee.com, including on opt-in custom sites.
+  // Never send another site's saved token or silently fall back to anonymous.
+  if (accessToken && new URL(url).origin !== window.location.origin) {
+    throw new Error(errors.TOKEN_ORIGIN_MISMATCH)
   }
-  if (accessToken) {
-    headers.Authorization = `token ${accessToken}`
-  }
-  try {
-    const res = await fetch(url, { headers })
-    const contentType = res.headers.get('Content-Type') || res.headers.get('content-type')
-    if (!contentType) {
-      throw new Error(`Response has no content type`)
-    } else if (!contentType.includes('application/json')) {
-      throw new Error(`Response content type is ${contentType}`)
-    }
-    // About res.ok:
-    // True if res.status between 200~299
-    // Ref: https://developer.mozilla.org/en-US/docs/Web/API/Response/ok
-    if (res.ok) {
-      return res.json()
-    } else {
-      if (res.status === 404 || res.status === 401) throw new Error(errors.NOT_FOUND)
-      else if (res.status === 500) throw new Error(errors.SERVER_FAULT)
-      else {
-        const content = await res.json()
-        if (isEmptyProject(content)) throw new Error(errors.EMPTY_PROJECT)
-        if (isBlockedProject(content)) throw new Error(errors.BLOCKED_PROJECT)
-        // Unknown type of error, report it!
-        raiseError(new Error(res.statusText))
-        throw new Error(content && content.message)
-      }
-    }
-  } catch {
-    throw new Error(errors.CONNECTION_BLOCKED)
+  const res = await fetchWithAccessToken(url, accessToken)
+  if (res.status >= 500) throw new Error(errors.SERVER_FAULT)
+  const content = await readJsonResponse(res)
+  if (res.ok) return content
+
+  const message = is.JSON.object(content) ? content.message : undefined
+  switch (message) {
+    case 'Git Repository is empty.': throw new Error(errors.EMPTY_PROJECT)
+    case 'Repository access blocked': throw new Error(errors.BLOCKED_PROJECT)
+    case 'Only signed in user is allowed to call APIs.': throw new Error(errors.BAD_CREDENTIALS)
+    // Keep an unsupported API response recoverable; don't expose arbitrary
+    // response text or misreport a completed HTTP exchange as a connection loss.
+    default: throw new Error(errors.INVALID_RESPONSE)
   }
 }
 

@@ -1,4 +1,3 @@
-import { useConfigs } from 'containers/ConfigsContext'
 import { errors, platform, platformName } from 'platforms'
 import { useCallback } from 'react'
 import { useLoadedContext } from 'utils/hooks/useLoadedContext'
@@ -6,7 +5,6 @@ import { SideBarErrorContext } from '../../containers/ErrorContext'
 import { SideBarStateContext } from '../../containers/SideBarState'
 
 export function useHandleNetworkError() {
-  const { accessToken } = useConfigs().value
   const changeErrorContext = useLoadedContext(SideBarErrorContext).onChange
   const changeStateContext = useLoadedContext(SideBarStateContext).onChange
 
@@ -23,20 +21,14 @@ export function useHandleNetworkError() {
         return
       }
 
-      if (
-        message === errors.NOT_FOUND ||
-        message === errors.BAD_CREDENTIALS ||
-        message === errors.API_RATE_LIMIT
-      ) {
-        changeStateContext('error-due-to-auth')
-        return
-      }
-
-      if (message === errors.CONNECTION_BLOCKED) {
-        if (accessToken) changeErrorContext(`Cannot connect to ${platformName}.`)
-        else changeStateContext('error-due-to-auth')
-
-        return
+      switch (message) {
+        case errors.TOKEN_ORIGIN_MISMATCH: return changeStateContext({ accessIssue: 'token-origin' })
+        case errors.BAD_CREDENTIALS: return changeStateContext({ accessIssue: 'credentials' })
+        case errors.NOT_FOUND: return changeStateContext({ accessIssue: 'not-found' })
+        case errors.FORBIDDEN: return changeStateContext({ accessIssue: 'forbidden' })
+        case errors.API_RATE_LIMIT: return changeStateContext({ accessIssue: 'rate-limit' })
+        case errors.INVALID_RESPONSE: return changeStateContext({ accessIssue: 'response' })
+        case errors.CONNECTION_BLOCKED: return changeStateContext({ accessIssue: 'connection' })
       }
 
       if (message === errors.SERVER_FAULT) {
@@ -48,6 +40,6 @@ export function useHandleNetworkError() {
       changeErrorContext('Something unexpected happened.')
       throw err
     },
-    [accessToken, changeErrorContext, changeStateContext],
+    [changeErrorContext, changeStateContext],
   )
 }

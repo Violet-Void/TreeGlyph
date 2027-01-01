@@ -71,7 +71,7 @@ export class FlattenLayer extends CompressLayer {
   $setExpand = (node: TreeNode, expand: boolean) => {
     this.barelySetExpand(node, expand)
     // The `node.contents?.length` condition is critical to search performance as it reduces lots of function calls
-    if (expand && node.type === 'tree' && !node.contents?.length)
+    if (this.defer && expand && node.type === 'tree' && !node.contents?.length)
       return this.loadTreeData(node.path)
   }
   setExpand = withEffect(this.$setExpand, this.generateVisibleNodes)
