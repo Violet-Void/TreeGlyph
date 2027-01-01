@@ -290,6 +290,21 @@ for (const floor of ['html{height:100%}', 'html{min-height:100vh}', 'html{height
   });
 }
 
+test('an accepted gutter releases when a fixed-size host starts scrolling', async () => {
+  await withRepo({ sidebarToggleMode: 'persistent', intelligentToggle: true }, async page => {
+    await page.addStyleTag({ content: 'html{width:100vw;height:100%;overflow-x:hidden}body{height:100%}' });
+    const widths = () => page.evaluate(() => [document.documentElement.clientWidth, document.body.clientWidth]);
+    await expect(page.locator('.node-item[title="README.md"]')).toBeVisible();
+    await page.setViewportSize({ width: 1050, height: 520 });
+    await expect.poll(widths).toEqual([1050, 769]); // The gutter is already accepted.
+    const history = page.getByText('More history', { exact: true });
+    await history.click(); // Only the usable viewport loses 16px; the outer boxes stay fixed.
+    await expect.poll(widths).toEqual([1034, 1050]);
+    await history.click();
+    await expect.poll(widths).toEqual([1050, 769]);
+  });
+});
+
 test('a scrollbar that outlasts a rejected gutter does not strand a fixed-size host', async () => {
   await withRepo({ sidebarToggleMode: 'persistent', intelligentToggle: true }, async page => {
     await page.addStyleTag({ content: 'html{width:100vw;height:100%;overflow-x:hidden}body{height:100%}' });
@@ -309,19 +324,21 @@ test('a scrollbar that outlasts a rejected gutter does not strand a fixed-size h
   });
 });
 
-for (const source of ['transition', 'image'] as const) {
+for (const source of ['transition', 'reduced-motion toggle', 'image'] as const) {
   test(`a descendant-only ${source} resize restores space without another host DOM edit`, async () => {
     const svg = (height: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="208" height="${height}"/>`;
-    const controls = source === 'transition'
+    const controls = source !== 'image'
       ? '<input id="compact" type="checkbox"><label for="compact">Compact preview</label><div class="preview-chart"></div>'
       : `<button onclick="this.nextElementSibling.src='/compact-preview.svg'">Load compact preview</button>
           <img class="preview-chart" alt="" src="data:image/svg+xml,${encodeURIComponent(svg(208))}">`;
     await withRepo({ sidebarToggleMode: 'persistent', intelligentToggle: true }, async page => {
       // Only a nested chart changes. The fixed outer boxes never notify a resize.
+      if (source === 'reduced-motion toggle') await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.addStyleTag({ content: `
         html,body,main{height:100%;box-sizing:border-box}
         .preview{container-type:inline-size}
-        div.preview-chart{height:40vh;transition:height 350ms}
+        div.preview-chart{height:40vh}
+        @media(prefers-reduced-motion:no-preference){div.preview-chart{transition:height 350ms}}
         img.preview-chart{display:block;width:208px}
         #compact:checked ~ .preview-chart{height:10px}
         @container(max-width:800px){.preview-extra{height:48vh}}` });
@@ -333,7 +350,8 @@ for (const source of ['transition', 'image'] as const) {
       await expect.poll(widths).toEqual([1050, 1050]);
       const chart = page.locator('.preview-chart');
       await expect(chart).toHaveCSS('height', '208px');
-      if (source === 'transition') {
+      if (source !== 'image') {
+        if (source === 'reduced-motion toggle') await expect(chart).toHaveCSS('transition-duration', '0s');
         await page.getByRole('checkbox', { name: 'Compact preview' }).check();
       } else {
         const requested = Promise.withResolvers<void>();

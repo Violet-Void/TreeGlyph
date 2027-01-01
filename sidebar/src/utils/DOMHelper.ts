@@ -93,6 +93,7 @@ export function reservePinnedSpace(panel: HTMLElement, placement: Config['sideba
       treeglyphDescriptionTarget.setAttribute(spacingAttributeName, value)
   }
   let frame: number | undefined
+  let settledLayoutWidth: number
   function queueMeasure() {
     if (frame === undefined) frame = requestAnimationFrame(() => {
       frame = undefined
@@ -127,11 +128,13 @@ export function reservePinnedSpace(panel: HTMLElement, placement: Config['sideba
     // outer box. Listen for completion instead of observing every descendant
     // or forcing a trial on every animation frame.
     const options = { capture: true, signal: recovery.signal }
-    const settled = ({ target }: Event) => {
+    const hostChanged = ({ target }: Event) => {
       if (target instanceof Node && isHostNode(target)) queueMeasure()
     }
-    for (const event of ['transitionend', 'animationend', 'load'])
-      treeglyphDescriptionTarget.addEventListener(event, settled, options)
+    // A native control can change :checked without editing an attribute or
+    // starting a transition (in particular under reduced motion).
+    for (const event of ['change', 'transitionend', 'animationend', 'load'])
+      treeglyphDescriptionTarget.addEventListener(event, hostChanged, options)
     document.fonts?.addEventListener('loadingdone', queueMeasure, options)
   }
   function measure() {
@@ -140,21 +143,27 @@ export function reservePinnedSpace(panel: HTMLElement, placement: Config['sideba
     const needed = minHostWidth + width + 2 * gap
     const couldFit = () => width > 0 && treeglyphDescriptionTarget.clientWidth >= needed
     const host = document.body
+    let accepted = false
     if (host && couldFit()) {
       // Only a real layout can account for the host's untouched opposite
       // margin/width constraints and a scrollbar introduced by reserving.
       space = placement
       restore()
-      if (couldFit() && host.getBoundingClientRect().width >= minHostWidth) {
-        watchContent(false)
-        return
-      }
+      accepted = couldFit() && host.getBoundingClientRect().width >= minHostWidth
     }
-    space = false
-    restore() // Reject an unstable trial before paint; don't poll to retry it.
+    if (!accepted) {
+      space = false
+      restore() // Reject an unstable trial before paint; don't poll to retry it.
+    }
+    settledLayoutWidth = treeglyphDescriptionTarget.clientWidth
     // A scrollbar can outlast the trial. It still limits an actual reservation,
     // but not whether the unscrolled window could regain enough space later.
-    watchContent(Boolean(host && width > 0 && window.innerWidth >= needed && host.getBoundingClientRect().width >= minHostWidth))
+    watchContent(!accepted && Boolean(host && width > 0 && window.innerWidth >= needed && host.getBoundingClientRect().width >= minHostWidth))
+  }
+  // With fixed outer boxes only the viewport may resize when a scrollbar
+  // appears. Ignore zoom-only events and transient widths from our own trial.
+  function onViewportResize() {
+    if (treeglyphDescriptionTarget.clientWidth !== settledLayoutWidth) queueMeasure()
   }
   const resize = window.ResizeObserver && new ResizeObserver(queueMeasure)
   resize?.observe(panel)
@@ -178,9 +187,12 @@ export function reservePinnedSpace(panel: HTMLElement, placement: Config['sideba
   sticky.observe(treeglyphDescriptionTarget, {
     attributes: true, attributeFilter: [spacingAttributeName], childList: true,
   })
+  const viewport = window.visualViewport
+  viewport?.addEventListener('resize', onViewportResize)
   window.addEventListener('resize', queueMeasure)
   measure()
   return () => {
+    viewport?.removeEventListener('resize', onViewportResize)
     window.removeEventListener('resize', queueMeasure)
     if (frame !== undefined) cancelAnimationFrame(frame)
     resize?.disconnect()
