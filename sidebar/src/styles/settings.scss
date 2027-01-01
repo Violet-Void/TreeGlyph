@@ -1,3 +1,23 @@
+// The token editor is also mounted in the standalone error-recovery panel.
+@mixin treeglyph-settings-action {
+  appearance: none;
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 6px;
+  width: 100%; margin: 0 0 6px; padding: 8px 10px;
+  border: 0; border-radius: 9px; box-shadow: none;
+  background: var(--color-accent-subtle); color: var(--color-accent-fg);
+  font: inherit; font-size: 12px; font-weight: 600; text-align: start; cursor: pointer;
+  &:hover { text-decoration: underline; }
+}
+
+@mixin treeglyph-settings-input-row($input) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  #{$input} { flex: 1 1 7em; margin: 0; min-width: 0; max-width: 100%; }
+  input { min-width: 0; max-width: 100%; }
+}
+
 // One sheet and one scroll owner. Only real controls get a contrasting edge;
 // card boundaries and row grouping use surface tone, spacing and quiet rules.
 #treeglyph-sidebar-settings {
@@ -163,13 +183,7 @@
     input:focus-visible + span { outline: 2px solid var(--color-accent-fg); outline-offset: 2px; }
   }
   .settings-link, .settings-reload {
-    appearance: none;
-    display: inline-flex; align-items: center; justify-content: space-between; gap: 6px;
-    width: 100%; margin: 0 0 6px; padding: 8px 10px;
-    border: 0; border-radius: 9px; box-shadow: none;
-    background: var(--color-accent-subtle); color: var(--color-accent-fg);
-    font: inherit; font-size: 12px; font-weight: 600; text-align: start; cursor: pointer;
-    &:hover { text-decoration: underline; }
+    @include treeglyph-settings-action;
   }
   .settings-reload { width: auto; margin: 0; background: transparent; padding: 5px 3px; }
   .settings-disclosure {
@@ -180,21 +194,7 @@
     &[open] > summary > svg { transform: rotate(90deg); }
   }
   .settings-detail-body { min-width: 0; padding: 0 2px 8px; }
-  .settings-token {
-    color: var(--color-fg-muted); font-size: 12px; overflow-wrap: anywhere;
-    p { margin: 0 0 6px; }
-    a { color: var(--color-accent-fg); text-decoration: underline; }
-    .hint { display: block; margin-top: 5px; }
-  }
-  .access-token-input-control { margin-top: 6px; }
-  .access-token-input-control, .settings-shortcut-control {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 5px;
-    .access-token-input, .settings-shortcut-input { flex: 1 1 7em; margin: 0; min-width: 0; max-width: 100%; }
-    input { min-width: 0; max-width: 100%; }
-  }
+  .settings-shortcut-control { @include treeglyph-settings-input-row('.settings-shortcut-input'); }
   .settings-shortcut { padding: 6px 0; }
   .settings-shortcut > label { display: block; font-size: 12px; margin-bottom: 4px; }
   .settings-shortcut-input, .settings-small-action {
@@ -215,4 +215,31 @@
 #treeglyph-root[data-treeglyph-scheme='dark-void'] #treeglyph-sidebar-settings {
   // Shared accessible edge for actual controls, not decorative card outlines.
   --settings-edge: var(--color-btn-border);
+}
+
+// Both presentations share the editor controls without importing the overlay layout.
+#treeglyph-root .treeglyph-side-bar .settings-token {
+  color: var(--color-fg-muted); font-size: 12px; overflow-wrap: anywhere;
+  &, *, *::before, *::after { box-sizing: border-box; }
+  p { margin: 0 0 6px; }
+  a { color: var(--color-accent-fg); text-decoration: underline; }
+  .settings-link { @include treeglyph-settings-action; }
+  :is(button, input, a):focus-visible {
+    outline: 2px solid var(--color-accent-fg);
+    outline-offset: 2px;
+  }
+  .access-token-input-control {
+    margin-top: 6px;
+    @include treeglyph-settings-input-row('.access-token-input');
+  }
+}
+#treeglyph-root .treeglyph-side-bar .description-area > .settings-section {
+  margin-top: 12px;
+  h3 { margin: 0 0 6px; font-size: 12px; font-weight: 650; }
+  .settings-card {
+    padding: 8px;
+    min-width: 0;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--color-canvas-default) 95%, var(--color-accent-fg));
+  }
 }

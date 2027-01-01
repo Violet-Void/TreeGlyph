@@ -92,8 +92,14 @@ test('bad tokens cannot lock the real settings or survive an explicit replacemen
     expect(treeRequests.at(-1)).toBe('authenticated');
     const requestsAfterFailure = treeRequests.length;
     await panel.getByRole('button', { name: 'Manage access token' }).click();
-    await panel.getByRole('button', { name: 'Replace token' }).click();
-    const replacement = panel.getByLabel('Access token for github.com', { exact: true });
+    const restore = panel.getByRole('region', { name: 'Access Token', exact: true });
+    await expect(restore.getByRole('heading', { name: 'Access Token', exact: true })).toBeVisible();
+    await restore.getByRole('button', { name: 'Replace token' }).click();
+    const controls = restore.locator('.access-token-input-control');
+    await expect(controls).toHaveCSS('display', 'flex');
+    await expect(controls).toHaveCSS('flex-wrap', 'wrap');
+    await expect.poll(() => restore.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    const replacement = restore.getByLabel('Access token for github.com', { exact: true });
     await expect(replacement).toHaveAttribute('type', 'password');
     await expect(replacement).toHaveValue('');
     await replacement.fill(accepted);
