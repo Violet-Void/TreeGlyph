@@ -4,7 +4,7 @@ import type Browser from 'webextension-polyfill';
 
 const bundle = path.resolve(__dirname, '../dist/chrome-edge');
 const repo = 'https://github.com/acme/demo';
-const fixture = (source: boolean) => `<!doctype html><html lang="en"><head>
+const fixture = (source: boolean, controls: string) => `<!doctype html><html lang="en"><head>
 <meta name="octolytics-dimension-repository_nwo" content="acme/demo">
 <style>
 html::-webkit-scrollbar{width:16px} .details{container-type:inline-size}
@@ -21,9 +21,10 @@ ${source ? '<button id="branch-picker-repos-header-ref-selector"><span>main</spa
 <button onclick="const next=document.createElement('body');next.append(document.querySelector('main').cloneNode(true));document.body.replaceWith(next);document.dispatchEvent(new Event('turbo:load'))">Refresh overview</button>
 <details><summary>More history</summary><p style="height:110vh">History</p></details>
 <section class="details"><details><summary>Wrapping details</summary><p class="wrapping-details">Details</p></details></section>
+${controls}
 </main></body></html>`;
 
-async function withRepo(config: object, run: (page: Page) => Promise<void>) {
+async function withRepo(config: object, run: (page: Page) => Promise<void>, controls = '') {
   const context = await chromium.launchPersistentContext('', {
     channel: 'chromium',
     ignoreDefaultArgs: ['--hide-scrollbars'], // Exercise a real classic scrollbar when content overflows.
@@ -36,7 +37,7 @@ async function withRepo(config: object, run: (page: Page) => Promise<void>) {
     await context.route(/^https?:\/\//, route => {
       const url = new URL(route.request().url());
       if (url.origin === 'https://github.com' && ['/acme/demo', '/acme/demo/tree/main'].includes(url.pathname))
-        return route.fulfill({ contentType: 'text/html', body: fixture(url.pathname.endsWith('/tree/main')) });
+        return route.fulfill({ contentType: 'text/html', body: fixture(url.pathname.endsWith('/tree/main'), controls) });
       if (url.origin !== 'https://api.github.com') return route.abort();
       const json = (body: object) => route.fulfill({ json: body, headers: { 'access-control-allow-origin': '*' } });
       // biome-ignore lint/style/useNamingConvention: the fixture mirrors GitHub's API.
@@ -98,6 +99,50 @@ for (const policy of [null, false] as const) {
     });
   });
 }
+
+test('an explicit pin keeps the file tree across an anchor but not a same-document page change', async () => {
+  await withRepo({ sidebarToggleMode: 'float', intelligentToggle: false }, async page => {
+    const panel = page.locator('.treeglyph-side-bar-body-wrapper');
+    const row = panel.getByText('README.md', { exact: true });
+    await page.locator('.treeglyph-toggle-show-button').hover();
+    await expect(row).toBeVisible();
+    await panel.getByRole('button', { name: 'Toggle sidebar dock mode between float and persistent' }).click();
+    await expect(row).toBeVisible();
+    await page.getByRole('link', { name: 'Jump to history' }).click();
+    await expect(page).toHaveURL(repo + '#history');
+    // A native fragment click emits no Turbo event. Give the 500ms URL watcher
+    // a full tick before asserting that the still-visible file tree was retained.
+    await page.waitForTimeout(750);
+    await expect(row).toBeVisible();
+    await page.getByRole('button', { name: 'Refresh overview' }).click();
+    await expect(row).toBeVisible();
+    await page.getByRole('link', { name: 'History view' }).click();
+    await expect(page).toHaveURL(repo + '?view=history');
+    await expect(panel).toHaveClass(/collapsed/);
+  }, `<a href="#history">Jump to history</a><p id="history">History</p>
+    <a href="?view=history" onclick="event.preventDefault();history.pushState(null,'',this.href);document.dispatchEvent(new Event('turbo:load'))">History view</a>`);
+});
+
+test('an explicit close or a changed expansion setting supersedes the retained pin', async () => {
+  await withRepo({ sidebarToggleMode: 'float', intelligentToggle: false }, async page => {
+    const panel = page.locator('.treeglyph-side-bar-body-wrapper');
+    const handle = page.locator('.treeglyph-toggle-show-button');
+    const pin = panel.getByRole('button', { name: 'Toggle sidebar dock mode between float and persistent' });
+    await handle.hover();
+    await pin.click();
+    await panel.getByRole('button', { name: 'Collapse sidebar', exact: true }).click();
+    // Closing an explicit pin can leave the saved value unchanged (already false).
+    await page.getByRole('button', { name: 'Refresh overview' }).click();
+    await expect(panel).toHaveClass(/collapsed/);
+    await handle.click();
+    await pin.click();
+    await expect(panel).toHaveClass(/toggle-mode-float/);
+    await pin.click();
+    await panel.getByRole('button', { name: 'Settings', exact: true }).click();
+    await panel.getByRole('switch', { name: 'Auto expand' }).click();
+    await expect(panel).toHaveClass(/collapsed/); // Auto does not open on this overview.
+  });
+});
 
 test('ordinary pin reserves a gutter only while the host has room, on either saved side', async ({}, info) => {
   await withRepo({ sidebarToggleMode: 'persistent', intelligentToggle: true, sidebarPlacement: 'right' }, async page => {
@@ -242,6 +287,74 @@ for (const floor of ['html{height:100%}', 'html{min-height:100vh}', 'html{height
       }
       await page.screenshot({ path: info.outputPath('restored-gutter.png') });
     });
+  });
+}
+
+test('a scrollbar that outlasts a rejected gutter does not strand a fixed-size host', async () => {
+  await withRepo({ sidebarToggleMode: 'persistent', intelligentToggle: true }, async page => {
+    await page.addStyleTag({ content: 'html{width:100vw;height:100%;overflow-x:hidden}body{height:100%}' });
+    const widths = () => page.evaluate(() => [document.documentElement.clientWidth, document.body.clientWidth]);
+    const wrap = page.getByText('Wrapping details', { exact: true });
+    const history = page.getByText('More history', { exact: true });
+    await expect(page.locator('.node-item[title="README.md"]')).toBeVisible();
+    await page.setViewportSize({ width: 820, height: 520 });
+    await wrap.click();
+    await page.setViewportSize({ width: 1050, height: 520 });
+    await expect.poll(widths).toEqual([1050, 1050]); // Gutter trial creates a scrollbar.
+    await history.click();
+    await expect.poll(widths).toEqual([1034, 1050]); // Even the overlay now scrolls.
+    await wrap.click();
+    await history.click(); // The layout viewport gains room, but neither fixed outer box resizes.
+    await expect.poll(widths).toEqual([1050, 769]);
+  });
+});
+
+for (const source of ['transition', 'image'] as const) {
+  test(`a descendant-only ${source} resize restores space without another host DOM edit`, async () => {
+    const svg = (height: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="208" height="${height}"/>`;
+    const controls = source === 'transition'
+      ? '<input id="compact" type="checkbox"><label for="compact">Compact preview</label><div class="preview-chart"></div>'
+      : `<button onclick="this.nextElementSibling.src='/compact-preview.svg'">Load compact preview</button>
+          <img class="preview-chart" alt="" src="data:image/svg+xml,${encodeURIComponent(svg(208))}">`;
+    await withRepo({ sidebarToggleMode: 'persistent', intelligentToggle: true }, async page => {
+      // Only a nested chart changes. The fixed outer boxes never notify a resize.
+      await page.addStyleTag({ content: `
+        html,body,main{height:100%;box-sizing:border-box}
+        .preview{container-type:inline-size}
+        div.preview-chart{height:40vh;transition:height 350ms}
+        img.preview-chart{display:block;width:208px}
+        #compact:checked ~ .preview-chart{height:10px}
+        @container(max-width:800px){.preview-extra{height:48vh}}` });
+      const widths = () => page.evaluate(() => [document.documentElement.clientWidth, document.body.clientWidth]);
+      await expect(page.locator('.node-item[title="README.md"]')).toBeVisible();
+      await page.setViewportSize({ width: 1050, height: 520 });
+      await expect.poll(widths).toEqual([1050, 769]);
+      await page.getByText('Open preview', { exact: true }).click();
+      await expect.poll(widths).toEqual([1050, 1050]);
+      const chart = page.locator('.preview-chart');
+      await expect(chart).toHaveCSS('height', '208px');
+      if (source === 'transition') {
+        await page.getByRole('checkbox', { name: 'Compact preview' }).check();
+      } else {
+        const requested = Promise.withResolvers<void>();
+        const release = Promise.withResolvers<void>();
+        await page.route('**/compact-preview.svg', async route => {
+          requested.resolve();
+          await release.promise;
+          await route.fulfill({ contentType: 'image/svg+xml', body: svg(10) });
+        });
+        try {
+          await page.getByRole('button', { name: 'Load compact preview' }).click();
+          await requested.promise;
+          // Finish the retry for the src mutation while the previous image is
+          // still displayed. Only the response's intrinsic size can restore space.
+          await page.evaluate(() => new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+          await expect.poll(widths).toEqual([1050, 1050]);
+        } finally { release.resolve(); }
+      }
+      await expect(chart).toHaveCSS('height', '10px');
+      await expect.poll(widths).toEqual([1050, 769]);
+    }, `<details class="preview"><summary>Open preview</summary>${controls}<div class="preview-extra"></div></details>`);
   });
 }
 

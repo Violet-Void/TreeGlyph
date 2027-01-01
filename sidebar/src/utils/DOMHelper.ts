@@ -99,24 +99,40 @@ export function reservePinnedSpace(panel: HTMLElement, placement: Config['sideba
       measure()
     })
   }
-  // An unstable fit (usually within one scrollbar of the cutoff) can hide a
-  // content-size change behind viewport-sized html *and* body. Watch for a
-  // host edit only in that case, never on a normal desktop or narrow overlay.
+  // Retry a rejected gutter on host changes, but never observe the entire page
+  // on a normal desktop or a window too narrow even without a scrollbar.
+  function isHostNode(target: Node) {
+    const el = target instanceof Element ? target : target.parentElement
+    return !el?.closest('#treeglyph-style-host, #treeglyph-root')
+  }
   const content = new MutationObserver(records => {
-    if (records.some(({ target, attributeName }) => {
-      if (attributeName === spacingAttributeName || attributeName?.startsWith('data-treeglyph-')) return false
-      const el = target instanceof Element ? target : target.parentElement
-      return !el?.closest('#treeglyph-style-host, #treeglyph-root')
-    })) queueMeasure()
+    if (records.some(({ target, attributeName }) =>
+      attributeName !== spacingAttributeName && !attributeName?.startsWith('data-treeglyph-') && isHostNode(target),
+    )) queueMeasure()
   })
-  let waitingForContent = false
+  let recovery: AbortController | null = null
   function watchContent(watch: boolean) {
-    if (watch === waitingForContent) return
-    waitingForContent = watch
-    if (watch) content.observe(treeglyphDescriptionTarget, {
+    if (watch === Boolean(recovery)) return
+    if (!watch) {
+      recovery?.abort()
+      recovery = null
+      content.disconnect()
+      return
+    }
+    recovery = new AbortController()
+    content.observe(treeglyphDescriptionTarget, {
       attributes: true, childList: true, subtree: true, characterData: true,
     })
-    else content.disconnect()
+    // A descendant can settle after the last DOM edit without resizing either
+    // outer box. Listen for completion instead of observing every descendant
+    // or forcing a trial on every animation frame.
+    const options = { capture: true, signal: recovery.signal }
+    const settled = ({ target }: Event) => {
+      if (target instanceof Node && isHostNode(target)) queueMeasure()
+    }
+    for (const event of ['transitionend', 'animationend', 'load'])
+      treeglyphDescriptionTarget.addEventListener(event, settled, options)
+    document.fonts?.addEventListener('loadingdone', queueMeasure, options)
   }
   function measure() {
     const width = panel.getBoundingClientRect().width
@@ -136,7 +152,9 @@ export function reservePinnedSpace(panel: HTMLElement, placement: Config['sideba
     }
     space = false
     restore() // Reject an unstable trial before paint; don't poll to retry it.
-    watchContent(Boolean(host && couldFit() && host.getBoundingClientRect().width >= minHostWidth))
+    // A scrollbar can outlast the trial. It still limits an actual reservation,
+    // but not whether the unscrolled window could regain enough space later.
+    watchContent(Boolean(host && width > 0 && window.innerWidth >= needed && host.getBoundingClientRect().width >= minHostWidth))
   }
   const resize = window.ResizeObserver && new ResizeObserver(queueMeasure)
   resize?.observe(panel)
@@ -166,7 +184,7 @@ export function reservePinnedSpace(panel: HTMLElement, placement: Config['sideba
     window.removeEventListener('resize', queueMeasure)
     if (frame !== undefined) cancelAnimationFrame(frame)
     resize?.disconnect()
-    content.disconnect()
+    watchContent(false)
     sticky.disconnect()
     space = false
     restore()

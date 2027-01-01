@@ -86,7 +86,7 @@ export function SideBar() {
     if (preferColumn && panelRef.current)
       return platform.watchNativeColumn?.(panelRef.current, setColumnMode)
   }, [preferColumn])
-  const [shouldExpand, setShouldExpand, toggleShowSideBar] = useShouldExpand(
+  const [shouldExpand, setShouldExpand, toggleShowSideBar, toggleDockMode] = useShouldExpand(
     preferColumn ? columnMode : 'ordinary',
     onAutoCollapseByNativeTree,
     keyboardNavRef,
@@ -304,12 +304,7 @@ export function SideBar() {
                           sx={{
                             transform: 'rotateY(180deg)',
                           }}
-                          onClick={() =>
-                            configContext.onChange({
-                              sidebarToggleMode:
-                                sidebarToggleMode === 'persistent' ? 'float' : 'persistent',
-                            })
-                          }
+                          onClick={toggleDockMode}
                         />
                       )}
                     </div>
@@ -499,8 +494,12 @@ function useGetDerivedExpansion() {
   )
 }
 
+// A fragment selects a line or diff on the same page; it is not a new expansion policy.
+const expansionPage = () => location.pathname + location.search
+
 function useUpdateExpansionAfterRedirect(
   enabled: boolean,
+  openPinPage: React.MutableRefObject<string | null>,
   update: (shouldExpand: boolean) => void,
   onAutoCollapseByNativeTree?: () => void,
   keyboardNavRef?: React.MutableRefObject<boolean>,
@@ -516,7 +515,8 @@ function useUpdateExpansionAfterRedirect(
     if (!enabled) return
     // check and update expand state if pinned and auto-expand checked
     if (sidebarToggleMode === 'persistent') {
-      let shouldExpand = getDerivedExpansion({
+      if (openPinPage.current !== expansionPage()) openPinPage.current = null
+      let shouldExpand = openPinPage.current !== null || getDerivedExpansion({
         intelligentToggle,
         sidebarToggleMode,
         deferToNativeFileTree,
@@ -559,6 +559,7 @@ function useUpdateExpansionAfterRedirect(
     }
   }, [
     enabled,
+    openPinPage,
     update,
     sidebarToggleMode,
     intelligentToggle,
@@ -569,17 +570,13 @@ function useUpdateExpansionAfterRedirect(
     setPendingFocusTarget,
   ])
 
+  // Explicit preference or presentation changes supersede a pin retained on this page.
+  useEffect(() => { openPinPage.current = null }, [enabled, intelligentToggle, deferToNativeFileTree, openPinPage])
   // `turbo:load` can fire before this component registers its redirect
   // listener on an initial page load. Derive the same state once on mount so
   // initial rendering cannot miss native-tree auto-collapse (and its hint).
   // Later navigations continue to use the redirect hook.
-  const previousMode = useRef(sidebarToggleMode)
-  useEffect(() => {
-    const pinning = previousMode.current === 'float' && sidebarToggleMode === 'persistent'
-    previousMode.current = sidebarToggleMode
-    // Pinning the open panel is a presentation change, not a navigation.
-    if (!pinning) updateForCurrentLocation()
-  }, [sidebarToggleMode, updateForCurrentLocation])
+  useEffect(updateForCurrentLocation, [updateForCurrentLocation])
   useAfterRedirect(updateForCurrentLocation)
 }
 
@@ -611,7 +608,15 @@ function useShouldExpand(
   useLayoutEffect(() => setOverride(null), [context])
   const reviewOpen = override ?? autoReview
   const shouldExpand = review ? reviewOpen : normalOpen
+  const openPinPage = useRef<string | null>(null)
+  const toggleDockMode = () => {
+    const pinning = sidebarToggleMode === 'float'
+    // Remember the explicit action, not every config transition into persistent mode.
+    openPinPage.current = pinning && shouldExpand && !error ? expansionPage() : null
+    onChange({ sidebarToggleMode: pinning ? 'persistent' : 'float' })
+  }
   const setShouldExpand = useCallback((open: boolean) => {
+    openPinPage.current = null
     if (review) {
       setOverride(open)
     } else {
@@ -627,13 +632,14 @@ function useShouldExpand(
   const $shouldExpand = error ? false : shouldExpand
   useUpdateExpansionAfterRedirect(
     !review,
+    openPinPage,
     setNormalOpen,
     onAutoCollapseByNativeTree,
     keyboardNavRef,
     setPendingFocusTarget,
   )
 
-  return [$shouldExpand, setShouldExpand, toggleShowSideBar] as const
+  return [$shouldExpand, setShouldExpand, toggleShowSideBar, toggleDockMode] as const
 }
 
 function useShowSidebarKeyboard(
