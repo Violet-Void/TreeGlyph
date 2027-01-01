@@ -144,6 +144,31 @@ test('an explicit close or a changed expansion setting supersedes the retained p
   });
 });
 
+for (const reveal of ['shortcut', 'handle'] as const) {
+  test(`a ${reveal} cannot remember an expansion while a fatal error hides the panel`, async () => {
+    await withRepo({ sidebarToggleMode: 'persistent', intelligentToggle: false, focusSearchInputShortcut: 'alt+k' }, async page => {
+      const panel = page.locator('.treeglyph-side-bar-body-wrapper');
+      const handle = page.locator('.treeglyph-toggle-show-button');
+      const treeUrl = '**/repos/acme/demo/git/trees/main*';
+      await page.context().route(treeUrl, route => route.fulfill({
+        status: 500, json: { message: 'Fixture server failure' }, headers: { 'access-control-allow-origin': '*' },
+      }));
+      await page.reload();
+      await expect(handle).toHaveClass(/error/);
+      await expect(page.getByText('GitHub server went down.', { exact: true })).toBeAttached();
+      if (reveal === 'shortcut') await page.keyboard.press('Alt+k');
+      else await handle.click();
+      await expect(panel).toHaveClass(/collapsed/);
+      await page.context().unroute(treeUrl); // The next load receives the normal fixture tree.
+      await page.reload();
+      await expect(handle).not.toHaveClass(/error/);
+      await expect(panel).toHaveClass(/toggle-mode-persistent.*collapsed/);
+      await handle.click();
+      await expect(panel.getByText('README.md', { exact: true })).toBeVisible();
+    });
+  });
+}
+
 test('ordinary pin reserves a gutter only while the host has room, on either saved side', async ({}, info) => {
   await withRepo({ sidebarToggleMode: 'persistent', intelligentToggle: true, sidebarPlacement: 'right' }, async page => {
     const panel = page.locator('.treeglyph-side-bar-body-wrapper');

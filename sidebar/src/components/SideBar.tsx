@@ -617,6 +617,8 @@ function useShouldExpand(
     onChange({ sidebarToggleMode: pinning ? 'persistent' : 'float' })
   }
   const setShouldExpand = useCallback((open: boolean) => {
+    // A fatal panel cannot open or close. Keep the last real choice intact.
+    if (error) return
     openPinPage.current = null
     if (review) {
       setOverride(open)
@@ -627,7 +629,7 @@ function useShouldExpand(
       if (sidebarToggleMode === 'persistent' && intelligentToggle !== null && intelligentToggle !== open)
         onChange({ intelligentToggle: open })
     }
-  }, [review, sidebarToggleMode, intelligentToggle, onChange])
+  }, [error, review, sidebarToggleMode, intelligentToggle, onChange])
   const toggleShowSideBar = useCallback(() => setShouldExpand(!shouldExpand), [setShouldExpand, shouldExpand])
 
   const $shouldExpand = error ? false : shouldExpand
