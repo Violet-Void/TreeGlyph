@@ -5,10 +5,10 @@ import { testURL } from './testURL'
 
 // TreeGlyph docks on the right by default. That side has its own CSS branch: the resize handle
 // moves to the inner edge and, in persistent mode, the body is indented with
-// `margin-right` instead of `margin-left` (DOMHelper.setBodyIndent → the
+// `margin-right` instead of `margin-left` (DOMHelper.reservePinnedSpace → the
 // `html[data-with-treeglyph-spacing='right']` rule). Nothing in the suite
 // exercised the right side before, so a regression there (e.g. a left-only
-// margin rule, or `setBodyIndent` ignoring placement) was invisible.
+// margin rule, or `reservePinnedSpace` ignoring placement) was invisible.
 //
 // We force config via TreeGlyph's URL-config channel (`?treeglyph-config-<key>=<json>`),
 // which overrides stored config for this load only and — crucially — disables

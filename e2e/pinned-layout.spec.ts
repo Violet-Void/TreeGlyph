@@ -1,0 +1,151 @@
+import path from 'node:path';
+import { chromium, expect, test, type Page } from '@playwright/test';
+import type Browser from 'webextension-polyfill';
+
+const bundle = path.resolve(__dirname, '../dist/chrome-edge');
+const repo = 'https://github.com/acme/demo';
+const fixture = (source: boolean) => `<!doctype html><html lang="en"><head>
+<meta name="octolytics-dimension-repository_nwo" content="acme/demo">
+<style>
+body{margin:0} header{padding:10px} main{padding:16px}
+@media(min-width:768px){
+  .repo-summary{display:grid;grid-template-columns:minmax(0,1fr) 224px;gap:16px;align-items:center}
+  .code-tools{min-width:400px;text-align:right} .code-tools button{width:108px} h2{margin:0}
+}
+</style></head><body><main>
+<header><span itemprop="author"><a rel="author">acme</a></span> / <strong itemprop="name"><a href="/acme/demo">demo</a></strong></header>
+${source ? '<button id="branch-picker-repos-header-ref-selector"><span>main</span></button><a href="/acme/demo">Return to overview</a>' : '<a href="/acme/demo/tree/main">View source</a>'}
+<section class="repo-summary"><div class="code-tools"><button>Code</button></div><h2>About</h2></section>
+</main></body></html>`;
+
+async function withRepo(config: object, run: (page: Page) => Promise<void>) {
+  const context = await chromium.launchPersistentContext('', {
+    channel: 'chromium',
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
+    args: ['--disable-sync', '--disable-background-networking', '--no-proxy-server',
+      '--host-resolver-rules=MAP * ~NOTFOUND', '--disable-extensions-except=' + bundle, '--load-extension=' + bundle],
+    viewport: { width: 1440, height: 900 },
+  });
+  try {
+    await context.route(/^https?:\/\//, route => {
+      const url = new URL(route.request().url());
+      if (url.origin === 'https://github.com' && ['/acme/demo', '/acme/demo/tree/main'].includes(url.pathname))
+        return route.fulfill({ contentType: 'text/html', body: fixture(url.pathname.endsWith('/tree/main')) });
+      if (url.origin !== 'https://api.github.com') return route.abort();
+      const json = (body: object) => route.fulfill({ json: body, headers: { 'access-control-allow-origin': '*' } });
+      // biome-ignore lint/style/useNamingConvention: the fixture mirrors GitHub's API.
+      if (url.pathname === '/repos/acme/demo') return json({ default_branch: 'main' });
+      if (url.pathname === '/repos/acme/demo/git/trees/main') return json({
+        sha: 'a'.repeat(40), tree: [{ path: 'README.md', mode: '100644', type: 'blob', sha: 'b'.repeat(40) }], truncated: false,
+      });
+      return route.abort();
+    });
+    const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+    const options = await context.newPage();
+    await options.goto(new URL('/options.html', worker.url()).href);
+    // Seed saved preferences in this disposable profile; all transitions below use the UI.
+    await options.evaluate(value => (globalThis as typeof globalThis & { chrome: typeof Browser })
+      .chrome.storage.local.set({ 'platform_github.com': value }), config);
+    const page = await context.newPage();
+    await page.goto(repo);
+    await run(page);
+  } finally { await context.close(); }
+}
+
+for (const policy of [null, false] as const) {
+  test(`pin keeps an open floating tree without replacing the ${policy === null ? 'automatic' : 'saved closed'} navigation policy`, async ({}, info) => {
+    await withRepo({ sidebarToggleMode: 'float', intelligentToggle: policy, sidebarPlacement: 'right' }, async page => {
+      const panel = page.locator('.treeglyph-side-bar-body-wrapper');
+      const handle = page.locator('.treeglyph-toggle-show-button');
+      const pin = panel.getByRole('button', { name: 'Toggle sidebar dock mode between float and persistent' });
+      const row = panel.getByText('README.md', { exact: true });
+      await expect(panel).toHaveClass(/collapsed/);
+      await handle.hover();
+      await expect(row).toBeVisible();
+      await pin.click();
+      await expect(panel).toHaveClass(/toggle-mode-persistent/);
+      await page.screenshot({ path: info.outputPath('pin-after-click.png') });
+      await expect(row).toBeVisible(); // No second click to reopen.
+      await expect(pin).toBeFocused();
+      await page.mouse.move(2, 2);
+      await expect(page.locator('body')).toHaveCSS('margin-right', '288px');
+      // A keyboard unpin/repin keeps the same visible panel and focused control.
+      await pin.press('Enter');
+      await expect(panel).toHaveClass(/toggle-mode-float/);
+      await expect(row).toBeVisible();
+      await pin.press('Enter');
+      await expect(panel).toHaveClass(/toggle-mode-persistent/);
+      await expect(row).toBeVisible();
+      await expect(pin).toBeFocused();
+      await page.getByRole('link', { name: 'View source' }).click();
+      await expect(panel).toHaveClass(/toggle-mode-persistent/);
+      if (policy === null) await expect(row).toBeVisible();
+      else await expect(panel).toHaveClass(/collapsed/);
+      await page.getByRole('link', { name: 'Return to overview' }).click();
+      await expect(panel).toHaveClass(/toggle-mode-persistent.*collapsed/);
+      await expect(row).toBeHidden();
+      await handle.click();
+      await expect(row).toBeVisible();
+      await page.reload();
+      if (policy === null) await expect(panel).toHaveClass(/toggle-mode-persistent.*collapsed/);
+      else await expect(row).toBeVisible(); // A deliberate open *does* update manual memory.
+    });
+  });
+}
+
+test('ordinary pin reserves a gutter only while the host has room, on either saved side', async ({}, info) => {
+  await withRepo({ sidebarToggleMode: 'persistent', intelligentToggle: true, sidebarPlacement: 'right' }, async page => {
+    const panel = page.locator('.treeglyph-side-bar-body-wrapper');
+    const handle = page.locator('.treeglyph-toggle-show-button');
+    const row = panel.getByText('README.md', { exact: true });
+    const collapse = panel.getByRole('button', { name: 'Collapse sidebar', exact: true });
+    const cog = panel.getByRole('button', { name: 'Settings', exact: true });
+    // The host chooses its two-column Code/About layout by viewport. Verify its
+    // usable body and painted control geometry, not an extension state flag.
+    const host = () => page.evaluate(() => {
+      const code = document.querySelector('.code-tools button')!.getBoundingClientRect();
+      const about = document.querySelector('.repo-summary h2')!.getBoundingClientRect();
+      return { width: document.body.getBoundingClientRect().width, overlap: code.right > about.left && code.left < about.right && code.top < about.bottom && code.bottom > about.top };
+    });
+    await expect(row).toBeVisible();
+    for (const side of ['right', 'left'] as const) {
+      if (side === 'left') {
+        await cog.click();
+        await panel.getByRole('radio', { name: 'Left', exact: true }).check();
+        await panel.getByRole('button', { name: 'Close settings' }).click();
+      }
+      await expect(panel).toHaveClass(new RegExp('placement-' + side));
+      await expect.poll(host).toEqual({ width: 1152, overlap: false });
+      await page.setViewportSize({ width: 820, height: 520 });
+      await expect(row).toBeVisible();
+      await page.screenshot({ path: info.outputPath(`narrow-pinned-${side}.png`) });
+      await expect.poll(host).toEqual({ width: 820, overlap: false });
+      await expect(panel).toHaveClass(/toggle-mode-persistent/);
+      await collapse.click();
+      await expect(row).toBeHidden();
+      await expect.poll(host).toEqual({ width: 820, overlap: false });
+      await handle.click();
+      await expect(row).toBeVisible();
+      await expect.poll(host).toEqual({ width: 820, overlap: false });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await expect.poll(host).toEqual({ width: 1152, overlap: false });
+    }
+    // A wide window can also become cramped when the user widens the panel.
+    // The host recovers its gutter as soon as the panel fits again.
+    const grip = panel.locator('.treeglyph-resize-handler');
+    const drag = async (delta: number) => {
+      const box = await grip.boundingBox();
+      if (!box) throw new Error('Missing resize grip');
+      const x = box.x + box.width / 2, y = box.y + 32;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + delta, y, { steps: 6 });
+      await page.mouse.up();
+    };
+    await drag(490);
+    await expect.poll(host).toEqual({ width: 1440, overlap: false });
+    await expect(row).toBeVisible();
+    await drag(-490);
+    await expect.poll(host).toEqual({ width: 1152, overlap: false });
+  });
+});

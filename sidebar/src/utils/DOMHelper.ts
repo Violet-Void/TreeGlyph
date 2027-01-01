@@ -81,21 +81,38 @@ export function markTreeGlyphPlatform() {
  * otherwise, hide the space
  */
 const spacingAttributeName = 'data-with-treeglyph-spacing'
-export const attachStickyBodyIndent = () =>
-  attachStickyDataAttribute(treeglyphDescriptionTarget, spacingAttributeName, ({ oldValue }) =>
-    setBodyIndent(
-      (oldValue &&
-        (
-          {
-            left: 'left',
-            right: 'right',
-          } as const
-        )[oldValue]) ||
-        'left',
-    ),
-  )
-export function setBodyIndent(placement: Config['sidebarPlacement'] | false) {
-  treeglyphDescriptionTarget.setAttribute(spacingAttributeName, `${placement}`)
+// Host breakpoints follow the viewport, not the narrower body left after
+// pinning. Keep a tablet-width content budget; otherwise leave the pinned
+// panel as an explicitly dismissible overlay. This is not a saved setting.
+const minHostWidth = 768
+export function reservePinnedSpace(panel: HTMLElement, placement: Config['sidebarPlacement']) {
+  let space: Config['sidebarPlacement'] | false = false
+  const restore = () => {
+    const value = String(space)
+    if (treeglyphDescriptionTarget.getAttribute(spacingAttributeName) !== value)
+      treeglyphDescriptionTarget.setAttribute(spacingAttributeName, value)
+  }
+  const measure = () => {
+    const width = panel.getBoundingClientRect().width
+    const gap = Number.parseFloat(getComputedStyle(panel)[placement])
+    space = width > 0 && window.innerWidth - width - 2 * gap >= minHostWidth && placement
+    restore()
+  }
+  // GitHub may remove/reset attributes on Turbo navigation without changing
+  // the panel's expansion. Restore our *effective* gutter, including none.
+  const sticky = new MutationObserver(restore)
+  sticky.observe(treeglyphDescriptionTarget, { attributes: true, attributeFilter: [spacingAttributeName] })
+  const resize = window.ResizeObserver && new ResizeObserver(measure)
+  resize?.observe(panel)
+  window.addEventListener('resize', measure)
+  measure()
+  return () => {
+    window.removeEventListener('resize', measure)
+    resize?.disconnect()
+    sticky.disconnect()
+    space = false
+    restore()
+  }
 }
 
 // Keep stylesheet ownership separate from the movable sidebar. Chromium

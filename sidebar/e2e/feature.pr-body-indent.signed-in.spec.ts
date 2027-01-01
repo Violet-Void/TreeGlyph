@@ -57,7 +57,7 @@ test.describe('feature: PR body indent in persistent dock mode', () => {
       await node.click()
 
       // <html data-with-treeglyph-spacing="left"> is what the stylesheet turns
-      // into the body margin (see DOMHelper.setBodyIndent).
+      // into the body margin (see DOMHelper.reservePinnedSpace).
       await expect
         .poll(
           () =>
