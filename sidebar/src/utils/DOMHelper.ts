@@ -114,14 +114,28 @@ export function reservePinnedSpace(panel: HTMLElement, placement: Config['sideba
       measure()
     })
   }
-  // GitHub may remove/reset attributes on Turbo navigation without changing
-  // the panel's expansion. Restore our *effective* gutter, including none.
-  const sticky = new MutationObserver(restore)
-  sticky.observe(treeglyphDescriptionTarget, { attributes: true, attributeFilter: [spacingAttributeName] })
   const resize = window.ResizeObserver && new ResizeObserver(queueMeasure)
   resize?.observe(panel)
-  // Content changes can add/remove a scrollbar without a window or panel resize.
+  // A scrollbar can change the layout width without a window or panel resize.
+  // When html has a fixed/minimum height, body content can shrink without
+  // resizing html: a previously unstable fit should then get another chance.
   resize?.observe(treeglyphDescriptionTarget)
+  let body = document.body
+  if (body) resize?.observe(body)
+  // Turbo can replace the whole body or clear our attribute while retaining
+  // the same panel. Observe only html's direct children, not the host subtree.
+  const sticky = new MutationObserver(() => {
+    if (body !== document.body) {
+      if (body) resize?.unobserve(body)
+      body = document.body
+      if (body) resize?.observe(body)
+      queueMeasure()
+    }
+    restore()
+  })
+  sticky.observe(treeglyphDescriptionTarget, {
+    attributes: true, attributeFilter: [spacingAttributeName], childList: true,
+  })
   window.addEventListener('resize', queueMeasure)
   measure()
   return () => {

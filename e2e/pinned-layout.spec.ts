@@ -18,6 +18,7 @@ body{margin:0} header{padding:10px} main{padding:16px}
 <header><span itemprop="author"><a rel="author">acme</a></span> / <strong itemprop="name"><a href="/acme/demo">demo</a></strong></header>
 ${source ? '<button id="branch-picker-repos-header-ref-selector"><span>main</span></button><a href="/acme/demo">Return to overview</a>' : '<a href="/acme/demo/tree/main">View source</a>'}
 <section class="repo-summary"><div class="code-tools"><button>Code</button></div><h2>About</h2></section>
+<button onclick="const next=document.createElement('body');next.append(document.querySelector('main').cloneNode(true));document.body.replaceWith(next);document.dispatchEvent(new Event('turbo:load'))">Refresh overview</button>
 <details><summary>More history</summary><p style="height:110vh">History</p></details>
 <section class="details"><details><summary>Wrapping details</summary><p class="wrapping-details">Details</p></details></section>
 </main></body></html>`;
@@ -191,5 +192,48 @@ test('pin follows the usable layout viewport as classic scrollbars come and go',
     await wrap.click();
     await expect.poll(widths).toEqual([1050, 1050, 769]);
     expect(errors).toEqual([]);
+  });
+});
+
+
+for (const rootFloor of ['height:100%', 'min-height:100vh']) {
+  test(`pin follows changing content on the current and replaced body with html ${rootFloor}`, async ({}, info) => {
+    await withRepo({ sidebarToggleMode: 'persistent', intelligentToggle: true }, async page => {
+      // A host can keep the root viewport-sized even as its body contents change.
+      await page.addStyleTag({ content: `html{${rootFloor}}` });
+      await page.setViewportSize({ width: 1050, height: 520 });
+      const row = page.locator('.node-item[title="README.md"]');
+      const usable = () => page.evaluate(() => [document.documentElement.clientWidth, document.body.clientWidth]);
+      await expect(row).toBeVisible();
+      await expect.poll(usable).toEqual([1050, 769]);
+      const wrap = page.getByText('Wrapping details', { exact: true });
+      for (const replaceBody of [false, true]) {
+        await wrap.click();
+        await expect.poll(usable).toEqual([1050, 1050]);
+        // The fixture's visible refresh control emulates a Turbo host replacing
+        // its body. The real mount watcher reconnects the existing extension.
+        if (replaceBody) {
+          await page.getByRole('button', { name: 'Refresh overview' }).click();
+          await expect(row).toBeVisible();
+        }
+        await wrap.click();
+        await expect.poll(usable).toEqual([1050, 769]);
+      }
+      await page.screenshot({ path: info.outputPath('restored-gutter.png') });
+    });
+  });
+}
+
+test('the open overlay never imposes a wider GitHub body than the layout viewport', async ({}, info) => {
+  await withRepo({ sidebarToggleMode: 'persistent', intelligentToggle: true }, async page => {
+    await expect(page.locator('.node-item[title="README.md"]')).toBeVisible();
+    await page.setViewportSize({ width: 1024, height: 520 });
+    await page.getByText('More history', { exact: true }).click();
+    const geometry = () => page.evaluate(() => ({
+      layout: document.documentElement.clientWidth, body: document.body.clientWidth, scroll: document.documentElement.scrollWidth,
+    }));
+    await expect.poll(() => page.evaluate(() => document.documentElement.clientWidth)).toBe(1008);
+    await page.screenshot({ path: info.outputPath('overlay-at-host-breakpoint.png') });
+    await expect.poll(geometry).toEqual({ layout: 1008, body: 1008, scroll: 1008 });
   });
 });
