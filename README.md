@@ -35,6 +35,16 @@ For a local install or ZIP handoff, run `npm run bundle` after source changes. T
 For a one-shot development smoke build use `npm run dev -- --once`. Sidebar and icon settings keep separate React major versions and npm locks; root scripts manage both. The sidebar pins compatible React 18 typings and four patched dependency versions. Its package version tracks internal storage-schema migrations; only the root version identifies the installable extension. Optional live tests require `TREEGLYPH_LIVE_E2E=1` and an explicitly chosen `TREEGLYPH_LIVE_FIXTURE_REPO=owner/repo` with the expected fixture files/branches/PRs. Commit-page drift probes also read `TREEGLYPH_LIVE_FIXTURE_COMMIT` (the full 40-character SHA of a commit in that repository) and `TREEGLYPH_LIVE_FIXTURE_COMMIT_SUBJECT` (its actual subject, e.g. from `git show -s --format=%s <sha>`). Any subject works; these checks verify display, not a title format. The default tests never need that repository.
 The E2E smoke test uses a new temporary profile and synthetic GitHub/API responses. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to an available Chromium binary or use Playwright’s Chromium. The Chromium build is also the Edge target. On a Mac, run `npm run package-safari` after building to create a local Xcode wrapper. No release, upload, remote account, or installed browser profile is required for the local build.
 
+## Customize the file tree
+
+Open the tree’s **Settings** gear and look under **File tree**. **Icon size**
+updates file and folder glyphs immediately; **Compact layout** independently
+changes row density. With **File icons → Material**, choose a **Material pack**
+to preview its standard glyphs, then reload the page to use it. These icon size and pack choices apply to this
+site, just like its row in Options. Choose **Use default** on either setting
+to follow the global value again. Folder compression and expansion history
+are in the same section; PR comments and diff counts are under **Advanced**.
+
 ## Experimental GitHub file column
 
 In the file tree's gear, enable **Use GitHub’s file column (experimental)**.

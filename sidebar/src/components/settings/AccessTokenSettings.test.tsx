@@ -6,6 +6,7 @@ import { SettingsBarContent } from './SettingsBar'
 
 const sidebar = vi.hoisted(() => ({ value: 'idle' }))
 vi.mock('containers/Theme', () => ({ useAppearance: () => 'dark' }))
+vi.mock('./SiteIconSettings', () => ({ SiteIconSettings: () => null }))
 vi.mock('platforms/GitHub', () => ({ GitHub: {} }))
 
 vi.mock('containers/ConfigsContext', () => ({

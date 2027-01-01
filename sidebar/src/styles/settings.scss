@@ -108,6 +108,13 @@
   }
   .settings-field-copy label { cursor: pointer; margin: 0; font: inherit; }
   .settings-caption { display: block; color: var(--color-fg-muted); font: inherit; font-size: 11px; font-weight: 400; margin-block-start: 2px; }
+  .settings-icon-scope { margin: 0; padding-block: 4px; overflow-wrap: anywhere; }
+  .settings-pack-preview {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 7px;
+    min-height: 28px; padding-block-end: 6px;
+    .settings-caption { margin: 0 auto 0 0; }
+    img { display: block; flex: none; object-fit: contain; }
+  }
   .settings-sr-only {
     position: absolute;
     width: 1px;

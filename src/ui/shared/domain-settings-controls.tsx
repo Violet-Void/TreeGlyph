@@ -13,6 +13,7 @@ import { IconSize, iconSizes } from '@/lib/icon-sizes';
 import { type DisplaySetting, hardDefaults } from '@/lib/user-config';
 import { PackSwatches } from './pack-preview';
 import { snakeToTitleCase } from './utils';
+import { iconSizeLabels } from '@/shared/display-settings';
 
 type DomainSettingsControls = {
   extensionEnabled: boolean;
@@ -44,19 +45,6 @@ export function DomainSettingsControls({
   // fires onChange when the chosen value differs from the Select value.
   const inheritedSize = isInherited?.('iconSize');
   const inheritedPack = isInherited?.('iconPack');
-  const displayIconSize = (iconSize: IconSize) => {
-    switch (iconSize) {
-      case 'sm':
-        return 'Small';
-      case 'md':
-        return 'Medium';
-      case 'lg':
-        return 'Large';
-      case 'xl':
-        return 'Extra Large';
-    }
-  };
-
   return (
     <>
       {renderField(
@@ -90,14 +78,14 @@ export function DomainSettingsControls({
             displayEmpty={inheritedSize}
             renderValue={
               inheritedSize
-                ? () => displayIconSize(iconSize ?? hardDefaults.iconSize)
+                ? () => iconSizeLabels[iconSize ?? hardDefaults.iconSize]
                 : undefined
             }
             onChange={(e) => changeIconSize(e.target.value as IconSize)}
           >
             {iconSizes.map((size) => (
               <MenuItem key={size} value={size}>
-                {displayIconSize(size)}
+                {iconSizeLabels[size]}
               </MenuItem>
             ))}
           </Select>
