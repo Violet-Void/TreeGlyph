@@ -16,6 +16,7 @@ import { useEnterpriseStatBarStyleFix } from './hooks/useEnterpriseStatBarStyleF
 import { useGitHubAttachCopySnippetButton } from './hooks/useGitHubAttachCopySnippetButton'
 import { useGitHubCodeFold } from './hooks/useGitHubCodeFold'
 import { useGitHubReviewStatus } from './hooks/useGitHubReviewStatus'
+import { repositoryTreeNodes } from './repositoryTreeNodes'
 
 export function processTree(tree: TreeNode[]): TreeNode {
   // nodes are created from items and put onto tree
@@ -295,25 +296,12 @@ async function getRepositoryTreeData(
     })
   }
 
-  const root = processTree(
-    treeData.tree.map(item => ({
-      path: item.path || '',
-      type: item.type || 'blob',
-      symlink: item.mode === '120000',
-      name: item.path?.split('/').pop() || '',
-      url:
-        item.url && item.type && item.path
-          ? URLHelper.getItemUrl(userName, repoName, branchName, item.type, item.path)
-          : undefined,
-      permalink: URLHelper.getItemUrl(userName, repoName, treeData.sha, item.type, item.path),
-      rawLink:
-        item.url && item.type === 'blob' && item.path
-          ? URLHelper.getItemUrl(userName, repoName, branchName, 'raw', item.path)
-          : undefined,
-      contents: item.type === 'tree' ? [] : undefined,
-      sha: item.sha,
-    })),
-  )
+  const root = processTree(repositoryTreeNodes(
+    treeData.tree,
+    `${window.location.origin}/${userName}/${repoName}`,
+    branchName,
+    treeData.sha,
+  ))
 
   const gitModules = root.contents?.find(
     item => item.type === 'blob' && item.name === '.gitmodules',
