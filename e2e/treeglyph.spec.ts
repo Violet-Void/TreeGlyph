@@ -481,9 +481,23 @@ test('a usable inset panel replaces only the native code tree, never the listing
     const shortcutSettings = panel.getByRole('region', { name: 'TreeGlyph settings' });
     await shortcutSettings.locator('summary').filter({ hasText: 'PR review & shortcuts' }).click();
     const focusShortcut = shortcutSettings.getByLabel('Focus search shortcut', { exact: true });
-    await focusShortcut.press('Alt+k');
+    // An open settings editor is a sibling of the tree, not part of Search.
+    // Record a shortcut with the pointer outside, then save it by keyboard.
+    await focusShortcut.click();
+    await page.mouse.move(2, 2);
+    await page.waitForTimeout(850);
+    await expect(panel).not.toHaveClass(/collapsed/);
+    await expect(focusShortcut).toBeFocused();
+    await page.keyboard.press('Alt+k');
     const shortcutControl = shortcutSettings.locator('.settings-shortcut').filter({ hasText: 'Focus search shortcut' });
-    await shortcutControl.getByRole('button', { name: 'Save', exact: true }).click();
+    const saveShortcut = shortcutControl.getByRole('button', { name: 'Save', exact: true });
+    await page.keyboard.press('Tab');
+    await expect(saveShortcut).toBeFocused();
+    await saveShortcut.hover();
+    await page.mouse.move(2, 2);
+    await page.waitForTimeout(850);
+    await expect(saveShortcut).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(shortcutControl.getByRole('button', { name: 'Clear', exact: true })).toBeEnabled();
     await shortcutSettings.getByRole('button', { name: 'Close settings' }).click();
     await expect(native).toBeHidden();

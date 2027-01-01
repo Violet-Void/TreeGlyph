@@ -33,7 +33,12 @@ import { keyboardNavRef, SidebarContext } from './SidebarContext'
 import { SideBarResizeHandler } from './SideBarResizeHandler'
 
 const floatDismissDelayMs = 700
-const fileKeyboardFocusSelector = '.file-explorer input:focus, .file-explorer:focus-visible, .file-explorer :focus-visible'
+const activeFloatFocusSelector = [
+  ':read-write:focus',
+  '.file-explorer:focus-visible',
+  '.file-explorer :focus-visible',
+  '#treeglyph-sidebar-settings :focus-visible',
+].join(', ')
 const settingsCloseSelector = '#treeglyph-sidebar-settings [aria-label="Close settings"]'
 
 export function SideBar() {
@@ -118,9 +123,9 @@ export function SideBar() {
     if (!shouldExpand || blockLeaveRef.current || sidebarToggleMode !== 'float' || docked) return
     floatDismissTimer.current = window.setTimeout(() => {
       floatDismissTimer.current = undefined
-      // An already-focused search field or keyboard-driven tree won't emit a
+      // A focused editor or keyboard-driven tree/settings control won't emit a
       // new focus event on pointer exit. Incidental button focus isn't editing.
-      if (!blockLeaveRef.current && !panelRef.current?.querySelector(fileKeyboardFocusSelector))
+      if (!blockLeaveRef.current && !panelRef.current?.querySelector(activeFloatFocusSelector))
         setShouldExpand(false)
     }, floatDismissDelayMs)
   }, [cancelFloatDismiss, shouldExpand, sidebarToggleMode, docked, setShouldExpand])
