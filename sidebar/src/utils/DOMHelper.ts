@@ -95,19 +95,38 @@ export function reservePinnedSpace(panel: HTMLElement, placement: Config['sideba
   const measure = () => {
     const width = panel.getBoundingClientRect().width
     const gap = Number.parseFloat(getComputedStyle(panel)[placement])
-    space = width > 0 && window.innerWidth - width - 2 * gap >= minHostWidth && placement
+    const needed = minHostWidth + width + 2 * gap
+    const hadGutter = space !== false
+    // clientWidth, unlike innerWidth, excludes a classic vertical scrollbar.
+    space = width > 0 && treeglyphDescriptionTarget.clientWidth >= needed && placement
     restore()
+    // Applying a gutter can itself wrap the host enough to introduce a
+    // scrollbar. Reject an unstable fit in this frame, before it is painted.
+    if (!hadGutter && space && treeglyphDescriptionTarget.clientWidth < needed) {
+      space = false
+      restore()
+    }
+  }
+  let frame: number | undefined
+  const queueMeasure = () => {
+    if (frame === undefined) frame = requestAnimationFrame(() => {
+      frame = undefined
+      measure()
+    })
   }
   // GitHub may remove/reset attributes on Turbo navigation without changing
   // the panel's expansion. Restore our *effective* gutter, including none.
   const sticky = new MutationObserver(restore)
   sticky.observe(treeglyphDescriptionTarget, { attributes: true, attributeFilter: [spacingAttributeName] })
-  const resize = window.ResizeObserver && new ResizeObserver(measure)
+  const resize = window.ResizeObserver && new ResizeObserver(queueMeasure)
   resize?.observe(panel)
-  window.addEventListener('resize', measure)
+  // Content changes can add/remove a scrollbar without a window or panel resize.
+  resize?.observe(treeglyphDescriptionTarget)
+  window.addEventListener('resize', queueMeasure)
   measure()
   return () => {
-    window.removeEventListener('resize', measure)
+    window.removeEventListener('resize', queueMeasure)
+    if (frame !== undefined) cancelAnimationFrame(frame)
     resize?.disconnect()
     sticky.disconnect()
     space = false

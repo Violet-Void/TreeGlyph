@@ -7,6 +7,8 @@ const repo = 'https://github.com/acme/demo';
 const fixture = (source: boolean) => `<!doctype html><html lang="en"><head>
 <meta name="octolytics-dimension-repository_nwo" content="acme/demo">
 <style>
+html::-webkit-scrollbar{width:16px} .details{container-type:inline-size}
+@container (max-width:800px){.wrapping-details{min-height:110vh}}
 body{margin:0} header{padding:10px} main{padding:16px}
 @media(min-width:768px){
   .repo-summary{display:grid;grid-template-columns:minmax(0,1fr) 224px;gap:16px;align-items:center}
@@ -16,11 +18,14 @@ body{margin:0} header{padding:10px} main{padding:16px}
 <header><span itemprop="author"><a rel="author">acme</a></span> / <strong itemprop="name"><a href="/acme/demo">demo</a></strong></header>
 ${source ? '<button id="branch-picker-repos-header-ref-selector"><span>main</span></button><a href="/acme/demo">Return to overview</a>' : '<a href="/acme/demo/tree/main">View source</a>'}
 <section class="repo-summary"><div class="code-tools"><button>Code</button></div><h2>About</h2></section>
+<details><summary>More history</summary><p style="height:110vh">History</p></details>
+<section class="details"><details><summary>Wrapping details</summary><p class="wrapping-details">Details</p></details></section>
 </main></body></html>`;
 
 async function withRepo(config: object, run: (page: Page) => Promise<void>) {
   const context = await chromium.launchPersistentContext('', {
     channel: 'chromium',
+    ignoreDefaultArgs: ['--hide-scrollbars'], // Exercise a real classic scrollbar when content overflows.
     executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
     args: ['--disable-sync', '--disable-background-networking', '--no-proxy-server',
       '--host-resolver-rules=MAP * ~NOTFOUND', '--disable-extensions-except=' + bundle, '--load-extension=' + bundle],
@@ -147,5 +152,44 @@ test('ordinary pin reserves a gutter only while the host has room, on either sav
     await expect(row).toBeVisible();
     await drag(-490);
     await expect.poll(host).toEqual({ width: 1152, overlap: false });
+  });
+});
+
+
+test('pin follows the usable layout viewport as classic scrollbars come and go', async ({}, info) => {
+  await withRepo({ sidebarToggleMode: 'persistent', intelligentToggle: true }, async page => {
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await expect(page.locator('.node-item[title="README.md"]')).toBeVisible();
+    await page.setViewportSize({ width: 1050, height: 520 });
+    const widths = () => page.evaluate(() => [window.innerWidth, document.documentElement.clientWidth, document.body.clientWidth]);
+    // With no scrollbar, the 281px gutter leaves 769px. A real 16px
+    // scrollbar makes that only 753px, without resizing the window or panel.
+    await expect.poll(widths).toEqual([1050, 1050, 769]);
+    const history = page.getByText('More history', { exact: true });
+    await history.click();
+    await expect.poll(() => page.evaluate(() => document.documentElement.clientWidth)).toBe(1034);
+    await page.screenshot({ path: info.outputPath('classic-scrollbar.png') });
+    await expect.poll(widths).toEqual([1050, 1034, 1034]);
+    await history.click();
+    await expect.poll(widths).toEqual([1050, 1050, 769]);
+
+    // Narrowing the host can itself create overflow. Stay overlaid rather
+    // than alternating reserve/unreserve as the scrollbar appears/disappears.
+    const wrap = page.getByText('Wrapping details', { exact: true });
+    await wrap.click();
+    await expect.poll(widths).toEqual([1050, 1050, 1050]);
+    const frameWidths = await page.evaluate(async () => {
+      const observed = new Set<number>();
+      for (let frame = 0; frame < 8; frame++) {
+        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+        observed.add(document.body.clientWidth);
+      }
+      return [...observed];
+    });
+    expect(frameWidths).toEqual([1050]);
+    await wrap.click();
+    await expect.poll(widths).toEqual([1050, 1050, 769]);
+    expect(errors).toEqual([]);
   });
 });

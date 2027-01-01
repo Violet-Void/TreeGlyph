@@ -22,8 +22,11 @@ import { testURL } from './testURL'
 // native-tree detection (covered elsewhere).
 test.describe('state: right-side dock placement', () => {
   test('docks on the right and indents the body with right margin', async ({ extensionPage }) => {
+    // This is the ordinary wide, space-reserving case, independent of any
+    // panel width or experimental column setting saved in the test profile.
+    await extensionPage.setViewportSize({ width: 1440, height: 900 })
     await extensionPage.goto(
-      testURL`https://github.com/${liveFixture.slug}/tree/develop?treeglyph-config-sidebarPlacement=%22right%22&treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=true`,
+      testURL`https://github.com/${liveFixture.slug}/tree/develop?treeglyph-config-sideBarWidth=260&treeglyph-config-useNativeCodeColumn=false&treeglyph-config-sidebarPlacement=%22right%22&treeglyph-config-sidebarToggleMode=%22persistent%22&treeglyph-config-intelligentToggle=true`,
     )
 
     const rightWrapper = extensionPage.locator(selectors.treeglyph.bodyWrapperPlacementRight)
