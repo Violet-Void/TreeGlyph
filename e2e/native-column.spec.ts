@@ -244,13 +244,14 @@ async function withDeniedTree(mode: 'persistent' | 'float', expanded: boolean, c
       if (u.pathname === '/repos/acme/demo/git/trees/main') return route.fulfill({ status: 404, json: { message: 'Not Found' }, headers });
       return route.abort();
     });
+    const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+    // Real preferences in a disposable profile: URL-config overrides deliberately
+    // disable saving, which would mask a recovery shortcut rewriting expansion.
+    await worker.evaluate(value => (globalThis as typeof globalThis & { chrome: typeof import('webextension-polyfill') })
+      .chrome.storage.local.set({ 'platform_github.com': value }), { useNativeCodeColumn: true, sidebarToggleMode: mode,
+      intelligentToggle: expanded, shortcut: 'alt+j', focusSearchInputShortcut: 'alt+k' });
     const page = await context.newPage();
-    const query = new URLSearchParams();
-    for (const [key, value] of Object.entries({ useNativeCodeColumn: true, sidebarToggleMode: mode,
-      intelligentToggle: expanded, shortcut: 'alt+j', focusSearchInputShortcut: 'alt+k' })) {
-      query.set('treeglyph-config-' + key, JSON.stringify(value));
-    }
-    await page.goto(url + '?' + query);
+    await page.goto(url);
     await expect(page.getByRole('heading', { name: 'Access Denied', includeHidden: true })).toBeAttached();
     await check(page);
   } finally { await context.close(); }
@@ -301,6 +302,30 @@ test('denied ordinary Float handle advertises the hover panel, with settings sti
     await expect(host).toBeFocused(); // Hovering does not steal focus or enter settings.
     await panel.getByRole('button', { name: 'Settings', exact: true }).click();
     await expect(panel.getByLabel('Access token for github.com', { exact: true })).toBeVisible();
+  }));
+
+test('ordinary access settings preserve a transient pin but remember a deliberate reopen', () =>
+  withDeniedTree('float', false, async page => {
+    const panel = page.locator('#treeglyph-root .treeglyph-side-bar-body-wrapper');
+    const host = page.locator('#branch-picker-repos-header-ref-selector');
+    const denied = panel.getByRole('heading', { name: 'Access Denied', includeHidden: true });
+    const close = panel.getByRole('button', { name: 'Close settings' });
+    await page.locator('.treeglyph-toggle-show-button').hover();
+    await expect(denied).toBeVisible();
+    await panel.getByRole('button', { name: 'Toggle sidebar dock mode between float and persistent' }).click();
+    await expect(panel).toHaveClass(/toggle-mode-persistent/);
+    await expect(denied).toBeVisible();
+    await host.click();
+    await page.keyboard.press('Alt+k');
+    await expect(close).toBeFocused();
+    await page.reload();
+    await expect(denied).toBeAttached();
+    await expect(panel).toHaveClass(/toggle-mode-persistent.*collapsed/); // Only settings had opened.
+    await host.click();
+    await page.keyboard.press('Alt+k');
+    await expect(close).toBeFocused();
+    await page.reload();
+    await expect(denied).toBeVisible(); // Opening a genuinely collapsed manual panel is remembered.
   }));
 
 test('adaptive placement follows a reserved PR file pane and leaves other review pages full width', async () => {

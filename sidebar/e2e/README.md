@@ -154,6 +154,6 @@ host resizing, scrolling, settings, collapse, shell replacement, mobile drawer
 fallback, PR controls, native Tab order, in-place host reconciliation and
 separate hit targets for GitHub’s collapse button and TreeGlyph’s return switch,
 off-center pointer/keyboard auth recovery without an extra gutter, PR changed-file docking,
-filter restoration, preferred-side fallback, configured toggle/search shortcuts to denied-column access settings from both saved expansion states, ordinary Float hover without focus theft and gear access on denial, and keyboard entry/return in full-width PR review drawers, including reopening retained settings after a pointer exit or a persistent drawer’s keyboard shortcut. The offline
+filter restoration, preferred-side fallback, configured toggle/search shortcuts to denied-column access settings from both saved expansion states, ordinary Float hover without focus theft and gear access on denial, retaining the saved closed preference when access settings open inside an explicit pin, and keyboard entry/return in full-width PR review drawers, including reopening retained settings after a pointer exit or a persistent drawer’s keyboard shortcut. The offline
 `e2e/github-repo-diagnostics.spec.ts` separately covers a successful URL-only
 repository identity and the warning for genuinely missing identity.

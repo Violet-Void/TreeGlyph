@@ -161,8 +161,9 @@ export function SideBar() {
     requestedFocus.current = 'panel'
     setRecoveryOpen(true)
     setShowSettings(true)
-    setShouldExpand(true)
-  }, [expandedForToggle, showSettings, setShouldExpand])
+    // Opening settings in a visible pin is not a new expansion preference.
+    if (!shouldExpand) setShouldExpand(true)
+  }, [expandedForToggle, showSettings, shouldExpand, setShouldExpand])
   const setFocusTarget = pendingFocusTarget.onChange
   const openFromShortcut = useCallback((target: 'files' | 'search') => {
     // Explicit keyboard entry supersedes the earlier pointer departure.
