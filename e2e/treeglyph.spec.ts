@@ -475,6 +475,66 @@ test('a usable inset panel replaces only the native code tree, never the listing
     await options.reload();
     await expect(root).toHaveAttribute('data-treeglyph-scheme', 'light');
     await expect(native).toBeHidden();
+    // Record a real shortcut without a URL config override (which disables
+    // saving settings and would invalidate the reload assertions below).
+    await cog.click();
+    const shortcutSettings = panel.getByRole('region', { name: 'TreeGlyph settings' });
+    await shortcutSettings.locator('summary').filter({ hasText: 'PR review & shortcuts' }).click();
+    const focusShortcut = shortcutSettings.getByLabel('Focus search shortcut', { exact: true });
+    // An open settings editor is a sibling of the tree, not part of Search.
+    // Record a shortcut with the pointer outside, then save it by keyboard.
+    await focusShortcut.click();
+    await page.mouse.move(2, 2);
+    await page.waitForTimeout(850);
+    await expect(panel).not.toHaveClass(/collapsed/);
+    await expect(focusShortcut).toBeFocused();
+    await page.keyboard.press('Alt+k');
+    const shortcutControl = shortcutSettings.locator('.settings-shortcut').filter({ hasText: 'Focus search shortcut' });
+    const saveShortcut = shortcutControl.getByRole('button', { name: 'Save', exact: true });
+    await page.keyboard.press('Tab');
+    await expect(saveShortcut).toBeFocused();
+    await saveShortcut.hover();
+    await page.mouse.move(2, 2);
+    await page.waitForTimeout(850);
+    await expect(saveShortcut).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(shortcutControl.getByRole('button', { name: 'Clear', exact: true })).toBeEnabled();
+    await shortcutSettings.getByRole('button', { name: 'Close settings' }).click();
+    await expect(native).toBeHidden();
+    // A real, brief pointer excursion must not dismiss the floating panel.
+    // These waits deliberately measure the grace period, not rendering speed.
+    await surface.hover();
+    await page.mouse.move(2, 2);
+    await page.waitForTimeout(200);
+    await expect(panel).not.toHaveClass(/collapsed/);
+    await expect(native).toBeHidden();
+    await surface.hover();
+    await page.waitForTimeout(850);
+    await expect(panel).not.toHaveClass(/collapsed/);
+    await expect(native).toBeHidden();
+    // A user who explicitly focuses search after leaving must not have the
+    // previous pointer timer close the panel underneath their keyboard focus.
+    await page.mouse.move(2, 2);
+    await page.keyboard.press('Alt+k');
+    const search = panel.getByRole('textbox', { name: 'Search files' });
+    await expect(search).toBeFocused();
+    await page.waitForTimeout(850);
+    await expect(panel).not.toHaveClass(/collapsed/);
+    await expect(search).toBeFocused();
+    await expect(native).toBeHidden();
+    // Normal keyboard navigation into the still-visible float must also
+    // supersede a pending pointer exit, without disabling a later fresh exit.
+    await surface.hover();
+    const hostControl = page.getByRole('button', { name: 'Unrelated control' });
+    await hostControl.click();
+    await expect(hostControl).toBeFocused();
+    await page.keyboard.press('Tab');
+    const pinControl = panel.getByRole('button', { name: 'Toggle sidebar dock mode between float and persistent' });
+    await expect(pinControl).toBeFocused();
+    await page.waitForTimeout(850);
+    await expect(panel).not.toHaveClass(/collapsed/);
+    await expect(pinControl).toBeFocused();
+    await expect(native).toBeHidden();
     // Observe the first painted collapse frame, not a sleep inside a 160 ms
     // window. Keyboard/pointer ownership and native restoration change immediately.
     for (const motion of ['no-preference', 'reduce'] as const) {
@@ -494,6 +554,10 @@ test('a usable inset panel replaces only the native code tree, never the listing
         listener.observe(el, { attributes: true, attributeFilter: ['class'] });
       });
       await page.mouse.move(2, 2);
+      // A fresh exit after re-entry must start a new grace period, then dismiss.
+      await page.waitForTimeout(200);
+      await expect(panel).not.toHaveClass(/collapsed/);
+      await expect(native).toBeHidden();
       await expect(panel).toHaveAttribute('data-test-exit', JSON.stringify([
         motion === 'reduce' ? 'hidden' : 'visible', 'none', true, true,
       ]));
@@ -651,6 +715,53 @@ test('a usable inset panel replaces only the native code tree, never the listing
     await expect(native).toBeVisible();
     await handle.click();
     await expect(native).toBeHidden();
+    // Click into Search *before* leaving. Keyboard input must still reach it
+    // past the grace period, without a new focus event or a pointer re-entry.
+    // Restore a desktop viewport so the host control beside the panel is clickable.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const floatConfig = new URLSearchParams({
+      'treeglyph-config-sidebarToggleMode': '"float"', 'treeglyph-config-sidebarPlacement': '"right"',
+      'treeglyph-config-shortcut': '"alt+j"', 'treeglyph-config-intelligentToggle': 'false',
+    });
+    await page.goto(url + '?' + floatConfig);
+    await handle.hover();
+    await search.click();
+    await page.keyboard.type('sam');
+    await page.mouse.move(2, 2);
+    await page.keyboard.type('p');
+    await page.waitForTimeout(850);
+    await page.keyboard.type('le');
+    await expect(panel).not.toHaveClass(/collapsed/);
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue('sample');
+    await expect(native).toBeHidden();
+
+    // Transferring from the query to its results is still active keyboard
+    // navigation. A fresh pointer exit must not take away the next ArrowDown.
+    const explorer = panel.locator('.file-explorer');
+    const results = explorer.locator('a.node-item');
+    await expect(results).toHaveCount(2);
+    await page.keyboard.press('ArrowDown');
+    await expect(results.first()).toHaveClass(/focused/);
+    await surface.hover();
+    await page.mouse.move(2, 2);
+    await page.waitForTimeout(850);
+    await expect(explorer).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(results.nth(1)).toHaveClass(/focused/);
+    // The pointer is already outside. Giving focus to the host must resume
+    // dismissal without requiring the user to enter and leave the panel again.
+    await hostControl.click();
+    await expect(panel).toBeHidden();
+    await expect(hostControl).toBeFocused();
+    await expect(native).toBeVisible();
+    await handle.hover();
+    await search.click();
+    await page.keyboard.press('Alt+j'); // Explicit close, even while editing and hovered.
+    await expect(panel).toHaveJSProperty('inert', true);
+    await expect(native).toBeVisible();
+    await page.setViewportSize({ width: 360, height: 420 });
+
     // The signed-in spec must force JSON null, not inherit a saved "prefer native".
     // Exercise that exact transition against this disposable profile's code page.
     await page.goto('about:blank');

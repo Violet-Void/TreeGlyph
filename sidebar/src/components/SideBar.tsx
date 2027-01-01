@@ -32,6 +32,13 @@ import { SettingsBarContent } from './settings/SettingsBar'
 import { keyboardNavRef, SidebarContext } from './SidebarContext'
 import { SideBarResizeHandler } from './SideBarResizeHandler'
 
+const floatDismissDelayMs = 700
+const activeFloatFocusSelector = [
+  ':read-write:focus',
+  '.file-explorer:focus-visible',
+  '.file-explorer :focus-visible',
+  '#treeglyph-sidebar-settings :focus-visible',
+].join(', ')
 const settingsCloseSelector = '#treeglyph-sidebar-settings [aria-label="Close settings"]'
 
 export function SideBar() {
@@ -99,10 +106,33 @@ export function SideBar() {
   useFocusSidebarOnExpand(shouldExpand)
 
   const blockLeaveRef = useRef(false)
-  const { sidebarToggleMode, shortcut } = configContext.value
+  const { sidebarToggleMode, shortcut, sidebarPlacement: placement } = configContext.value
+  const floatDismissTimer = useRef<number | undefined>(undefined)
+  const cancelFloatDismiss = useCallback(() => {
+    window.clearTimeout(floatDismissTimer.current)
+    floatDismissTimer.current = undefined
+  }, [])
+  // Brief excursions over the inset border or nearby page must not close the
+  // tree. Cancel a pending dismissal on re-entry, new focus, resize or a change of mode,
+  // position, visibility or context (including unmount).
+  useLayoutEffect(() => cancelFloatDismiss, [
+    cancelFloatDismiss, shouldExpand, sidebarToggleMode, docked, columnMode, placement, setShouldExpand,
+  ])
+  const scheduleFloatDismiss = useCallback(() => {
+    cancelFloatDismiss()
+    if (!shouldExpand || blockLeaveRef.current || sidebarToggleMode !== 'float' || docked) return
+    floatDismissTimer.current = window.setTimeout(() => {
+      floatDismissTimer.current = undefined
+      // A focused editor or keyboard-driven tree/settings control won't emit a
+      // new focus event on pointer exit. Incidental button focus isn't editing.
+      if (!blockLeaveRef.current && !panelRef.current?.querySelector(activeFloatFocusSelector))
+        setShouldExpand(false)
+    }, floatDismissDelayMs)
+  }, [cancelFloatDismiss, shouldExpand, sidebarToggleMode, docked, setShouldExpand])
   const onResizeStateChange = useCallback((state: ResizeState) => {
     blockLeaveRef.current = state === 'resizing'
-  }, [])
+    if (blockLeaveRef.current) cancelFloatDismiss()
+  }, [cancelFloatDismiss])
 
   const sidebarContextValue = useMemo(
     () => ({ pendingFocusTarget, keyboardNavRef }),
@@ -134,6 +164,8 @@ export function SideBar() {
   }, [expandedForToggle, showSettings, setShouldExpand])
   const setFocusTarget = pendingFocusTarget.onChange
   const openFromShortcut = useCallback((target: 'files' | 'search') => {
+    // Explicit keyboard entry supersedes the earlier pointer departure.
+    cancelFloatDismiss()
     if (canRecover) {
       openAccessSettings()
       return
@@ -141,7 +173,7 @@ export function SideBar() {
     setShowSettings(false)
     if (!expandedForToggle) setShouldExpand(true)
     setFocusTarget(target)
-  }, [canRecover, expandedForToggle, openAccessSettings, setShouldExpand, setFocusTarget])
+  }, [cancelFloatDismiss, canRecover, expandedForToggle, openAccessSettings, setShouldExpand, setFocusTarget])
   useShowSidebarKeyboard(expandedForToggle, toggleFromPanel, openFromShortcut)
   useEffect(() => {
     if (!authUnavailable || collapsed) setRecoveryOpen(false)
@@ -199,8 +231,6 @@ export function SideBar() {
     platform.focusNativeReviewNavigation?.()
   }, [collapsed])
 
-  const placement = configContext.value.sidebarPlacement
-
   return (
     <Theme>
       <ToggleShowButtonWrapper
@@ -231,9 +261,13 @@ export function SideBar() {
               `placement-${docked ? 'left' : placement}`,
               { collapsed },
             )}
-            onMouseLeave={() => {
-              if (blockLeaveRef.current) return
-              if (sidebarToggleMode === 'float' && !docked) setShouldExpand(false)
+            onMouseEnter={cancelFloatDismiss}
+            onMouseLeave={scheduleFloatDismiss}
+            onFocusCapture={cancelFloatDismiss}
+            onBlurCapture={({ currentTarget, relatedTarget }) => {
+              // If the pointer is still outside, leaving by focus gets a fresh grace period.
+              if (!currentTarget.contains(relatedTarget) && !currentTarget.matches(':hover'))
+                scheduleFloatDismiss()
             }}
           >
             {features.resize && !docked && placement === 'right' && (
