@@ -1,14 +1,14 @@
 body[data-treeglyph-icons-size="sm"]
-  :is([data-treeglyph-icons="icon"], :where(#treeglyph-root .node-item-icon, #treeglyph-root .node-item-label > .octicon-wrapper > svg)) {
+  :is([data-treeglyph-icons="icon"], :where(#treeglyph-root .node-item-icon)) {
   transform: scale(0.875);
 }
 
 body[data-treeglyph-icons-size="lg"]
-  :is([data-treeglyph-icons="icon"], :where(#treeglyph-root .node-item-icon, #treeglyph-root .node-item-label > .octicon-wrapper > svg)) {
+  :is([data-treeglyph-icons="icon"], :where(#treeglyph-root .node-item-icon)) {
   transform: scale(1.125);
 }
 
 body[data-treeglyph-icons-size="xl"]
-  :is([data-treeglyph-icons="icon"], :where(#treeglyph-root .node-item-icon, #treeglyph-root .node-item-label > .octicon-wrapper > svg)) {
+  :is([data-treeglyph-icons="icon"], :where(#treeglyph-root .node-item-icon)) {
   transform: scale(1.25);
 }

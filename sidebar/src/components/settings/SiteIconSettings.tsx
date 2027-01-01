@@ -2,6 +2,7 @@ import { useTheme } from '@primer/react'
 import { SelectInput } from 'components/Inputs/SelectInput'
 import React, { useEffect, useRef, useState } from 'react'
 import packs from '../../../../src/pack-previews.json'
+import { PackPreviewIcon } from './PackPreviewIcon'
 import {
   displayDefaults,
   iconSizeLabels,
@@ -123,18 +124,17 @@ export function SiteIconSettings({ material }: { material: boolean }) {
           aria-label="Standard Material pack preview"
         >
           <span className="settings-caption">Preview</span>
-          {samples.map(sample => (
-            <img
-              key={sample.name}
-              width={pixels}
-              height={pixels}
-              src={browser.runtime.getURL(
-                sample[resolvedColorScheme?.startsWith('light') ? 'light' : 'dark'],
-              )}
-              alt={sample.name + ' icon'}
-              title={sample.name}
-            />
-          ))}
+          {samples.map(sample => {
+            const asset = sample[resolvedColorScheme?.startsWith('light') ? 'light' : 'dark']
+            return (
+              <PackPreviewIcon
+                key={sample.name + ':' + asset}
+                asset={asset}
+                name={sample.name}
+                size={pixels}
+              />
+            )
+          })}
         </div>
       )}
       {Object.values(errors).some(Boolean) && (

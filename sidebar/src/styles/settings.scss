@@ -114,6 +114,7 @@
     min-height: 28px; padding-block-end: 6px;
     .settings-caption { margin: 0 auto 0 0; }
     img { display: block; flex: none; object-fit: contain; }
+    .settings-preview-placeholder { flex: none; border-radius: 3px; background: var(--settings-fill); }
   }
   .settings-sr-only {
     position: absolute;

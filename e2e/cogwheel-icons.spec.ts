@@ -66,6 +66,12 @@ test('the tree cogwheel edits site icon preferences and can return each to its g
               mode: '100644',
               sha: 'c'.repeat(40),
             },
+            {
+              path: 'README.md',
+              type: 'blob',
+              mode: '100644',
+              sha: 'd'.repeat(40),
+            },
           ],
         });
       return route.abort();
@@ -127,6 +133,7 @@ test('the tree cogwheel edits site icon preferences and can return each to its g
       /folder-react-components\.svg$/
     );
     await gear.click();
+    await section.screenshot({ path: info.outputPath('file-tree-before-selection.png') });
     await expect(size).toHaveValue('inherit');
     // Native keypresses, not scripted change events: writes originate in the user's gear.
     await size.press('End');
@@ -213,6 +220,33 @@ test('the tree cogwheel edits site icon preferences and can return each to its g
       )
       .toBe(14);
     await gear.click();
+    // The native renderer's first SVG sits at the label's clipping edge.
+    // Measure the rendered paths, not just the (possibly clipped) icon box.
+    await size.press('End');
+    await close.click();
+    await panel.screenshot({ path: info.outputPath('native-xl-geometry.png') });
+    for (const row of [file, panel.locator('.node-item[title="README.md"]')]) {
+      const glyph = row.locator('.node-item-label > .octicon-wrapper svg');
+      await expect.poll(() => width(glyph)).toBe(20);
+      const leftRoom = await glyph.evaluate((el) => {
+        const labelLeft = el
+          .closest('.node-item-label')!
+          .getBoundingClientRect().left;
+        return Math.min(
+          ...Array.from(el.querySelectorAll('path')).map((path) => {
+            const bounds = path.getBBox();
+            return (
+              new DOMPoint(bounds.x, bounds.y).matrixTransform(
+                path.getScreenCTM()!
+              ).x - labelLeft
+            );
+          })
+        );
+      });
+      expect(leftRoom).toBeGreaterThanOrEqual(-0.02);
+    }
+    await gear.click();
+    await size.press('Home');
     await renderer.selectOption('material');
     await pack.press('Home');
     await expect(pack).toHaveValue('inherit');

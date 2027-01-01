@@ -78,3 +78,56 @@ it('preserves change events during initial load and ignores page-script select e
   unmount()
   expect(onChanged.removeListener).toHaveBeenCalledWith(notify)
 })
+
+it('uses packaged icon data for Safari and ignores an obsolete pack response', async () => {
+  get.mockResolvedValueOnce({})
+  let finishReact!: (value: string) => void
+  const send = vi.fn(({ iconName }: { iconName: string }) =>
+    iconName === 'folder-react-components.svg'
+      ? new Promise<string>(resolve => {
+          finishReact = resolve
+        })
+      : Promise.resolve('data:image/svg+xml,' + iconName),
+  )
+  vi.stubGlobal('browser', {
+    storage: { sync: { get, set, remove }, onChanged },
+    runtime: {
+      getURL: (file: string) => 'safari-web-extension://fixture/' + file,
+      sendMessage: send,
+    },
+  })
+  render(<SiteIconSettings material />)
+  const preview = await screen.findByRole('group', { name: 'Standard Material pack preview' })
+  expect(send).toHaveBeenCalledWith({
+    cmd: 'getIconDataUrl',
+    iconName: 'folder-react-components.svg',
+  })
+  expect(preview.querySelector('img[src^="safari-web-extension:"]')).toBeNull()
+  await act(async () =>
+    onChanged.addListener.mock.calls[0][0]({ 'github.com:iconPack': { newValue: 'vue' } }, 'sync'),
+  )
+  expect(screen.getByAltText('components icon').getAttribute('src')).toBe(
+    'data:image/svg+xml,folder-vue.svg',
+  )
+  await act(async () => finishReact('data:image/svg+xml,folder-react-components.svg'))
+  expect(screen.getByAltText('components icon').getAttribute('src')).toBe(
+    'data:image/svg+xml,folder-vue.svg',
+  )
+})
+
+it('keeps preferences usable when a bundled Safari preview is unavailable', async () => {
+  get.mockResolvedValueOnce({ 'github.com:iconPack': 'roblox' })
+  vi.stubGlobal('browser', {
+    storage: { sync: { get, set, remove }, onChanged },
+    runtime: {
+      getURL: (file: string) => 'safari-web-extension://fixture/' + file,
+      sendMessage: () => Promise.reject(new Error('asset unavailable')),
+    },
+  })
+  render(<SiteIconSettings material />)
+  await screen.findByRole('img', { name: 'default.project.json icon preview unavailable' })
+  expect((screen.getByRole('combobox', { name: 'Material pack' }) as HTMLSelectElement).value).toBe(
+    'roblox',
+  )
+  expect(screen.queryByAltText('default.project.json icon')).toBeNull()
+})
