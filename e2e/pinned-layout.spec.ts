@@ -196,11 +196,11 @@ test('pin follows the usable layout viewport as classic scrollbars come and go',
 });
 
 
-for (const rootFloor of ['height:100%', 'min-height:100vh']) {
-  test(`pin follows changing content on the current and replaced body with html ${rootFloor}`, async ({}, info) => {
+for (const floor of ['html{height:100%}', 'html{min-height:100vh}', 'html{height:100%}body{min-height:100vh}']) {
+  test(`pin follows changing content on the current and replaced body with ${floor}`, async ({}, info) => {
     await withRepo({ sidebarToggleMode: 'persistent', intelligentToggle: true }, async page => {
       // A host can keep the root viewport-sized even as its body contents change.
-      await page.addStyleTag({ content: `html{${rootFloor}}` });
+      await page.addStyleTag({ content: floor });
       await page.setViewportSize({ width: 1050, height: 520 });
       const row = page.locator('.node-item[title="README.md"]');
       const usable = () => page.evaluate(() => [document.documentElement.clientWidth, document.body.clientWidth]);
@@ -210,6 +210,27 @@ for (const rootFloor of ['height:100%', 'min-height:100vh']) {
       for (const replaceBody of [false, true]) {
         await wrap.click();
         await expect.poll(usable).toEqual([1050, 1050]);
+        // After the overlay settles, changing only TreeGlyph's own file tree
+        // must not repeatedly try a gutter while this host content is unchanged.
+        const stopCounting = await page.evaluateHandle(async () => {
+          await new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+          let count = 0;
+          const observer = new MutationObserver(records => { count += records.length; });
+          observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-with-treeglyph-spacing'] });
+          return () => { observer.disconnect(); return count; };
+        });
+        const search = page.getByRole('textbox', { name: 'Search files' });
+        await search.fill('README');
+        await expect(row).toBeVisible();
+        await search.clear();
+        // Measure the settled frames, not wall-clock rendering speed.
+        const changes = await stopCounting.evaluate(async stop => {
+          for (let frame = 0; frame < 5; frame++)
+            await new Promise<void>(r => requestAnimationFrame(() => r()));
+          return stop();
+        });
+        await stopCounting.dispose();
+        expect(changes).toBe(0);
         // The fixture's visible refresh control emulates a Turbo host replacing
         // its body. The real mount watcher reconnects the existing extension.
         if (replaceBody) {
@@ -237,3 +258,30 @@ test('the open overlay never imposes a wider GitHub body than the layout viewpor
     await expect.poll(geometry).toEqual({ layout: 1008, body: 1008, scroll: 1008 });
   });
 });
+
+
+for (const side of ['left', 'right'] as const) {
+  test(`a ${side} pin respects the host's untouched opposite margin`, async ({}, info) => {
+    await withRepo({ sidebarToggleMode: 'persistent', intelligentToggle: true, sidebarPlacement: side }, async page => {
+      // The untouched opposite margin consumes part of the nominal content
+      // budget; actual host width, not just viewport minus gutter, must fit.
+      const panel = page.locator('.treeglyph-side-bar-body-wrapper');
+      await expect(panel.locator('.node-item[title="README.md"]')).toBeVisible();
+      await page.addStyleTag({ content: 'html body{margin:0 9px 0 7px}' });
+      await page.setViewportSize({ width: 1050, height: 520 });
+      const bounds = () => page.evaluate(() => {
+        const { width } = document.body.getBoundingClientRect();
+        const styles = getComputedStyle(document.body);
+        return [width, parseFloat(styles.marginLeft), parseFloat(styles.marginRight)];
+      });
+      await panel.getByRole('button', { name: 'Collapse sidebar', exact: true }).click();
+      await expect.poll(bounds).toEqual([1034, 7, 9]); // The host's own unindented control.
+      await page.locator('.treeglyph-toggle-show-button').click();
+      await expect(panel.locator('.node-item[title="README.md"]')).toBeVisible();
+      await page.screenshot({ path: info.outputPath('host-margins.png') });
+      await expect.poll(bounds).toEqual([1034, 7, 9]);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await expect.poll(bounds).toEqual(side === 'right' ? [1145, 7, 288] : [1143, 288, 9]);
+    });
+  });
+}

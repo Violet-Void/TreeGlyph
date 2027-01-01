@@ -92,27 +92,51 @@ export function reservePinnedSpace(panel: HTMLElement, placement: Config['sideba
     if (treeglyphDescriptionTarget.getAttribute(spacingAttributeName) !== value)
       treeglyphDescriptionTarget.setAttribute(spacingAttributeName, value)
   }
-  const measure = () => {
-    const width = panel.getBoundingClientRect().width
-    const gap = Number.parseFloat(getComputedStyle(panel)[placement])
-    const needed = minHostWidth + width + 2 * gap
-    const hadGutter = space !== false
-    // clientWidth, unlike innerWidth, excludes a classic vertical scrollbar.
-    space = width > 0 && treeglyphDescriptionTarget.clientWidth >= needed && placement
-    restore()
-    // Applying a gutter can itself wrap the host enough to introduce a
-    // scrollbar. Reject an unstable fit in this frame, before it is painted.
-    if (!hadGutter && space && treeglyphDescriptionTarget.clientWidth < needed) {
-      space = false
-      restore()
-    }
-  }
   let frame: number | undefined
-  const queueMeasure = () => {
+  function queueMeasure() {
     if (frame === undefined) frame = requestAnimationFrame(() => {
       frame = undefined
       measure()
     })
+  }
+  // An unstable fit (usually within one scrollbar of the cutoff) can hide a
+  // content-size change behind viewport-sized html *and* body. Watch for a
+  // host edit only in that case, never on a normal desktop or narrow overlay.
+  const content = new MutationObserver(records => {
+    if (records.some(({ target, attributeName }) => {
+      if (attributeName === spacingAttributeName || attributeName?.startsWith('data-treeglyph-')) return false
+      const el = target instanceof Element ? target : target.parentElement
+      return !el?.closest('#treeglyph-style-host, #treeglyph-root')
+    })) queueMeasure()
+  })
+  let waitingForContent = false
+  function watchContent(watch: boolean) {
+    if (watch === waitingForContent) return
+    waitingForContent = watch
+    if (watch) content.observe(treeglyphDescriptionTarget, {
+      attributes: true, childList: true, subtree: true, characterData: true,
+    })
+    else content.disconnect()
+  }
+  function measure() {
+    const width = panel.getBoundingClientRect().width
+    const gap = Number.parseFloat(getComputedStyle(panel)[placement])
+    const needed = minHostWidth + width + 2 * gap
+    const couldFit = () => width > 0 && treeglyphDescriptionTarget.clientWidth >= needed
+    const host = document.body
+    if (host && couldFit()) {
+      // Only a real layout can account for the host's untouched opposite
+      // margin/width constraints and a scrollbar introduced by reserving.
+      space = placement
+      restore()
+      if (couldFit() && host.getBoundingClientRect().width >= minHostWidth) {
+        watchContent(false)
+        return
+      }
+    }
+    space = false
+    restore() // Reject an unstable trial before paint; don't poll to retry it.
+    watchContent(Boolean(host && couldFit() && host.getBoundingClientRect().width >= minHostWidth))
   }
   const resize = window.ResizeObserver && new ResizeObserver(queueMeasure)
   resize?.observe(panel)
@@ -142,6 +166,7 @@ export function reservePinnedSpace(panel: HTMLElement, placement: Config['sideba
     window.removeEventListener('resize', queueMeasure)
     if (frame !== undefined) cancelAnimationFrame(frame)
     resize?.disconnect()
+    content.disconnect()
     sticky.disconnect()
     space = false
     restore()
