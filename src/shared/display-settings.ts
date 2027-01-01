@@ -49,7 +49,7 @@ export function watchDisplaySettings(
     ])
   );
   let active = true;
-  let loaded = false;
+  let state: 'reading' | 'failed' | 'ready' = 'reading';
   let values: Values = {};
   // Subscribe first: an update (including removal) racing the initial read wins.
   const changed: Changed = (changes, area) => {
@@ -60,21 +60,39 @@ export function watchDisplaySettings(
         .map(([key, change]) => [key, change.newValue])
     );
     if (!Object.keys(patch).length) return;
-    values = { ...values, ...patch };
-    if (loaded) notify(values);
-  };
-  storage.onChanged.addListener(changed);
-  storage.sync.get([...keys]).then(
-    (stored) => {
-      if (!active) return;
-      loaded = true;
-      values = { ...stored, ...values };
-      notify(values);
-    },
-    () => {
-      if (active) notify(null);
+    if (state === 'failed') {
+      // The event describes a committed change, not the untouched preferences.
+      // Recover the complete current snapshot before enabling the controls.
+      read();
+    } else {
+      values = { ...values, ...patch };
+      if (state === 'ready') notify(values);
     }
-  );
+  };
+  function read() {
+    state = 'reading';
+    values = {}; // Only changes racing this read may override its snapshot.
+    storage.sync.get([...keys]).then(
+      (stored) => {
+        if (!active) return;
+        state = 'ready';
+        values = { ...stored, ...values };
+        notify(values);
+      },
+      () => {
+        if (!active) return;
+        // A change during a failed read earns one reread for the whole batch.
+        // Without fresh changes, stop and leave the manual Retry available.
+        if (Object.keys(values).length) read();
+        else {
+          state = 'failed';
+          notify(null);
+        }
+      }
+    );
+  }
+  storage.onChanged.addListener(changed);
+  read();
   return () => {
     active = false;
     storage.onChanged.removeListener(changed);

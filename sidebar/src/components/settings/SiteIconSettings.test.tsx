@@ -14,8 +14,18 @@ const set = vi.fn()
 const remove = vi.fn()
 const onChanged = { addListener: vi.fn(), removeListener: vi.fn() }
 
+function delayedRead() {
+  let finish!: (values: Record<string, unknown>) => void
+  let fail!: (cause: Error) => void
+  const promise = new Promise<Record<string, unknown>>((resolve, reject) => {
+    finish = resolve
+    fail = reject
+  })
+  return { promise, finish, fail }
+}
+
 beforeEach(() => {
-  vi.clearAllMocks()
+  vi.resetAllMocks()
   vi.stubGlobal('browser', {
     storage: { sync: { get, set, remove }, onChanged },
     runtime: { getURL: (path: string) => 'chrome-extension://fixture/' + path },
@@ -77,6 +87,70 @@ it('preserves change events during initial load and ignores page-script select e
   expect(remove).not.toHaveBeenCalled()
   unmount()
   expect(onChanged.removeListener).toHaveBeenCalledWith(notify)
+})
+
+it('recovers a change racing a failed read without exposing partial settings as defaults', async () => {
+  const initial = delayedRead()
+  const recovery = delayedRead()
+  get.mockReturnValueOnce(initial.promise).mockReturnValueOnce(recovery.promise)
+  render(<SiteIconSettings material />)
+  const changed = onChanged.addListener.mock.calls[0][0]
+  await act(async () => {
+    changed({ 'github.com:iconSize': { newValue: 'xl' } }, 'sync')
+    initial.fail(new Error('initial read unavailable'))
+  })
+  // One full recovery read, not a snapshot made from the iconSize event alone.
+  expect(get).toHaveBeenCalledTimes(2)
+  expect(screen.queryByRole('combobox')).toBeNull()
+  await act(async () => {
+    changed({ 'github.com:iconPack': {} }, 'sync')
+    changed({ 'default:iconPack': { newValue: 'vue' } }, 'sync')
+    recovery.finish({
+      'github.com:iconSize': 'xl',
+      'github.com:iconPack': 'angular',
+      'default:extEnabled': false,
+    })
+  })
+  expect((screen.getByRole('combobox', { name: 'Icon size' }) as HTMLSelectElement).value).toBe(
+    'xl',
+  )
+  const pack = screen.getByRole('combobox', { name: 'Material pack' }) as HTMLSelectElement
+  expect(pack.value).toBe('inherit')
+  expect(pack.disabled).toBe(true)
+  act(() => changed({ 'default:extEnabled': { newValue: true } }, 'sync'))
+  expect(pack.disabled).toBe(false)
+  expect(screen.getByText(/^Global: Vue/)).toBeTruthy()
+  expect(get).toHaveBeenCalledTimes(2)
+  expect(set).not.toHaveBeenCalled()
+  expect(remove).not.toHaveBeenCalled()
+})
+
+it('stops rereading on persistent failure and ignores a pending recovery after unmount', async () => {
+  const initial = delayedRead()
+  const recovery = delayedRead()
+  get
+    .mockReturnValueOnce(initial.promise)
+    .mockRejectedValueOnce(new Error('still unavailable'))
+    .mockReturnValueOnce(recovery.promise)
+  const { unmount } = render(<SiteIconSettings material />)
+  const changed = onChanged.addListener.mock.calls[0][0]
+  const update = () => changed({ 'github.com:iconSize': { newValue: 'sm' } }, 'sync')
+  await act(async () => {
+    update()
+    update()
+    initial.fail(new Error('initial read unavailable'))
+  })
+  expect(get).toHaveBeenCalledTimes(2)
+  expect(screen.getByRole('button', { name: 'Retry loading icon settings' })).toBeTruthy()
+  expect(screen.queryByRole('combobox')).toBeNull()
+  act(update)
+  expect(get).toHaveBeenCalledTimes(3)
+  act(update) // races the new read
+  unmount()
+  await act(async () => recovery.fail(new Error('too late')))
+  update()
+  expect(get).toHaveBeenCalledTimes(3)
+  expect(onChanged.removeListener).toHaveBeenCalledWith(changed)
 })
 
 it('uses packaged icon data for Safari and ignores an obsolete pack response', async () => {

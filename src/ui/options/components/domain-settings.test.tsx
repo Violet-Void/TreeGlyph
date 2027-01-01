@@ -292,6 +292,44 @@ describe('options per-domain inheritance', () => {
     });
   });
 
+  it('recovers from a read failure on a later relevant sync change without a manual retry', async () => {
+    Object.assign(values, {
+      'default:extEnabled': false,
+      [`${domain}:iconPack`]: 'vue',
+    });
+    let fail!: (cause: Error) => void;
+    readDelay.promise = new Promise((_, reject) => {
+      fail = reject;
+    });
+    await render();
+    await act(async () => fail(new Error('sync read unavailable')));
+    const row = within(container);
+    expect(
+      row.getByRole('button', { name: 'Retry loading settings' })
+    ).toBeTruthy();
+    readDelay.promise = undefined;
+    const sizeKey = `${domain}:iconSize`;
+    await act(async () => {
+      for (const listener of listeners) {
+        listener({ [sizeKey]: { newValue: 'xl' } }, 'local');
+        listener({ 'another.example:iconSize': { newValue: 'xl' } }, 'sync');
+      }
+    });
+    expect(row.queryByRole('checkbox')).toBeNull();
+    await act(async () => {
+      values[sizeKey] = 'sm';
+      for (const listener of listeners)
+        listener({ [sizeKey]: { newValue: 'sm' } }, 'sync');
+    });
+    expect(checkbox().checked).toBe(false);
+    expect(row.getByRole('combobox', { name: 'Icon Pack' }).textContent).toBe(
+      'Vue'
+    );
+    expect(row.getByRole('combobox', { name: 'Icon Size' }).textContent).toBe(
+      'Small'
+    );
+  });
+
   it('does not reapply a stale snapshot after a host override is removed during loading', async () => {
     Object.assign(values, {
       'default:extEnabled': false,

@@ -40,12 +40,12 @@ The E2E smoke test uses a new temporary profile and synthetic GitHub/API respons
 Open the tree’s **Settings** gear and look under **File tree**. **Icon size**
 updates file and folder glyphs immediately; **Compact layout** independently
 changes row density. With **File icons → Material**, choose a **Material pack**
-to preview its standard glyphs, then reload the page to use it. These choices
-apply only to the current site. If Options lists that site, its row reflects
-the same choices; a sidebar-only custom host need not have an Options row.
-Choose **Use default** on either setting
-to follow the global value again. Folder compression and expansion history
-are in the same section; PR comments and diff counts are under **Advanced**.
+to preview its standard glyphs, then reload the page to use it. Icon size and
+Material pack are site overrides. If Options lists that site, its row reflects
+both icon settings; a sidebar-only custom host need not have an Options row.
+Choose **Use default** for size or pack to follow its global value again.
+Folder compression and expansion history are in the same section; PR comments
+and diff counts are under **Advanced**.
 
 ## Experimental GitHub file column
 
