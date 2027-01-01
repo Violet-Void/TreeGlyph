@@ -16,7 +16,7 @@ function inPlaceMergeNodes(target: TreeNode, source: TreeNode) {
 
 export class BaseLayer {
   baseRoot: TreeNode
-  getTreeData: (path: string) => Async<TreeNode>
+  getTreeData: (path: string) => Async<TreeNode | null>
   loading: Set<TreeNode['path']> = new Set()
   defer: boolean
 
@@ -47,9 +47,14 @@ export class BaseLayer {
 
     this.loading.add(path)
     this.baseHub.emit('loadingChange', this.loading)
-    inPlaceMergeNodes(this.baseRoot, await this.getTreeData(path))
-    this.loading.delete(path)
-    this.baseHub.emit('loadingChange', this.loading)
+    try {
+      const subtree = await this.getTreeData(path)
+      if (!subtree) return
+      inPlaceMergeNodes(this.baseRoot, subtree)
+    } finally {
+      this.loading.delete(path)
+      this.baseHub.emit('loadingChange', this.loading)
+    }
     this.baseHub.emit('emit', this.baseRoot)
 
     return await findNode(this.baseRoot, path)

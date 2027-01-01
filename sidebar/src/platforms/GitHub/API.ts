@@ -1,3 +1,5 @@
+import { fetchWithAccessToken } from 'platforms/accessToken'
+import { readJsonBody, readJsonResponse } from 'platforms/jsonResponse'
 import { errors } from 'platforms'
 import { isEnterprise } from '.'
 import { is } from '../../utils/is'
@@ -25,11 +27,7 @@ function isBlockedProject(content: JSONValue) {
 
 export const responseBodyResolvers = {
   asIs: (response: Response) => response,
-  json(response: Response) {
-    const contentType = response.headers.get('Content-Type') || response.headers.get('content-type')
-    if (contentType?.includes('application/json')) return response.json()
-    throw new Error(`Response content type is "${contentType}"`)
-  },
+  json: readJsonResponse,
 }
 
 async function request<T>(
@@ -41,27 +39,13 @@ async function request<T>(
   } = {},
   bodyResolver: (response: Response) => Async<T> = responseBodyResolvers.json,
 ) {
-  const headers = {} as HeadersInit & {
-    Authorization?: string
-  }
-  if (accessToken) {
-    headers.Authorization = `token ${accessToken}`
-  }
-
-  let res: Response
-  try {
-    res = await fetch(url, { headers })
-  } catch {
-    throw new Error(errors.CONNECTION_BLOCKED)
-  }
+  const res = await fetchWithAccessToken(url, accessToken)
 
   // About res.ok:
   // True if res.status between 200~299
   // Ref: https://developer.mozilla.org/en-US/docs/Web/API/Response/ok
   if (res.ok) return bodyResolver(res)
 
-  if (res.status === 404 || res.status === 401) throw new Error(errors.NOT_FOUND)
-  if (res.status === 403) throw new Error(errors.API_RATE_LIMIT)
   if (res.status === 500) throw new Error(errors.SERVER_FAULT)
 
   const content = await responseBodyResolvers.json(res)
@@ -131,7 +115,7 @@ export async function getPullTreeData(
   pageSize?: number,
   accessToken?: string,
 ): Promise<GitHubAPI.PullTreeData> {
-  return (await requestPullTreeData(userName, repoName, pullId, page, pageSize, accessToken)).json()
+  return readJsonBody(await requestPullTreeData(userName, repoName, pullId, page, pageSize, accessToken))
 }
 
 export async function getPullComments(
@@ -210,10 +194,14 @@ export async function requestCommitTreeData(
   return await request(url, { accessToken }, responseBodyResolvers.asIs)
 }
 
-export async function getPaginatedData<T>(sendRequest: (page: number) => Promise<Response>) {
+export async function getPaginatedData<T>(
+  sendRequest: (page: number) => Promise<Response>,
+  signal?: AbortSignal,
+) {
   const responses: Response[] = []
   let page = 1
   while (true) {
+    signal?.throwIfAborted()
     const response = await sendRequest(page)
     responses.push(response)
 

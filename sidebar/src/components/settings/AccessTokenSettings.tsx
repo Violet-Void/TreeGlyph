@@ -5,49 +5,33 @@ import { SideBarStateContext } from 'containers/SideBarState'
 import { platform } from 'platforms'
 import { Gitea } from 'platforms/Gitea'
 import { Gitee } from 'platforms/Gitee'
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { IIFC } from 'react-iifc'
 import { useLoadedContext } from 'utils/hooks/useLoadedContext'
-import { useStateIO } from 'utils/hooks/useStateIO'
+import { isHeaderSafeToken } from 'platforms/accessToken'
 import { SettingsSection } from './SettingsSection'
-
-const ACCESS_TOKEN_REGEXP = /^([0-9a-fA-F]+|gh[pousr]_[A-Za-z0-9_]+)$/
 
 export function AccessTokenSettings() {
   const configContext = useConfigs()
   const { accessToken } = configContext.value
   const hasAccessToken = Boolean(accessToken)
   const [accessTokenInputValue, setAccessTokenInputValue] = useState('')
-  const useAccessTokenHint = useStateIO<React.ReactNode>('')
-  const focusInput = useStateIO(false)
+  const [replacing, setReplacing] = useState(false)
+  const invalid = accessTokenInputValue.length > 0 && !isHeaderSafeToken(accessTokenInputValue)
+  const validationId = React.useId()
   const sidebarState = useLoadedContext(SideBarStateContext).value
 
-  const { value: accessTokenHint } = useAccessTokenHint
-
   useEffect(() => {
-    // clear input when access token updates
     setAccessTokenInputValue('')
+    setReplacing(false)
   }, [accessToken])
 
-  const saveToken = useCallback(
-    async (
-      hint: typeof useAccessTokenHint.value = (
-        <span>
-          <a href="#" onClick={() => window.location.reload()}>
-            Reload
-          </a>{' '}
-          to activate!
-        </span>
-      ),
-    ) => {
-      if (accessTokenInputValue) {
-        configContext.onChange({ accessToken: accessTokenInputValue })
-        setAccessTokenInputValue('')
-        useAccessTokenHint.onChange(hint)
-      }
-    },
-    [accessTokenInputValue], // eslint-disable-line react-hooks/exhaustive-deps
-  )
+  const saveToken = () => {
+    if (!isHeaderSafeToken(accessTokenInputValue)) return
+    configContext.onChange({ accessToken: accessTokenInputValue })
+    setAccessTokenInputValue('')
+    setReplacing(false)
+  }
 
   return (
     <SettingsSection
@@ -76,7 +60,7 @@ export function AccessTokenSettings() {
           <Spinner size="small" />
           <Text>Getting access token</Text>
         </Box>
-      ) : hasAccessToken ? (
+      ) : hasAccessToken && !replacing ? (
         <IIFC>
           {() => {
             const [showConfirmButton, setShowConfirmButton] = useState(false)
@@ -114,6 +98,7 @@ export function AccessTokenSettings() {
                 ) : (
                   <Box>
                     <Text as="p">Your token has been saved.</Text>
+                    <Button onClick={() => setReplacing(true)}>Replace token</Button>{' '}
                     <Button onClick={() => setShowConfirmButton(true)}>Clear</Button>
                   </Box>
                 )}
@@ -123,7 +108,9 @@ export function AccessTokenSettings() {
         </IIFC>
       ) : (
         <div>
-          {platform === Gitea ? (
+          {replacing ? (
+            <Text as="p">Enter a replacement. Your saved token is kept until you save.</Text>
+          ) : platform === Gitea ? (
             // TODO
             <Text>Note: OAuth for Gitea is unavailable</Text>
           ) : platform === Gitee ? (
@@ -152,25 +139,24 @@ export function AccessTokenSettings() {
               className={'access-token-input'}
               value={accessTokenInputValue}
               placeholder="Or input here manually"
-              onFocus={() => focusInput.onChange(true)}
-              onBlur={() => focusInput.onChange(false)}
-              onChange={({ currentTarget: { value } }) => {
-                setAccessTokenInputValue(value)
-                useAccessTokenHint.onChange(
-                  ACCESS_TOKEN_REGEXP.test(value) ? '' : 'TreeGlyph does not recognize the token.',
-                )
-              }}
+              type="password"
+              autoComplete="off"
+              aria-label={`Access token for ${location.host}`}
+              aria-invalid={invalid || undefined}
+              aria-describedby={invalid ? validationId : undefined}
+              onChange={({ currentTarget: { value } }) => setAccessTokenInputValue(value)}
               onKeyPress={({ key }) => {
                 if (key === 'Enter') saveToken()
               }}
             />
-            <Button onClick={() => saveToken()} disabled={!accessTokenInputValue}>
+            <Button onClick={() => saveToken()} disabled={!accessTokenInputValue || invalid}>
               Save
             </Button>
           </div>
+          {invalid && <p id={validationId} role="alert">This token contains spaces or unsupported characters. Paste the token alone.</p>}
+          {replacing && <Button onClick={() => { setReplacing(false); setAccessTokenInputValue('') }}>Cancel replacement</Button>}
         </div>
       )}
-      {accessTokenHint && <span className={'hint'}>{accessTokenHint}</span>}
     </SettingsSection>
   )
 }

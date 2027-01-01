@@ -82,7 +82,7 @@ function useMetaData(partialMetaData: PartialMetaData | null) {
 
   const { accessToken } = useConfigs().value
   const loadRepoMetaData = useCallback(
-    async function* loadRepoMetaData() {
+    async function loadRepoMetaData(signal: AbortSignal) {
       if (!partialMetaData) return
 
       const { userName, repoName } = partialMetaData
@@ -92,18 +92,18 @@ function useMetaData(partialMetaData: PartialMetaData | null) {
       let { branchName } = partialMetaData
       if (!branchName) {
         try {
-          const defaultBranchName = yield await platform.getDefaultBranchName(
+          branchName = await platform.getDefaultBranchName(
             { userName, repoName },
             accessToken,
           )
-          branchName = defaultBranchName as string
         } catch (err) {
-          // state will be updated in the network error handler
+          if (signal.aborted) return
           if (err instanceof Error) return handleNetworkError(err)
           else throw err
         }
       }
 
+      if (signal.aborted) return
       changeMetaData({
         userName,
         repoName,
@@ -114,18 +114,12 @@ function useMetaData(partialMetaData: PartialMetaData | null) {
     [partialMetaData, changeLoadedState, accessToken, handleNetworkError],
   )
 
-  useAbortableEffect(
-    useCallback(
-      () => ({
-        getAsyncGenerator: loadRepoMetaData,
-        cancel: () => {
-          changeLoadedState('disabled')
-          changeMetaData(null)
-        },
-      }),
-      [loadRepoMetaData, changeLoadedState, changeMetaData],
-    ),
-  )
+  const clearMetaData = useCallback(() => {
+    changeLoadedState('disabled')
+    changeMetaData(null)
+  }, [changeLoadedState])
+
+  useAbortableEffect(loadRepoMetaData, clearMetaData)
 
   return metaData
 }

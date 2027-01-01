@@ -28,12 +28,4 @@ function getPlatformName() {
 export const platform = resolvePlatform()
 export const platformName = getPlatformName()
 
-export const errors = {
-  SERVER_FAULT: 'Server Fault',
-  NOT_FOUND: 'Repo Not Found',
-  BAD_CREDENTIALS: 'Bad credentials',
-  API_RATE_LIMIT: 'API rate limit',
-  EMPTY_PROJECT: 'Empty project',
-  BLOCKED_PROJECT: 'Blocked project',
-  CONNECTION_BLOCKED: 'Connection blocked',
-}
+export { errors } from './errors'

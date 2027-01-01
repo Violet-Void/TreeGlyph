@@ -452,21 +452,6 @@ function useSaveExpandStateOnToggle(shouldExpand: boolean) {
   }, [shouldExpand, intelligentToggle]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-function useCollapseOnNoPermissionWhenTokenHasBeenSet(
-  setShowSideBar: React.Dispatch<React.SetStateAction<boolean>>,
-) {
-  const { accessToken, intelligentToggle, sidebarToggleMode } = useConfigs().value
-  const state = useLoadedContext(SideBarStateContext).value
-  const hideSidebarOnInvalidToken =
-    sidebarToggleMode === 'persistent' &&
-    intelligentToggle === null &&
-    !!accessToken &&
-    state === 'error-due-to-auth'
-  useEffect(() => {
-    if (hideSidebarOnInvalidToken) setShowSideBar(false)
-  }, [hideSidebarOnInvalidToken, setShowSideBar])
-}
-
 function useShouldExpand(
   onAutoCollapseByNativeTree?: () => void,
   keyboardNavRef?: React.MutableRefObject<boolean>,
@@ -494,7 +479,6 @@ function useShouldExpand(
     keyboardNavRef,
     setPendingFocusTarget,
   )
-  useCollapseOnNoPermissionWhenTokenHasBeenSet(setShouldExpand)
 
   return [$shouldExpand, setShouldExpand, toggleShowSideBar] as const
 }

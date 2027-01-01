@@ -326,6 +326,8 @@ html {
       }
 
       .description-area {
+        overflow: auto;
+        min-height: 0;
         padding: 4px 10px;
       }
 

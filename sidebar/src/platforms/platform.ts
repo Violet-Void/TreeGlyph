@@ -20,6 +20,7 @@ export type Platform = {
     path?: string,
     recursive?: boolean,
     accessToken?: string,
+    signal?: AbortSignal,
   ): Promise<{ root: TreeNode; defer?: boolean }>
   shouldExpandSideBar(deferToNativeFileTree?: boolean | null): boolean
   // True when the sidebar stays collapsed specifically because the host site
