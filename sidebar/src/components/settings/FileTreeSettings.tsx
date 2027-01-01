@@ -1,107 +1,44 @@
-import { SimpleConfigFieldCheckbox } from 'components/settings/SimpleConfigField/Checkbox'
 import React from 'react'
-import { Config } from 'utils/config/helper'
-import { Option } from '../Inputs/SelectInput'
 import { SettingsSection } from './SettingsSection'
+import { SimpleConfigFieldCheckbox } from './SimpleConfigField/Checkbox'
 import { SimpleConfigFieldSelect } from './SimpleConfigField/SelectInput'
-
-const iconOptions: Option<Config['icons']>[] = [
-  {
-    key: 'rich',
-    value: 'rich',
-    label: `VSCode icons`,
-  },
-  {
-    key: 'dim',
-    value: 'dim',
-    label: `VSCode icons (single color)`,
-  },
-  {
-    key: 'native',
-    value: 'native',
-    label: `GitHub icons`,
-  },
-  {
-    key: 'material',
-    value: 'material',
-    label: `TreeGlyph icons (Material theme)`,
-  },
-]
-
-const recursiveToggleFolderOptions: Option<Config['recursiveToggleFolder']>[] = [
-  {
-    key: 'shift',
-    value: 'shift',
-    label: `⇧(shift)`,
-  },
-  {
-    key: 'alt',
-    value: 'alt',
-    label: `⌥(alt)`,
-  },
-]
 
 export function FileTreeSettings() {
   return (
-    <SettingsSection title={'File Tree'}>
-      <button
-        type="button"
-        className="link-button"
-        onClick={event => {
-          if (event.nativeEvent.isTrusted)
-            void browser.runtime.sendMessage({ cmd: 'openTreeGlyphOptions' })
-        }}
-      >
-        Open TreeGlyph icon settings
-      </button>
-      <SimpleConfigFieldSelect
+    <SettingsSection title="File tree">
+      <SimpleConfigFieldCheckbox
         field={{
-          key: 'recursiveToggleFolder',
-          label: 'Toggle folders recursively while holding',
+          key: 'compactFileTree',
+          label: 'Compact layout',
+          tooltip: 'More files, less space',
+          showHint: true,
         }}
-        options={recursiveToggleFolderOptions}
-      />
-      <SimpleConfigFieldSelect
-        field={{
-          key: 'icons',
-          label: 'Icons',
-        }}
-        options={iconOptions}
       />
       <SimpleConfigFieldCheckbox
         field={{
           key: 'compressSingletonFolder',
-          label: 'Compress singleton folder',
-          tooltip: 'Merge folders and their only child folder to make UI more compact.',
+          label: 'Compress single-child folders',
+          tooltip: 'Show folders and their only child folder as one row.',
         }}
       />
       <SimpleConfigFieldCheckbox
         field={{
           key: 'restoreExpandedFolders',
           label: 'Restore expanded folders',
-          tooltip: 'Folders will be expanded again when clear search input',
+          tooltip: 'Restore previously expanded folders when you clear search.',
         }}
       />
-      <SimpleConfigFieldCheckbox
+      <SimpleConfigFieldSelect
         field={{
-          key: 'commentToggle',
-          label: 'Show PR file comments',
-          tooltip: 'Show number of comments next to file names in Pull Requests.',
+          key: 'recursiveToggleFolder',
+          label: 'Recursive toggle',
+          tooltip: 'Hold this key while toggling a folder to include its descendants.',
+          showHint: true,
         }}
-      />
-      <SimpleConfigFieldCheckbox
-        field={{
-          key: 'showDiffInText',
-          label: 'Show PR file diff in text',
-          tooltip: 'Glance diff stat in a more precise way',
-        }}
-      />
-      <SimpleConfigFieldCheckbox
-        field={{
-          key: 'compactFileTree',
-          label: 'Compact file tree layout',
-          tooltip: 'View file tree structures more effectively.',
-        }}
+        options={[
+          { key: 'shift', value: 'shift', label: 'Shift' },
+          { key: 'alt', value: 'alt', label: 'Alt' },
+        ]}
       />
     </SettingsSection>
   )

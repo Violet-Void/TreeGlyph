@@ -8,6 +8,7 @@ import { GitHub } from 'platforms/GitHub'
 import React, { useContext, useState } from 'react'
 import { useLoadedContext } from 'utils/hooks/useLoadedContext'
 import { AccessTokenSettings } from './settings/AccessTokenSettings'
+import { SettingsSection } from './settings/SettingsSection'
 
 export function AccessDeniedDescription() {
   const { accessToken } = useConfigs().value
@@ -49,7 +50,11 @@ export function AccessDeniedDescription() {
         )}
       <Button onClick={retry}>Retry loading tree</Button>{' '}
       <Button aria-expanded={edit} onClick={() => setEdit(open => !open)}>Manage access token</Button>
-      {edit && <AccessTokenSettings />}
+      {edit && (
+        <SettingsSection title="Access Token">
+          <AccessTokenSettings />
+        </SettingsSection>
+      )}
     </div>
   )
 }

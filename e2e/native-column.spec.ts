@@ -135,7 +135,7 @@ test('experimental native column preserves source geometry and hands the pane ba
     await expect.poll(inset).toBe(true);
 
     await cog.click();
-    const choice = panel.getByRole('checkbox', { name: /Use GitHub’s file column/ });
+    const choice = panel.getByRole('switch', { name: /Use GitHub’s file column/ });
     await expect(choice).toBeChecked();
     await expect(native).toBeHidden();
     await choice.uncheck();
@@ -197,7 +197,7 @@ test('experimental native column preserves source geometry and hands the pane ba
       expect(bounds.x).toBeGreaterThanOrEqual(slot.x);
       expect(bounds.x + bounds.width).toBeLessThanOrEqual(slot.x + slot.width);
       await recovery.click({ position: { x: 5, y: 20 } });
-      await expect(panel.getByRole('heading', { name: 'Access Token' })).toBeVisible();
+      await expect(panel.getByLabel('Access token for github.com', { exact: true })).toBeVisible();
       await panel.getByRole('button', { name: 'Close settings' }).click();
       await panel.getByRole('button', { name: 'Collapse sidebar' }).click();
       await page.locator('#branch-picker-repos-header-ref-selector').click();
@@ -207,7 +207,7 @@ test('experimental native column preserves source geometry and hands the pane ba
       await page.keyboard.press('Tab');
       await expect(recovery).toBeFocused();
       await page.keyboard.press('Enter');
-      await expect(panel.getByRole('heading', { name: 'Access Token' })).toBeVisible();
+      await expect(panel.getByLabel('Access token for github.com', { exact: true })).toBeVisible();
       const close = panel.getByRole('button', { name: 'Close settings' });
       await expect(close).toBeFocused();
       await page.keyboard.press('Tab');
@@ -273,7 +273,7 @@ for (const expanded of [false, true]) {
         await page.locator('#branch-picker-repos-header-ref-selector').click();
         await page.keyboard.press(keys);
         await expect(panel.getByRole('button', { name: 'Close settings' })).toBeFocused();
-        await expect(panel.getByRole('heading', { name: 'Access Token' })).toBeVisible();
+        await expect(panel.getByLabel('Access token for github.com', { exact: true })).toBeVisible();
         await expect(native).toBeHidden();
         await expect.poll(dimensions).toEqual(before);
         await page.locator('#branch-picker-repos-header-ref-selector').click();
@@ -300,7 +300,7 @@ test('denied ordinary Float handle advertises the hover panel, with settings sti
     await expect(panel.getByRole('heading', { name: 'Access Denied' })).toBeVisible();
     await expect(host).toBeFocused(); // Hovering does not steal focus or enter settings.
     await panel.getByRole('button', { name: 'Settings', exact: true }).click();
-    await expect(panel.getByRole('heading', { name: 'Access Token' })).toBeVisible();
+    await expect(panel.getByLabel('Access token for github.com', { exact: true })).toBeVisible();
   }));
 
 test('adaptive placement follows a reserved PR file pane and leaves other review pages full width', async () => {

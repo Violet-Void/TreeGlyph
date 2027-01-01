@@ -1,7 +1,7 @@
 import { liveFixture } from '../../e2e/live-fixture'
 import { expect, resolveProfilePath, test } from './fixtures'
 import { selectors } from './selectors'
-import { closeSettings, findSettingsControlIdByLabel, openSettings } from './sidebar'
+import { closeSettings, openSettings } from './sidebar'
 import { testURL } from './testURL'
 import { sleep } from './utils'
 
@@ -25,16 +25,12 @@ import { sleep } from './utils'
 
 async function setCopySnippet(extensionPage: import('@playwright/test').Page, on: boolean) {
   await openSettings(extensionPage)
-  const id = await findSettingsControlIdByLabel(
-    extensionPage,
-    selectors.treeglyph.settings.copySnippetLabel,
-  )
-  if (!id) throw new Error('Could not find "Copy snippet button" checkbox')
-  // attribute selector to handle Math.random() ids with dots
-  const checkbox = extensionPage.locator(`[id="${id}"]`)
+  const settings = extensionPage.getByRole('region', {name: 'TreeGlyph settings'})
+  await settings.locator('summary').filter({ hasText: 'GitHub tools' }).click()
+  const checkbox = settings.getByRole('switch', {name: selectors.treeglyph.settings.copySnippetLabel})
   const isChecked = await checkbox.isChecked()
   if (isChecked !== on) {
-    await checkbox.click({ force: true })
+    await checkbox.click()
     await sleep(500)
   }
   await closeSettings(extensionPage)

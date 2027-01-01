@@ -1,53 +1,33 @@
-import { BackChevron } from 'components/TreeChevron'
-import { Box } from '@primer/react'
 import { RoundIconButton } from 'components/RoundIconButton'
-import { ReloadContext } from 'containers/ReloadContext'
+import { BackChevron } from 'components/TreeChevron'
 import { useConfigs } from 'containers/ConfigsContext'
+import { ReloadContext } from 'containers/ReloadContext'
+import { SideBarStateContext } from 'containers/SideBarState'
+import { useAppearance } from 'containers/Theme'
 import { platform } from 'platforms'
 import { GitHub } from 'platforms/GitHub'
 import React, { useContext } from 'react'
 import { useUpdateEffect } from 'react-use'
-import { useStateIO } from 'utils/hooks/useStateIO'
+import { subIO } from 'utils/general'
+import { useLoadedContext } from 'utils/hooks/useLoadedContext'
+import { appearanceLabels } from '../../../../src/shared/appearance'
 import { AccessTokenSettings } from './AccessTokenSettings'
+import { AppearanceSettings } from './AppearanceSettings'
 import { FileTreeSettings } from './FileTreeSettings'
-import { SettingsSection } from './SettingsSection'
+import { KeyboardShortcutSetting } from './KeyboardShortcutSetting'
+import { SettingsDisclosure, SettingsSection } from './SettingsSection'
 import { SidebarSettings } from './SidebarSettings'
-import { SimpleConfigField } from './SimpleConfigField'
 import { SimpleConfigFieldCheckbox } from './SimpleConfigField/Checkbox'
-
-const moreFields: SimpleConfigField<'copySnippetButton' | 'codeFolding' | 'pjaxMode'>[] =
-  platform === GitHub
-    ? [
-        {
-          key: 'codeFolding',
-          label: 'Fold source code button',
-          tooltip: `Fold unchanged code sections where this host supports it.`,
-        },
-        {
-          key: 'pjaxMode',
-          label: 'Native PJAX mode',
-          tooltip: 'Please keep it enabled unless TreeGlyph crashes after redirecting',
-          overwrite: {
-            value: pjaxMode => pjaxMode === 'native',
-            onChange: checked => (checked ? 'native' : 'pjax-api'),
-          },
-        },
-        {
-          key: 'copySnippetButton',
-          label: 'Copy snippet button',
-          tooltip: `Adds a copy control beside supported code blocks.`,
-        },
-      ]
-    : []
 
 export function SettingsBarContent({ toggleShow }: { toggleShow: () => void }) {
   const reload = useContext(ReloadContext)
-  const useReloadHint = useStateIO<React.ReactNode>('')
-  const { value: reloadHint } = useReloadHint
-
+  const config = useConfigs()
+  const appearance = useAppearance()
+  const sidebarState = useLoadedContext(SideBarStateContext).value
+  const revealToken = sidebarState === 'getting-access-token' || sidebarState === 'error-due-to-auth'
   useUpdateEffect(() => {
     window.location.reload()
-  }, [useConfigs().value.pjaxMode])
+  }, [config.value.pjaxMode])
 
   return (
     <section
@@ -55,8 +35,7 @@ export function SettingsBarContent({ toggleShow }: { toggleShow: () => void }) {
       aria-label="TreeGlyph settings"
       className="treeglyph-settings-bar"
     >
-      <div className={'treeglyph-settings-bar-header'}>
-        <h2 className={'treeglyph-settings-bar-title'}>Settings</h2>
+      <div className="treeglyph-settings-bar-header">
         <RoundIconButton
           autoFocus
           aria-label="Close settings"
@@ -65,28 +44,83 @@ export function SettingsBarContent({ toggleShow }: { toggleShow: () => void }) {
           icon={BackChevron}
           color="fg.default"
         />
+        <div>
+          <h2 className="treeglyph-settings-bar-title">Settings</h2>
+          <p>File tree preferences</p>
+        </div>
+        <span className="settings-theme-badge">{appearanceLabels[appearance]}</span>
       </div>
-      <Box display="grid" gridGap={4} className={'treeglyph-settings-bar-content'}>
-        <div className={'shadow-shelter'} />
+      <div className="treeglyph-settings-bar-content">
+        <AppearanceSettings />
         <FileTreeSettings />
         <SidebarSettings />
-        <AccessTokenSettings />
-        {moreFields.length > 0 && (
-          <SettingsSection title={'More'}>
-            {moreFields.map(field => (
-              <React.Fragment key={field.key}>
-                <SimpleConfigFieldCheckbox field={field} />
-              </React.Fragment>
-            ))}
-
-            {reloadHint && <div className={'hint'}>{reloadHint}</div>}
-          </SettingsSection>
-        )}
-
-        <button type="button" className="link-button" onClick={reload}>
+        <SettingsSection title="Advanced">
+          <SettingsDisclosure title="PR review & shortcuts" hint="Comments, diffs, key bindings">
+            <SimpleConfigFieldCheckbox
+              field={{
+                key: 'commentToggle',
+                label: 'Show PR file comments',
+                tooltip: 'Show the comment count beside each changed file.',
+              }}
+            />
+            <SimpleConfigFieldCheckbox
+              field={{
+                key: 'showDiffInText',
+                label: 'Show PR diff counts',
+                tooltip: 'Use numeric additions and deletions instead of a diff indicator.',
+              }}
+            />
+            <KeyboardShortcutSetting
+              label="Toggle sidebar shortcut"
+              {...subIO(config, 'shortcut')}
+            />
+            <KeyboardShortcutSetting
+              label="Focus search shortcut"
+              {...subIO(config, 'focusSearchInputShortcut')}
+            />
+          </SettingsDisclosure>
+          <SettingsDisclosure
+            title="Access token"
+            hint="Access for this host"
+            reveal={revealToken}
+          >
+            <AccessTokenSettings />
+          </SettingsDisclosure>
+          {platform === GitHub && (
+            <SettingsDisclosure title="GitHub tools" hint="Code folding, snippets, navigation">
+              <SimpleConfigFieldCheckbox
+                field={{
+                  key: 'codeFolding',
+                  label: 'Fold source code button',
+                  tooltip: 'Fold unchanged code sections where this host supports it.',
+                }}
+              />
+              <SimpleConfigFieldCheckbox
+                field={{
+                  key: 'copySnippetButton',
+                  label: 'Copy snippet button',
+                  tooltip: 'Add a copy control beside supported code blocks.',
+                }}
+              />
+              <SimpleConfigFieldCheckbox
+                field={{
+                  key: 'pjaxMode',
+                  label: 'Native PJAX mode',
+                  tooltip:
+                    'Keep enabled unless TreeGlyph crashes after redirecting. Changing this reloads the page.',
+                  overwrite: {
+                    value: pjaxMode => pjaxMode === 'native',
+                    onChange: checked => (checked ? 'native' : 'pjax-api'),
+                  },
+                }}
+              />
+            </SettingsDisclosure>
+          )}
+        </SettingsSection>
+        <button type="button" className="settings-reload" onClick={reload}>
           Reload TreeGlyph
         </button>
-      </Box>
+      </div>
     </section>
   )
 }

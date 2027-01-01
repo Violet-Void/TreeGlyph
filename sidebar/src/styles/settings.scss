@@ -1,0 +1,245 @@
+// The token editor is also mounted in the standalone error-recovery panel.
+@mixin treeglyph-settings-action {
+  appearance: none;
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 6px;
+  width: 100%; margin: 0 0 6px; padding: 8px 10px;
+  border: 0; border-radius: 9px; box-shadow: none;
+  background: var(--color-accent-subtle); color: var(--color-accent-fg);
+  font: inherit; font-size: 12px; font-weight: 600; text-align: start; cursor: pointer;
+  &:hover { text-decoration: underline; }
+}
+
+@mixin treeglyph-settings-input-row($input) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  #{$input} { flex: 1 1 7em; margin: 0; min-width: 0; max-width: 100%; }
+  input { min-width: 0; max-width: 100%; }
+}
+
+// One sheet and one scroll owner. Only real controls get a contrasting edge;
+// card boundaries and row grouping use surface tone, spacing and quiet rules.
+#treeglyph-sidebar-settings {
+  --settings-card: color-mix(in srgb, var(--color-canvas-default) 95%, var(--color-accent-fg));
+  --settings-fill: color-mix(in srgb, var(--color-canvas-default) 86%, var(--color-fg-muted));
+  --settings-edge: color-mix(in srgb, var(--color-fg-muted) 87%, var(--color-canvas-default));
+  --settings-line: color-mix(in srgb, var(--color-fg-muted) 14%, transparent);
+
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  z-index: 2;
+  overflow: hidden;
+  color: var(--color-fg-default);
+  background: var(--color-canvas-subtle);
+  font: normal 13px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  &, *, *::before, *::after { box-sizing: border-box; }
+  :is(button, select, input, summary, a):focus-visible {
+    outline: 2px solid var(--color-accent-fg);
+    outline-offset: 2px;
+  }
+  .treeglyph-settings-bar-header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 12px 10px;
+    button { flex: none; background: var(--settings-fill); }
+    h2 { margin: 0; font: inherit; font-size: 19px; font-weight: 650; letter-spacing: -.025em; }
+    p { margin: 1px 0 0; color: var(--color-fg-muted); font: inherit; font-size: 11px; }
+  }
+  .settings-theme-badge {
+    margin-inline-start: auto;
+    border-radius: 20px;
+    padding: 3px 8px;
+    color: var(--color-accent-fg);
+    background-color: var(--color-accent-subtle);
+    font-size: 10px;
+    font-weight: 600;
+    text-align: center;
+  }
+  .treeglyph-settings-bar-content {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--settings-edge) transparent;
+    scrollbar-gutter: stable;
+    padding: 2px 9px 14px 12px;
+    container: treeglyph-preferences / inline-size;
+  }
+  .settings-section { margin: 0 0 14px; padding: 0; }
+  h3 {
+    margin: 0 0 5px 3px;
+    font: inherit;
+    font-size: 10px;
+    line-height: 1.4;
+    font-weight: 700;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    color: var(--color-fg-muted);
+  }
+  .settings-card {
+    padding: 3px 10px;
+    background: var(--settings-card);
+    border-radius: 14px;
+    min-width: 0;
+  }
+  .settings-field, .settings-disclosure > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 38px;
+    padding: 7px 0;
+  }
+  .settings-field + .settings-field,
+  .settings-disclosure + .settings-disclosure { border-block-start: 1px solid var(--settings-line); }
+  .settings-field-copy, .settings-disclosure > summary > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-weight: 560;
+  }
+  .settings-field-copy label { cursor: pointer; margin: 0; font: inherit; }
+  .settings-caption { display: block; color: var(--color-fg-muted); font: inherit; font-size: 11px; font-weight: 400; margin-block-start: 2px; }
+  .settings-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+  .settings-select {
+    // Keep the control at its bounded intrinsic width, allowing the hint to wrap.
+    position: relative; display: inline-flex; min-width: 0; max-width: 56%; flex: 0 0 auto;
+    select {
+      margin: 0;
+      appearance: none;
+      // Compact short values; browsers without field-sizing retain native sizing.
+      field-sizing: content;
+      min-width: min(4.5em, 100%);
+      max-width: 100%;
+      height: auto;
+      min-height: 27px;
+      padding: 3px 21px 3px 8px;
+      border: 1px solid var(--settings-edge);
+      border-radius: 9px;
+      background: var(--settings-fill);
+      color: var(--color-fg-default);
+      font: inherit; font-size: 11px; font-weight: 550;
+      cursor: pointer;
+    }
+    option { color: var(--color-fg-default); background: var(--color-canvas-default); }
+    svg { position: absolute; pointer-events: none; inset-inline-end: 6px; top: 50%; width: 12px; height: 12px; color: var(--color-fg-muted); transform: translateY(-50%) rotate(90deg); }
+  }
+  .settings-switch {
+    display: inline-block;
+    appearance: none;
+    position: relative;
+    flex: 0 0 32px;
+    width: 32px;
+    height: 19px;
+    margin: 0;
+    padding: 0;
+    border-radius: 20px;
+    border: 1px solid var(--settings-edge);
+    background: var(--settings-fill);
+    cursor: pointer;
+    &::before {
+      content: '';
+      position: absolute;
+      inset-inline-start: 2px;
+      top: 2px;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: var(--color-fg-muted);
+    }
+    &:checked {
+      background: var(--color-accent-fg); border-color: var(--color-accent-fg);
+      &::before { inset-inline-start: 15px; background: var(--color-canvas-default); }
+    }
+  }
+  :is(.settings-switch, select):disabled { opacity: .6; cursor: not-allowed; }
+  .settings-segments {
+    display: inline-flex;
+    border-radius: 10px;
+    background: var(--settings-fill);
+    padding: 3px;
+    label { position: relative; margin: 0; display: inline-flex; cursor: pointer; }
+    span { display: inline-flex; align-items: center; padding: 3px 8px; min-height: 22px; border-radius: 7px; color: var(--color-fg-muted); font-size: 11px; font-weight: 600; }
+    input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+    input:checked + span { background: var(--color-accent-fg); color: var(--color-canvas-default); }
+    input:focus-visible + span { outline: 2px solid var(--color-accent-fg); outline-offset: 2px; }
+  }
+  .settings-link, .settings-reload {
+    @include treeglyph-settings-action;
+  }
+  .settings-reload { width: auto; margin: 0; background: transparent; padding: 5px 3px; }
+  .settings-disclosure {
+    display: block; margin: 0; padding: 0; background: none; border: 0; border-radius: 0;
+    > summary { cursor: pointer; list-style: none; }
+    > summary::-webkit-details-marker { display: none; }
+    > summary > svg { flex: none; color: var(--color-fg-muted); }
+    &[open] > summary > svg { transform: rotate(90deg); }
+  }
+  .settings-detail-body { min-width: 0; padding: 0 2px 8px; }
+  .settings-shortcut-control { @include treeglyph-settings-input-row('.settings-shortcut-input'); }
+  .settings-shortcut { padding: 6px 0; }
+  .settings-shortcut > label { display: block; font-size: 12px; margin-bottom: 4px; }
+  .settings-shortcut-input, .settings-small-action {
+    color: var(--color-fg-default); background: var(--settings-fill);
+    border: 1px solid var(--settings-edge); border-radius: 8px; padding: 5px 7px; font: inherit; font-size: 11px;
+  }
+  .settings-small-action { cursor: pointer; &:disabled { opacity: .55; cursor: not-allowed; } }
+  @container treeglyph-preferences (max-width: 190px) {
+    .settings-field:has(select, .settings-segments) { flex-wrap: wrap; }
+    .settings-select { max-width: 100%; }
+  }
+  @media (forced-colors: active) {
+    .settings-switch { appearance: auto; &::before { content: none; } }
+    .settings-segments input:checked + span { outline: 1px solid Highlight; }
+  }
+}
+
+#treeglyph-root[data-treeglyph-scheme='dark-void'] #treeglyph-sidebar-settings {
+  // Shared accessible edge for actual controls, not decorative card outlines.
+  --settings-edge: var(--color-btn-border);
+}
+
+// Both presentations share the editor controls without importing the overlay layout.
+#treeglyph-root .treeglyph-side-bar .settings-token {
+  color: var(--color-fg-muted); font-size: 12px; overflow-wrap: anywhere;
+  &, *, *::before, *::after { box-sizing: border-box; }
+  p { margin: 0 0 6px; }
+  a { color: var(--color-accent-fg); text-decoration: underline; }
+  .settings-link { @include treeglyph-settings-action; }
+  :is(button, input, a):focus-visible {
+    outline: 2px solid var(--color-accent-fg);
+    outline-offset: 2px;
+  }
+  .access-token-input-control {
+    margin-top: 6px;
+    @include treeglyph-settings-input-row('.access-token-input');
+  }
+}
+#treeglyph-root .treeglyph-side-bar .description-area > .settings-section {
+  margin-top: 12px;
+  h3 { margin: 0 0 6px; font-size: 12px; font-weight: 650; }
+  .settings-card {
+    padding: 8px;
+    min-width: 0;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--color-canvas-default) 95%, var(--color-accent-fg));
+  }
+}

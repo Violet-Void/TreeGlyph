@@ -1,62 +1,47 @@
-import { FormControl, Select, SelectProps } from '@primer/react'
 import React from 'react'
+import { TreeChevron } from '../TreeChevron'
+import { SettingField } from './SettingField'
 
-export type Option<T> = {
-  key: string
+export type Option<T> = { key: string; label: string; value: T }
+export type SelectInputProps<T> = IO<T> & {
   label: string
-  value: T
+  disabled?: boolean
+  hint?: string
+  showHint?: boolean
+  options: Option<T>[]
 }
-
-export type SelectInputProps<T> = Override<
-  SelectProps,
-  IO<T> & {
-    label: React.ReactNode
-    options: Option<T>[]
-  }
->
 
 export function SelectInput<T>({
   value,
   onChange,
   label,
   options,
-  ...selectProps
+  disabled,
+  hint,
+  showHint,
 }: SelectInputProps<T>) {
   return (
-    <FormControl
-      sx={{
-        ':focus-within': {
-          '> span': {
-            // original boxShadow does not look right
-            borderWidth: '2px',
-            boxShadow: 'none',
-            '> select': {
-              paddingLeft: '11px',
-              paddingRight: '11px',
-            },
-          },
-        },
-        mb: 1,
-      }}
-      disabled={selectProps.disabled}
-    >
-      <FormControl.Label>{label}</FormControl.Label>
-      <Select
-        block
-        onChange={e => {
-          const key = e.target.value
-          const option = options.find(option => option.key === key)
-          if (option) onChange(option.value)
-        }}
-        value={options.find(option => option.value === value)?.key}
-        {...selectProps}
-      >
-        {options.map(option => (
-          <Select.Option key={option.key} value={option.key}>
-            {option.label}
-          </Select.Option>
-        ))}
-      </Select>
-    </FormControl>
+    <SettingField label={label} hint={hint} showHint={showHint}>
+      {props => (
+        <span className="settings-select">
+          <select
+            {...props}
+            disabled={disabled}
+            value={options.find(option => option.value === value)?.key}
+            onChange={event => {
+              const next = options.find(option => option.key === event.currentTarget.value)
+              if (next) onChange(next.value)
+            }}
+          >
+            {options.map(option => (
+              <option key={option.key} value={option.key}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <TreeChevron />
+        </span>
+      )}
+    </SettingField>
   )
 }
