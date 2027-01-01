@@ -508,6 +508,19 @@ test('a usable inset panel replaces only the native code tree, never the listing
     await expect(panel).not.toHaveClass(/collapsed/);
     await expect(search).toBeFocused();
     await expect(native).toBeHidden();
+    // Normal keyboard navigation into the still-visible float must also
+    // supersede a pending pointer exit, without disabling a later fresh exit.
+    await surface.hover();
+    const hostControl = page.getByRole('button', { name: 'Unrelated control' });
+    await hostControl.click();
+    await expect(hostControl).toBeFocused();
+    await page.keyboard.press('Tab');
+    const pinControl = panel.getByRole('button', { name: 'Toggle sidebar dock mode between float and persistent' });
+    await expect(pinControl).toBeFocused();
+    await page.waitForTimeout(850);
+    await expect(panel).not.toHaveClass(/collapsed/);
+    await expect(pinControl).toBeFocused();
+    await expect(native).toBeHidden();
     // Observe the first painted collapse frame, not a sleep inside a 160 ms
     // window. Keyboard/pointer ownership and native restoration change immediately.
     for (const motion of ['no-preference', 'reduce'] as const) {

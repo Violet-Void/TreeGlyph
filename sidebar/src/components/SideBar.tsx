@@ -107,7 +107,7 @@ export function SideBar() {
     floatDismissTimer.current = undefined
   }, [])
   // Brief excursions over the inset border or nearby page must not close the
-  // tree. Cancel a pending dismissal on re-entry, resize or a change of mode,
+  // tree. Cancel a pending dismissal on re-entry, new focus, resize or a change of mode,
   // position, visibility or context (including unmount).
   useLayoutEffect(() => cancelFloatDismiss, [
     cancelFloatDismiss, shouldExpand, sidebarToggleMode, docked, columnMode, placement, setShouldExpand,
@@ -254,6 +254,7 @@ export function SideBar() {
             )}
             onMouseEnter={cancelFloatDismiss}
             onMouseLeave={onFloatLeave}
+            onFocusCapture={cancelFloatDismiss}
           >
             {features.resize && !docked && placement === 'right' && (
               <SideBarResizeHandler onResizeStateChange={onResizeStateChange} />
