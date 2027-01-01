@@ -17,6 +17,7 @@ export const displaySettings = ['extEnabled', 'iconSize', 'iconPack'] as const;
 export type DisplaySetting = (typeof displaySettings)[number];
 
 export function packLabel(value: string) {
+  if (!value) return 'Theme default';
   return value
     .split('_')
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())

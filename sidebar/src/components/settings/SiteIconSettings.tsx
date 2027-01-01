@@ -102,7 +102,7 @@ export function SiteIconSettings({ material }: { material: boolean }) {
           label="Material pack"
           hint={
             materialEnabled
-              ? `Global: ${packLabel(globalPack) || 'Base icons'}. Reload the page to apply pack changes.`
+              ? `Global: ${packLabel(globalPack)}. Reload the page to apply pack changes.`
               : 'Material icons are disabled for this site in Options.'
           }
           showHint
@@ -112,7 +112,7 @@ export function SiteIconSettings({ material }: { material: boolean }) {
           onChange={value => save('iconPack', value)}
           options={
             sitePack === ''
-              ? [inherit, { key: 'base', value: '', label: 'Base icons' }, ...packOptions]
+              ? [inherit, { key: 'base', value: '', label: packLabel('') }, ...packOptions]
               : [inherit, ...packOptions]
           }
         />

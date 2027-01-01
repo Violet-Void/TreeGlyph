@@ -1,4 +1,5 @@
 import path from 'node:path';
+import type Browser from 'webextension-polyfill';
 import { chromium, expect, test, type Locator } from '@playwright/test';
 
 test('the tree cogwheel edits site icon preferences and can return each to its global default', async ({}, info) => {
@@ -72,6 +73,18 @@ test('the tree cogwheel edits site icon preferences and can return each to its g
               mode: '100644',
               sha: 'd'.repeat(40),
             },
+            {
+              path: 'store',
+              type: 'tree',
+              mode: '040000',
+              sha: 'e'.repeat(40),
+            },
+            {
+              path: 'store/data.ts',
+              type: 'blob',
+              mode: '100644',
+              sha: 'f'.repeat(40),
+            },
           ],
         });
       return route.abort();
@@ -133,7 +146,9 @@ test('the tree cogwheel edits site icon preferences and can return each to its g
       /folder-react-components\.svg$/
     );
     await gear.click();
-    await section.screenshot({ path: info.outputPath('file-tree-before-selection.png') });
+    await section.screenshot({
+      path: info.outputPath('file-tree-before-selection.png'),
+    });
     await expect(size).toHaveValue('inherit');
     // Native keypresses, not scripted change events: writes originate in the user's gear.
     await size.press('End');
@@ -228,22 +243,28 @@ test('the tree cogwheel edits site icon preferences and can return each to its g
     for (const row of [file, panel.locator('.node-item[title="README.md"]')]) {
       const glyph = row.locator('.node-item-label > .octicon-wrapper svg');
       await expect.poll(() => width(glyph)).toBe(20);
-      const leftRoom = await glyph.evaluate((el) => {
-        const labelLeft = el
-          .closest('.node-item-label')!
-          .getBoundingClientRect().left;
-        return Math.min(
-          ...Array.from(el.querySelectorAll('path')).map((path) => {
-            const bounds = path.getBBox();
-            return (
-              new DOMPoint(bounds.x, bounds.y).matrixTransform(
-                path.getScreenCTM()!
-              ).x - labelLeft
-            );
-          })
-        );
+      const paths = await glyph.evaluate((el) => {
+        const label = el.closest('.node-item-label')!.getBoundingClientRect();
+        return Array.from(el.querySelectorAll('path'), (path) => {
+          const box = path.getBoundingClientRect();
+          return {
+            width: box.width,
+            height: box.height,
+            insets: [
+              box.left - label.left,
+              label.right - box.right,
+              box.top - label.top,
+              label.bottom - box.bottom,
+            ],
+          };
+        });
       });
-      expect(leftRoom).toBeGreaterThanOrEqual(-0.02);
+      expect(paths.length).toBeGreaterThan(0);
+      for (const path of paths) {
+        expect(path.width).toBeGreaterThan(0);
+        expect(path.height).toBeGreaterThan(0);
+        expect(Math.min(...path.insets)).toBeGreaterThanOrEqual(-0.02);
+      }
     }
     await gear.click();
     await size.press('Home');
@@ -259,6 +280,25 @@ test('the tree cogwheel edits site icon preferences and can return each to its g
       /folder-react-components\.svg$/
     );
     await expect.poll(() => width(folder.locator('img'))).toBe(14);
+    // A legacy stored empty pack cannot be created through the normal picker.
+    // Seed only that preference in this disposable extension profile.
+    await options.evaluate(() =>
+      (
+        globalThis as typeof globalThis & { chrome: typeof Browser }
+      ).chrome.storage.sync.set({ 'github.com:iconPack': '' })
+    );
+    await page.reload();
+    const store = panel.locator('.node-item[title="store"] img');
+    await expect(store).toHaveAttribute('src', /folder-store\.svg$/);
+    const storeAsset = await store.getAttribute('src');
+    await gear.click();
+    await expect(
+      section.getByRole('img', { name: 'store icon', exact: true })
+    ).toHaveAttribute('src', storeAsset!);
+    await expect(pack.locator('option:checked')).toHaveText('Theme default');
+    await expect(site.getByRole('combobox', { name: 'Icon Pack' })).toHaveText(
+      'Theme default'
+    );
     expect(errors).toEqual([]);
   } finally {
     await context.close();

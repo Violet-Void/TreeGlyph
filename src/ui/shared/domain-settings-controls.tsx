@@ -97,7 +97,7 @@ export function DomainSettingsControls({
         <FormControl fullWidth size='small'>
           <InputLabel
             id={`${id}-pack-label`}
-            shrink={inheritedPack || undefined}
+            shrink={inheritedPack || iconPack === '' || undefined}
           >
             Icon Pack
           </InputLabel>
@@ -106,7 +106,7 @@ export function DomainSettingsControls({
             labelId={`${id}-pack-label`}
             label='Icon Pack'
             value={inheritedPack ? '' : iconPack}
-            displayEmpty={inheritedPack}
+            displayEmpty={inheritedPack || iconPack === ''}
             // Swatches stay in the menu and the live preview, not the narrow
             // closed select; every pack name must remain readable.
             renderValue={() =>
