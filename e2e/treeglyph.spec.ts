@@ -475,6 +475,18 @@ test('a usable inset panel replaces only the native code tree, never the listing
     await options.reload();
     await expect(root).toHaveAttribute('data-treeglyph-scheme', 'light');
     await expect(native).toBeHidden();
+    // Record a real shortcut without a URL config override (which disables
+    // saving settings and would invalidate the reload assertions below).
+    await cog.click();
+    const shortcutSettings = panel.getByRole('region', { name: 'TreeGlyph settings' });
+    await shortcutSettings.locator('summary').filter({ hasText: 'PR review & shortcuts' }).click();
+    const focusShortcut = shortcutSettings.getByLabel('Focus search shortcut', { exact: true });
+    await focusShortcut.press('Alt+k');
+    const shortcutControl = shortcutSettings.locator('.settings-shortcut').filter({ hasText: 'Focus search shortcut' });
+    await shortcutControl.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(shortcutControl.getByRole('button', { name: 'Clear', exact: true })).toBeEnabled();
+    await shortcutSettings.getByRole('button', { name: 'Close settings' }).click();
+    await expect(native).toBeHidden();
     // A real, brief pointer excursion must not dismiss the floating panel.
     // These waits deliberately measure the grace period, not rendering speed.
     await surface.hover();
@@ -485,6 +497,16 @@ test('a usable inset panel replaces only the native code tree, never the listing
     await surface.hover();
     await page.waitForTimeout(850);
     await expect(panel).not.toHaveClass(/collapsed/);
+    await expect(native).toBeHidden();
+    // A user who explicitly focuses search after leaving must not have the
+    // previous pointer timer close the panel underneath their keyboard focus.
+    await page.mouse.move(2, 2);
+    await page.keyboard.press('Alt+k');
+    const search = panel.getByRole('textbox', { name: 'Search files' });
+    await expect(search).toBeFocused();
+    await page.waitForTimeout(850);
+    await expect(panel).not.toHaveClass(/collapsed/);
+    await expect(search).toBeFocused();
     await expect(native).toBeHidden();
     // Observe the first painted collapse frame, not a sleep inside a 160 ms
     // window. Keyboard/pointer ownership and native restoration change immediately.
@@ -505,6 +527,10 @@ test('a usable inset panel replaces only the native code tree, never the listing
         listener.observe(el, { attributes: true, attributeFilter: ['class'] });
       });
       await page.mouse.move(2, 2);
+      // A fresh exit after re-entry must start a new grace period, then dismiss.
+      await page.waitForTimeout(200);
+      await expect(panel).not.toHaveClass(/collapsed/);
+      await expect(native).toBeHidden();
       await expect(panel).toHaveAttribute('data-test-exit', JSON.stringify([
         motion === 'reduce' ? 'hidden' : 'visible', 'none', true, true,
       ]));

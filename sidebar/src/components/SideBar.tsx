@@ -155,6 +155,8 @@ export function SideBar() {
   }, [expandedForToggle, showSettings, setShouldExpand])
   const setFocusTarget = pendingFocusTarget.onChange
   const openFromShortcut = useCallback((target: 'files' | 'search') => {
+    // Explicit keyboard entry supersedes the earlier pointer departure.
+    cancelFloatDismiss()
     if (canRecover) {
       openAccessSettings()
       return
@@ -162,7 +164,7 @@ export function SideBar() {
     setShowSettings(false)
     if (!expandedForToggle) setShouldExpand(true)
     setFocusTarget(target)
-  }, [canRecover, expandedForToggle, openAccessSettings, setShouldExpand, setFocusTarget])
+  }, [cancelFloatDismiss, canRecover, expandedForToggle, openAccessSettings, setShouldExpand, setFocusTarget])
   useShowSidebarKeyboard(expandedForToggle, toggleFromPanel, openFromShortcut)
   useEffect(() => {
     if (!authUnavailable || collapsed) setRecoveryOpen(false)
