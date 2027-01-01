@@ -33,6 +33,7 @@ import { keyboardNavRef, SidebarContext } from './SidebarContext'
 import { SideBarResizeHandler } from './SideBarResizeHandler'
 
 const floatDismissDelayMs = 700
+const fileKeyboardFocusSelector = '.file-explorer input:focus, .file-explorer:focus-visible, .file-explorer :focus-visible'
 const settingsCloseSelector = '#treeglyph-sidebar-settings [aria-label="Close settings"]'
 
 export function SideBar() {
@@ -112,12 +113,15 @@ export function SideBar() {
   useLayoutEffect(() => cancelFloatDismiss, [
     cancelFloatDismiss, shouldExpand, sidebarToggleMode, docked, columnMode, placement, setShouldExpand,
   ])
-  const onFloatLeave = useCallback(() => {
+  const scheduleFloatDismiss = useCallback(() => {
     cancelFloatDismiss()
     if (!shouldExpand || blockLeaveRef.current || sidebarToggleMode !== 'float' || docked) return
     floatDismissTimer.current = window.setTimeout(() => {
       floatDismissTimer.current = undefined
-      if (!blockLeaveRef.current) setShouldExpand(false)
+      // An already-focused search field or keyboard-driven tree won't emit a
+      // new focus event on pointer exit. Incidental button focus isn't editing.
+      if (!blockLeaveRef.current && !panelRef.current?.querySelector(fileKeyboardFocusSelector))
+        setShouldExpand(false)
     }, floatDismissDelayMs)
   }, [cancelFloatDismiss, shouldExpand, sidebarToggleMode, docked, setShouldExpand])
   const onResizeStateChange = useCallback((state: ResizeState) => {
@@ -253,8 +257,13 @@ export function SideBar() {
               { collapsed },
             )}
             onMouseEnter={cancelFloatDismiss}
-            onMouseLeave={onFloatLeave}
+            onMouseLeave={scheduleFloatDismiss}
             onFocusCapture={cancelFloatDismiss}
+            onBlurCapture={({ currentTarget, relatedTarget }) => {
+              // If the pointer is still outside, leaving by focus gets a fresh grace period.
+              if (!currentTarget.contains(relatedTarget) && !currentTarget.matches(':hover'))
+                scheduleFloatDismiss()
+            }}
           >
             {features.resize && !docked && placement === 'right' && (
               <SideBarResizeHandler onResizeStateChange={onResizeStateChange} />

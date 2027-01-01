@@ -701,6 +701,53 @@ test('a usable inset panel replaces only the native code tree, never the listing
     await expect(native).toBeVisible();
     await handle.click();
     await expect(native).toBeHidden();
+    // Click into Search *before* leaving. Keyboard input must still reach it
+    // past the grace period, without a new focus event or a pointer re-entry.
+    // Restore a desktop viewport so the host control beside the panel is clickable.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const floatConfig = new URLSearchParams({
+      'treeglyph-config-sidebarToggleMode': '"float"', 'treeglyph-config-sidebarPlacement': '"right"',
+      'treeglyph-config-shortcut': '"alt+j"', 'treeglyph-config-intelligentToggle': 'false',
+    });
+    await page.goto(url + '?' + floatConfig);
+    await handle.hover();
+    await search.click();
+    await page.keyboard.type('sam');
+    await page.mouse.move(2, 2);
+    await page.keyboard.type('p');
+    await page.waitForTimeout(850);
+    await page.keyboard.type('le');
+    await expect(panel).not.toHaveClass(/collapsed/);
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue('sample');
+    await expect(native).toBeHidden();
+
+    // Transferring from the query to its results is still active keyboard
+    // navigation. A fresh pointer exit must not take away the next ArrowDown.
+    const explorer = panel.locator('.file-explorer');
+    const results = explorer.locator('a.node-item');
+    await expect(results).toHaveCount(2);
+    await page.keyboard.press('ArrowDown');
+    await expect(results.first()).toHaveClass(/focused/);
+    await surface.hover();
+    await page.mouse.move(2, 2);
+    await page.waitForTimeout(850);
+    await expect(explorer).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(results.nth(1)).toHaveClass(/focused/);
+    // The pointer is already outside. Giving focus to the host must resume
+    // dismissal without requiring the user to enter and leave the panel again.
+    await hostControl.click();
+    await expect(panel).toBeHidden();
+    await expect(hostControl).toBeFocused();
+    await expect(native).toBeVisible();
+    await handle.hover();
+    await search.click();
+    await page.keyboard.press('Alt+j'); // Explicit close, even while editing and hovered.
+    await expect(panel).toHaveJSProperty('inert', true);
+    await expect(native).toBeVisible();
+    await page.setViewportSize({ width: 360, height: 420 });
+
     // The signed-in spec must force JSON null, not inherit a saved "prefer native".
     // Exercise that exact transition against this disposable profile's code page.
     await page.goto('about:blank');
