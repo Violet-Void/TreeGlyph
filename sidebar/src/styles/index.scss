@@ -43,7 +43,7 @@ $minimal-z-index: max(
 html {
   --treeglyph-panel-gap: clamp(8px, 1vw, 14px);
   --treeglyph-reserved-width: calc(var(--treeglyph-width, 260px) + 2 * var(--treeglyph-panel-gap));
-  &[data-with-treeglyph-spacing='left'] {
+  &:not([data-treeglyph-column-docked])[data-with-treeglyph-spacing='left'] {
     body,
   .AppHeader deferred-side-panel div[data-modal-dialog-overlay] // side panel opened via clicking github top-left icon in global navigation mode
     {
@@ -53,7 +53,7 @@ html {
     }
   }
 
-  &[data-with-treeglyph-spacing='right'] {
+  &:not([data-treeglyph-column-docked])[data-with-treeglyph-spacing='right'] {
     body,
     .AppHeader deferred-side-panel div[data-modal-dialog-overlay] {
       @media screen and (min-width: 640px) {
@@ -101,6 +101,16 @@ html {
 
 ##{$name}-root {
   @include enableThemes;
+  // Docking puts this same extension-owned mount beside the native files for
+  // keyboard order. Only the visible return switch occupies an in-flow row.
+  html[data-treeglyph-column-docked] & {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    z-index: $minimal-z-index;
+  }
 }
 
 .#{$name}-toggle-show-button-wrapper {
@@ -108,7 +118,7 @@ html {
 
   z-index: $minimal-z-index;
   position: fixed;
-  top: 124px; // align with GitHub's navbar items
+  top: var(--treeglyph-handle-y, 124px); // saved drag height outside a native slot
   display: inline-flex;
   align-items: center;
   transition: all 0.25s linear;
@@ -205,6 +215,40 @@ html {
   }
 }
 
+// A distinct row keeps the native collapse button and file filter clickable.
+// Only ordinary viewport handles are draggable or use a saved screen edge.
+html[data-treeglyph-column-docked] ##{$name}-root {
+  .#{$name}-toggle-show-button-wrapper.hidden { visibility: hidden; pointer-events: none; }
+  &:has(.#{$name}-toggle-show-button-wrapper:not(.hidden)) {
+    position: relative;
+    top: auto;
+    left: auto;
+    height: 36px;
+    width: auto;
+    flex: none;
+    .#{$name}-toggle-show-button-wrapper {
+      position: absolute;
+      top: 0;
+      right: 2px;
+      left: auto;
+      transition: none;
+    }
+    .#{$name}-toggle-show-button {
+      left: 0;
+      width: auto;
+      height: 30px;
+      padding: 3px 8px;
+      border-radius: 7px;
+      font: inherit;
+      font-size: 12px;
+      color: var(--color-accent-fg);
+      background: var(--color-btn-bg);
+      border: 1px solid var(--color-btn-border);
+      &:focus-visible { outline: 2px solid var(--color-accent-fg); }
+    }
+  }
+}
+
 .#{$name}-side-bar {
   @include hide-for-print();
 
@@ -224,6 +268,18 @@ html {
     &.placement-left { left: var(--treeglyph-panel-gap); }
     &.placement-left .treeglyph-collapse-panel-icon { transform: scaleX(-1); }
     &.placement-right { right: var(--treeglyph-panel-gap); }
+    // Only the verified, visible split is measured. The native resizer owns
+    // its width; our rounded panel floats inside, with no second gutter.
+    &[data-treeglyph-column-panel] {
+      position: absolute;
+      &:not(:has(.file-explorer)):not([data-treeglyph-column-recovery]) { visibility: hidden; pointer-events: none; }
+      left: calc(var(--treeglyph-column-left) + var(--treeglyph-panel-gap));
+      right: auto;
+      top: calc(var(--treeglyph-column-top) + var(--treeglyph-panel-gap));
+      bottom: auto;
+      width: max(0px, calc(var(--treeglyph-column-width) - 2 * var(--treeglyph-panel-gap)));
+      height: max(0px, calc(var(--treeglyph-column-height) - 2 * var(--treeglyph-panel-gap)));
+    }
     &.collapsed { visibility: hidden; pointer-events: none; }
     &.toggle-mode-persistent.collapsed { display: none; }
     &.toggle-mode-float {
@@ -319,6 +375,17 @@ html {
           }
         }
 
+        .treeglyph-native-files {
+          font: inherit;
+          font-size: 11px;
+          color: var(--color-accent-fg);
+          background: var(--color-btn-bg);
+          border: 1px solid var(--color-btn-border);
+          border-radius: 7px;
+          padding: 3px 6px;
+          cursor: pointer;
+          &:focus-visible { outline: 2px solid var(--color-accent-fg); }
+        }
         .side-bar-position-controls {
           float: right;
           z-index: 1; // prevent being covered by following elements

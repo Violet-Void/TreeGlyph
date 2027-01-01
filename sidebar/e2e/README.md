@@ -144,3 +144,13 @@ The root offline Chromium suite also exercises one settings cog, the inset panel
 The root `e2e/settings-surfaces.spec.ts` uses a disposable extension profile to verify that global popup settings work on unsupported pages, synchronize to Options, and render real inherited/per-site icon pack and size previews. It also opens the actual toolbar and checks that scrolling a short popup reaches the footer.
 
 The root `e2e/treeglyph.spec.ts` also verifies the continuous pinned light/Snow/Paper file viewport canvas and the selectable Void dark palette, including rounded panel geometry, sidebar icon theme, and host palette isolation. Void’s sidebar search, icon picker controls and outlined settings inputs have a rendered border contrast of at least 3:1 without brightening the decorative panel border.
+
+The root offline `e2e/native-column.spec.ts` checks the optional GitHub file
+column against the native source geometry before opening TreeGlyph, including
+host resizing, scrolling, settings, collapse, shell replacement, mobile drawer
+fallback, PR controls, native Tab order, in-place host reconciliation and
+separate hit targets for GitHub’s collapse button and TreeGlyph’s return switch,
+off-center pointer/keyboard auth recovery without an extra gutter, PR changed-file docking,
+filter restoration, preferred-side fallback, configured toggle/search shortcuts to denied-column access settings from both saved expansion states, ordinary Float hover without focus theft and gear access on denial, and keyboard entry/return in full-width PR review drawers, including reopening retained settings after a pointer exit or a persistent drawer’s keyboard shortcut. The offline
+`e2e/github-repo-diagnostics.spec.ts` separately covers a successful URL-only
+repository identity and the warning for genuinely missing identity.

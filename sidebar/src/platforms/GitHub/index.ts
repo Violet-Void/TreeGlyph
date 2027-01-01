@@ -1,3 +1,4 @@
+import { raiseError } from 'analytics'
 import { useConfigs } from 'containers/ConfigsContext'
 import { GITHUB_OAUTH } from 'env'
 import { Base64 } from 'js-base64'
@@ -124,6 +125,8 @@ export const GitHub: Platform = {
     const userName: MetaData['userName'] | undefined = metaFromDOM.userName || metaFromURL.userName
     const repoName: MetaData['repoName'] | undefined = metaFromDOM.repoName || metaFromURL.repoName
     if (!userName || !repoName) {
+      // Anonymous code/release views can supply a valid identity only in the URL.
+      raiseError(new Error('Cannot resolve repository metadata from DOM or URL'))
       return null
     }
 
@@ -193,6 +196,8 @@ export const GitHub: Platform = {
     )
   },
   markNativeCodeTreeParts: DOMHelper.markNativeCodeTreeParts,
+  watchNativeColumn: DOMHelper.watchNativeColumn,
+  focusNativeReviewNavigation: DOMHelper.focusNativeReviewNavigation,
   shouldExpandAll() {
     return Boolean(URLHelper.isInPullPage() || URLHelper.isInCommitPage())
   },

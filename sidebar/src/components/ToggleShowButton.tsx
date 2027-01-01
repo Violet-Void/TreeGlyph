@@ -11,9 +11,11 @@ import { useResizeHandler } from 'utils/hooks/useResizeHandler'
 import { RoundIconButton } from './RoundIconButton'
 
 type Props = {
-  className?: React.HTMLAttributes<HTMLButtonElement>['className']
+  hidden?: boolean
+  label?: string
+  nativeSwitch?: boolean
   onHover?: React.HTMLAttributes<HTMLButtonElement>['onMouseEnter']
-  onClick?: (e: PointerEvent) => void
+  onClick?: () => void
   children?: React.ReactNode
 }
 
@@ -23,7 +25,7 @@ function getSafeDistance(y: number, height: number) {
   return Math.max(0, Math.min(y, height - buttonHeight))
 }
 
-export function ToggleShowButton({ className, onClick, onHover, children }: Props) {
+export function ToggleShowButton({ hidden, label, nativeSwitch, onClick, onHover, children }: Props) {
   const reload = useContext(ReloadContext)
   const error = useLoadedContext(SideBarErrorContext).value
 
@@ -47,7 +49,7 @@ export function ToggleShowButton({ className, onClick, onHover, children }: Prop
   // reposition on window height change, but ignores distance change
   useLayoutEffect(() => {
     if (ref.current) {
-      ref.current.style.top = distance + 'px'
+      ref.current.style.setProperty('--treeglyph-handle-y', distance + 'px')
     }
   }, [height]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -58,7 +60,7 @@ export function ToggleShowButton({ className, onClick, onHover, children }: Prop
       const distance = getSafeDistance(y, height)
       setDistance(distance)
       if (ref.current) {
-        ref.current.style.top = distance + 'px'
+        ref.current.style.setProperty('--treeglyph-handle-y', distance + 'px')
       }
     },
     { onClick },
@@ -69,17 +71,19 @@ export function ToggleShowButton({ className, onClick, onHover, children }: Prop
   return (
     <div
       ref={ref}
-      className={cx('treeglyph-toggle-show-button-wrapper', `placement-${placement}`, className)}
+      className={cx('treeglyph-toggle-show-button-wrapper', `placement-${placement}`, { hidden })}
     >
       <button
         className={cx('treeglyph-toggle-show-button', {
           error,
         })}
         onPointerEnter={onHover}
-        onPointerDown={onPointerDown}
-        title={'TreeGlyph (draggable)'}
+        onPointerDown={nativeSwitch ? undefined : onPointerDown}
+        tabIndex={hidden ? -1 : undefined}
+        onClick={event => { if (nativeSwitch || event.detail === 0) onClick?.() }}
+        title={label || 'TreeGlyph (draggable)'}
       >
-        <img className={'tentacle'} draggable={false} src={iconURL} />
+        {nativeSwitch ? label : <img className={'tentacle'} draggable={false} src={iconURL} />}
       </button>
       {error && (
         <span className={'error-message'}>

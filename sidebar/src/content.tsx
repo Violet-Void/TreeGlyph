@@ -12,12 +12,8 @@ const renderReact = () => {
   const mountPoint = insertSideBarMountPoint()
   const MountPointWatcher = () => {
     // Turbo replaces <body> outright on cross-page navigation; the
-    // treeglyph-root element (and the mountPoint inside it) get detached
-    // with the old body. `insertMountPoint` returns a cached reference
-    // and re-attaches it to the current body when orphaned, so calling
-    // it on every redirect is sufficient to keep the whole subtree
-    // — sidebar mount point, logo mount point, and styled-components'
-    // <style> tags — anchored under the live document.
+    // React mount and stylesheet host can both be detached with the old
+    // body. Reconnect their cached instances on redirect.
     useAfterRedirect(useCallback(() => void insertMountPoint(), []))
     return null
   }

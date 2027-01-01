@@ -1,6 +1,7 @@
 import { SimpleConfigFieldCheckbox } from 'components/settings/SimpleConfigField/Checkbox'
 import { useConfigs } from 'containers/ConfigsContext'
 import React, { useRef, useState } from 'react'
+import { platform } from 'platforms'
 import { SelectInput } from 'components/Inputs/SelectInput'
 import { appearanceStore, useAppearance } from 'containers/Theme'
 import { appearanceLabels, appearanceOptions } from '../../../../src/shared/appearance'
@@ -61,6 +62,13 @@ export function SidebarSettings() {
           },
         ]}
       />
+      {platform.watchNativeColumn && (
+        <SimpleConfigFieldCheckbox field={{
+          key: 'useNativeCodeColumn',
+          label: 'Use GitHub’s file column (experimental)',
+          tooltip: 'Reuse GitHub’s left Files pane on code and review pages. Elsewhere, keep your chosen side; reviews without a reserved pane use a drawer.',
+        }} />
+      )}
       <SimpleConfigFieldCheckbox
         field={{
           key: 'intelligentToggle',
@@ -80,7 +88,7 @@ export function SidebarSettings() {
           key: 'deferToNativeFileTree',
           label: 'Preferred tree on auto-expand',
           disabled: sidebarToggleMode === 'float',
-          tooltip: "Auto uses TreeGlyph on code pages and keeps GitHub's changed-files tree on pull requests. You can always open TreeGlyph manually.",
+          tooltip: "Auto uses TreeGlyph on code pages and keeps GitHub’s PR tree by default. With the experimental file column, Auto opens TreeGlyph in a supported Files changed pane; other review pages use a manual drawer.",
         }}
         options={[
           { key: 'auto', value: null, label: 'Auto (code / PR review)' },

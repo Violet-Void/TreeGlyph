@@ -4,7 +4,7 @@ import { InspectorContextWrapper } from 'containers/Inspector'
 import { ReloadContextWrapper } from 'containers/ReloadContext'
 import React, { useMemo } from 'react'
 import { StyleSheetManager } from 'styled-components'
-import { insertMountPoint } from 'utils/DOMHelper'
+import { insertStyleMountPoint } from 'utils/DOMHelper'
 import { ErrorBoundary } from '../containers/ErrorBoundary'
 import { StateBarErrorContextWrapper } from '../containers/ErrorContext'
 import { OAuthWrapper } from '../containers/OAuthWrapper'
@@ -12,7 +12,7 @@ import { RepoContextWrapper } from '../containers/RepoContext'
 import { StateBarStateContextWrapper } from '../containers/SideBarState'
 
 export function TreeGlyph() {
-  const mountPoint = useMemo(() => insertMountPoint(), [])
+  const mountPoint = useMemo(() => insertStyleMountPoint(), [])
   return (
     <StyleSheetManager target={mountPoint}>
       <ReloadContextWrapper>

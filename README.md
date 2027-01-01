@@ -9,7 +9,7 @@ The choice applies to TreeGlyph's sidebar, popup, icon picker and settings.
 
 ## Load the local build
 
-In Chromium or Edge, open the extensions page, enable developer mode, click **Load unpacked**, and select **`dist/chrome-edge`**. Reload a repository page. The TreeGlyph handle opens a floating panel on the right by default. A saved left-side preference still wins. While TreeGlyph’s own tree is open and available, the GitHub code-view tree gets out of the way; closing TreeGlyph restores GitHub’s original state. Auto-expand leaves a visible GitHub pull-request review tree in place; you can open TreeGlyph manually or override the preference in Settings. Its gear controls navigation, search, folder compression and the sidebar theme; **Open TreeGlyph icon settings** opens the same extension’s icon options. The toolbar popup always offers global appearance and icon defaults, even on an unsupported or extension page. On a supported site, the popup also lets you override icon visibility, size and pack for that site. For per-site file/folder bindings, choose the toolbar gear (**Open options**), then **Configure icon bindings** on the site’s card. Options previews the selected pack and size using real file and folder icons. For a GitHub name override, use the sidebar gear → **Open TreeGlyph icon settings** → **GitHub icon picker**. The host file listing stays free of TreeGlyph action buttons. A compressed row such as `src/components` keeps its full visible label but resolves its icon from `components`.
+In Chromium or Edge, open the extensions page, enable developer mode, click **Load unpacked**, and select **`dist/chrome-edge`**. Reload a repository page. The TreeGlyph handle opens a floating panel on the right by default. A saved left-side preference still wins. While TreeGlyph’s own tree is open and available, the GitHub code-view tree gets out of the way; closing TreeGlyph restores GitHub’s original state. By default, Auto leaves GitHub’s pull-request files tree in place. With the optional [GitHub file column](#experimental-github-file-column), Auto opens TreeGlyph inside a supported Files changed pane instead. You can still prefer GitHub’s tree in Settings. Its gear controls navigation, search, folder compression and the sidebar theme; **Open TreeGlyph icon settings** opens the same extension’s icon options. The toolbar popup always offers global appearance and icon defaults, even on an unsupported or extension page. On a supported site, the popup also lets you override icon visibility, size and pack for that site. For per-site file/folder bindings, choose the toolbar gear (**Open options**), then **Configure icon bindings** on the site’s card. Options previews the selected pack and size using real file and folder icons. For a GitHub name override, use the sidebar gear → **Open TreeGlyph icon settings** → **GitHub icon picker**. The host file listing stays free of TreeGlyph action buttons. A compressed row such as `src/components` keeps its full visible label but resolves its icon from `components`.
 
 Use Firefox’s **about:debugging → This Firefox → Load Temporary Add-on**, choosing `dist/firefox/manifest.json`. Safari packaging requires macOS and Xcode; `dist/safari` contains the extension resources. These are platform variants of the same extension, not separate products to install together. Disable other sidebar/icon extensions during testing to avoid two renderers drawing the same page.
 
@@ -34,6 +34,27 @@ For a local install or ZIP handoff, run `npm run bundle` after source changes. T
 
 For a one-shot development smoke build use `npm run dev -- --once`. Sidebar and icon settings keep separate React major versions and npm locks; root scripts manage both. The sidebar pins compatible React 18 typings and four patched dependency versions. Its package version tracks internal storage-schema migrations; only the root version identifies the installable extension. Optional live tests require `TREEGLYPH_LIVE_E2E=1` and an explicitly chosen `TREEGLYPH_LIVE_FIXTURE_REPO=owner/repo` with the expected fixture files/branches/PRs. Commit-page drift probes also read `TREEGLYPH_LIVE_FIXTURE_COMMIT` (the full 40-character SHA of a commit in that repository) and `TREEGLYPH_LIVE_FIXTURE_COMMIT_SUBJECT` (its actual subject, e.g. from `git show -s --format=%s <sha>`). Any subject works; these checks verify display, not a title format. The default tests never need that repository.
 The E2E smoke test uses a new temporary profile and synthetic GitHub/API responses. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to an available Chromium binary or use Playwright’s Chromium. The Chromium build is also the Edge target. On a Mac, run `npm run package-safari` after building to create a local Xcode wrapper. No release, upload, remote account, or installed browser profile is required for the local build.
+
+## Experimental GitHub file column
+
+In the file tree's gear, enable **Use GitHub’s file column (experimental)**.
+When GitHub actually reserves a left Files column, the open TreeGlyph tree
+fits inside it. In a pull request’s **Files changed** view with a supported
+split, TreeGlyph shows changed files there: the diff keeps its original width.
+Use **GitHub files** to restore GitHub’s file filter and navigation;
+review actions and the diff stay available. An explicit preference for
+GitHub’s native tree is honored on auto-expand.
+
+On ordinary repository pages without that column, TreeGlyph returns to your
+saved side and pin mode. On review pages without a usable split (including
+Conversation, hidden/native overlays and unrecognized layouts), a handle on
+your saved side opens a temporary drawer; it never reserves another column
+next to status, assignees or diffs. The preference does not overwrite your
+saved placement or GitHub’s pane state. On access failure, native files stay
+available; use the in-column switch or your sidebar shortcut to open access
+settings. Outside the native column, an ordinary Float handle still opens on
+hover; use its gear for settings. The existing
+right-floating layout remains the default with this experiment off.
 
 ## Features and permissions
 
