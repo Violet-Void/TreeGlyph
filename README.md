@@ -47,6 +47,11 @@ Choose **Use default** for size or pack to follow its global value again.
 Folder compression and expansion history are in the same section; PR comments
 and diff counts are under **Advanced**.
 
+Pinning an open tree keeps it open on the current page; future navigation still
+follows your auto-expand or saved expansion preference. On ordinary pages,
+the pinned panel overlays rather than shrinking the host below tablet width.
+Widen the window or narrow the panel to restore its reserved space.
+
 ## Experimental GitHub file column
 
 In the file tree's gear, enable **Use GitHub’s file column (experimental)**.

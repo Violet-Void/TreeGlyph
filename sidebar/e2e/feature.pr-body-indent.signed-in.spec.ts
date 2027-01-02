@@ -24,7 +24,10 @@ test.describe('feature: PR body indent in persistent dock mode', () => {
   test('indents the body in PR changes when the native file tree is not active', async ({
     extensionPage,
   }) => {
-    await extensionPage.goto(testURL`https://github.com/${liveFixture.slug}/pull/197/files?treeglyph-config-sidebarPlacement=%22left%22&treeglyph-config-deferToNativeFileTree=true`)
+    // This is the ordinary wide, space-reserving case, independent of any
+    // panel width or experimental column setting saved in the test profile.
+    await extensionPage.setViewportSize({ width: 1440, height: 900 })
+    await extensionPage.goto(testURL`https://github.com/${liveFixture.slug}/pull/197/files?treeglyph-config-sideBarWidth=260&treeglyph-config-useNativeCodeColumn=false&treeglyph-config-sidebarPlacement=%22left%22&treeglyph-config-deferToNativeFileTree=true`)
     await extensionPage.locator(selectors.treeglyph.fileItem).first().waitFor({
       state: 'attached',
       timeout: 15000,
@@ -57,7 +60,7 @@ test.describe('feature: PR body indent in persistent dock mode', () => {
       await node.click()
 
       // <html data-with-treeglyph-spacing="left"> is what the stylesheet turns
-      // into the body margin (see DOMHelper.setBodyIndent).
+      // into the body margin (see DOMHelper.reservePinnedSpace).
       await expect
         .poll(
           () =>

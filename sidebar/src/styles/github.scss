@@ -15,10 +15,8 @@
 
   @media (min-width: $github-content-width) {
     [data-treeglyph-platform='GitHub'] {
-      body {
-        min-width: $github-content-width;
-      }
-
+      // Do not impose a desktop width on an unindented host: a classic
+      // scrollbar can make the layout narrower than this media breakpoint.
       &:not([data-treeglyph-column-docked])[data-with-treeglyph-spacing='left'],
       &:not([data-treeglyph-column-docked])[data-with-treeglyph-spacing='right'] {
         body { min-width: 0; } // the inset panel reserves its gutter on either side
