@@ -109,6 +109,12 @@ export function useVirtualScroll<E extends HTMLElement>({
         // offset must not move an already visible row out from under the pointer.
         const actualTop = ref.current?.scrollTop ?? scrollTop
         const actualHeight = ref.current?.clientHeight ?? viewportHeight
+        // A zero-height overflow container can still scroll, but no row is
+        // visible yet. Do not align a row against a nonexistent viewport.
+        if (actualHeight <= 0) {
+          setScrollTop(actualTop)
+          return
+        }
         const isAbove = row * rowHeight < actualTop
         const isBelow = row * rowHeight + rowHeight > actualTop + actualHeight
         if (isBelow) {

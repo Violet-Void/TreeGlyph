@@ -50,3 +50,14 @@ test('lazy alignment uses live scroll position and still reveals offscreen rows'
   act(() => result.current.scrollToItem(19, 'lazy'))
   expect(view.element.scrollTop).toBe(418)
 })
+
+test('lazy alignment does not scroll a zero-height pane before it becomes measurable', () => {
+  const element = document.createElement('div')
+  // A temporarily zero-height overflow:auto element can still accept scroll
+  // offsets in Chromium when its content has height. jsdom models the offset
+  // but does not calculate the layout; clientHeight is zero by default.
+  const { result } = renderHook(() => useVirtualScroll<HTMLDivElement>({ totalAmount: 20, viewportHeight: 322, rowHeight: 37 }))
+  result.current.ref.current = element
+  act(() => result.current.scrollToItem(2, 'lazy'))
+  expect(element.scrollTop).toBe(0)
+})
