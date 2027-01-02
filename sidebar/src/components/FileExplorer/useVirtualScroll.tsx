@@ -83,15 +83,19 @@ export function useVirtualScroll<E extends HTMLElement>({
   )
 
   const scrollToItem = useCallbackRef((row: number, mode: AlignMode) => {
-    const getOffsetEnd = () => row * rowHeight + rowHeight - viewportHeight
+    const getOffsetEnd = (height = viewportHeight) => row * rowHeight + rowHeight - height
     const getOffsetTop = () => row * rowHeight
 
     const updateScrollPosition = (scrollTop: number) => {
-      setScrollTop(scrollTop)
-
-      // Note: storing the scrollTop into a state and update DOM element scrollTop inside a layout effect would not work.
-      if (ref.current) {
-        ref.current.scrollTop = scrollTop
+      // The browser may clamp a requested offset while the pane is hidden,
+      // still being measured, or shorter than its content. Store what it
+      // actually accepted, not an offset that may never emit a scroll event.
+      const element = ref.current
+      if (element) {
+        element.scrollTop = scrollTop
+        setScrollTop(element.scrollTop)
+      } else {
+        setScrollTop(scrollTop)
       }
     }
 
@@ -101,12 +105,18 @@ export function useVirtualScroll<E extends HTMLElement>({
       case 'end':
         return updateScrollPosition(getOffsetEnd())
       case 'lazy': {
-        const isAbove = row * rowHeight < scrollTop
-        const isBelow = row * rowHeight + rowHeight > scrollTop + viewportHeight
+        // Focus happens during mousedown, before click. A stale requested
+        // offset must not move an already visible row out from under the pointer.
+        const actualTop = ref.current?.scrollTop ?? scrollTop
+        const actualHeight = ref.current?.clientHeight ?? viewportHeight
+        const isAbove = row * rowHeight < actualTop
+        const isBelow = row * rowHeight + rowHeight > actualTop + actualHeight
         if (isBelow) {
-          updateScrollPosition(getOffsetEnd())
+          updateScrollPosition(getOffsetEnd(actualHeight))
         } else if (isAbove) {
           updateScrollPosition(getOffsetTop())
+        } else {
+          setScrollTop(actualTop)
         }
       }
     }
