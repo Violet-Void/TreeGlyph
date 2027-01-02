@@ -1,5 +1,5 @@
 import { map } from 'utils/map'
-import { getPageRoute, sanitizedLocation } from 'utils/URLHelper'
+import { sanitizedLocation } from 'utils/URLHelper'
 import * as API from './API'
 import {
   getPRDiffTotalStat,
@@ -11,40 +11,45 @@ import { DiffSummary } from './embeddedDataStructures'
 import { processTree } from './index'
 import { getCommentsMap, normalizeGitHubPath } from './utils'
 
-function getFastFileCount() {
+function checkShouldSafeGet() {
   const FAST_GET_DIFF_THRESHOLD = 10000
   const FAST_GET_FILES_THRESHOLD = 200
   const { added, removed } = getPRDiffTotalStat()
-  const count = getPullRequestFilesCount()
-  if (added === null || removed === null || count === null) return null
-  return added + removed >= FAST_GET_DIFF_THRESHOLD || count >= FAST_GET_FILES_THRESHOLD ? count : null
+  const filesCount = getPullRequestFilesCount()
+  return (
+    added === null ||
+    removed === null ||
+    filesCount === null ||
+    (added + removed < FAST_GET_DIFF_THRESHOLD && filesCount < FAST_GET_FILES_THRESHOLD)
+  )
 }
 
 export async function getPullRequestTreeData(
-  metaData: MetaData,
+  metaData: Pick<MetaData, 'userName' | 'repoName' | 'branchName'>,
   pullId: string,
   accessToken?: string,
+  shouldSafeGet = checkShouldSafeGet(),
   signal?: AbortSignal,
 ) {
-  const { userName, repoName, pullRequest } = metaData
-  const url = new URL(pullRequest ? location.origin + pullRequest.route : sanitizedLocation.href)
-  const canReuseDocument = () => !pullRequest?.provisional &&
-    url.pathname + url.search === getPageRoute()
-  // Only a settled, matching page can supply the fast-pagination count.
-  // Otherwise follow the target API's Link headers, never the outgoing DOM.
-  const count = canReuseDocument() ? getFastFileCount() : null
+  const { userName, repoName } = metaData
   const [treeData, commentData] = await Promise.all([
-    count === null
+    shouldSafeGet
       ? safeGetPullRequestTreeData(metaData, pullId, accessToken, signal)
-      : fastGetPullRequestTreeData(metaData, pullId, count, accessToken, signal),
+      : fastGetPullRequestTreeData(metaData, pullId, accessToken, signal),
     API.getPullComments(userName, repoName, pullId, accessToken),
   ])
 
   signal?.throwIfAborted()
   const [fileChangesPagePath, docs] = await API.getPullPageDocuments(
-    userName, repoName, pullId,
-    isInPullFilesPage(url.pathname)
-      ? { url: url.href, document: canReuseDocument() ? document : undefined } : undefined,
+    userName,
+    repoName,
+    pullId,
+    isInPullFilesPage()
+      ? {
+          url: window.location.href,
+          document,
+        }
+      : undefined,
   )
 
   const diffSummaryMap = resolveDiffSummaryMap(docs)
@@ -60,6 +65,7 @@ export async function getPullRequestTreeData(
       ? new Map(map(diffSummaryMap, ([, { path, pathDigest }]) => [path, `diff-${pathDigest}`]))
       : resolveFileHashMap(docs)
 
+  const url = new URL(sanitizedLocation.href)
   url.pathname = fileChangesPagePath
   const commentsMap = getCommentsMap(commentData)
   const nodes: TreeNode[] = treeData.map(
@@ -192,7 +198,6 @@ async function safeGetPullRequestTreeData(
 async function fastGetPullRequestTreeData(
   { userName, repoName }: Pick<MetaData, 'userName' | 'repoName' | 'branchName'>,
   pullId: string,
-  count: number,
   accessToken?: string,
   signal?: AbortSignal,
 ) {
@@ -206,7 +211,8 @@ async function fastGetPullRequestTreeData(
   )
 
   signal?.throwIfAborted()
-  if (treeData.length < count) {
+  const count = getPullRequestFilesCount()
+  if (count !== null && treeData.length < count) {
     let page = 1
     const restPages = []
     while (page * GITHUB_API_RESPONSE_MAX_SIZE_PER_PAGE < count) {

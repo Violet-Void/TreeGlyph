@@ -4,27 +4,24 @@ import { VisibleNodesGenerator } from 'utils/VisibleNodesGenerator'
 // routes keep review/metadata full width and expose the preferred-side drawer.
 export type NativeColumnMode = 'ordinary' | 'code' | 'review' | 'review-drawer'
 
-// A URL-only visit can reuse repository evidence only while observations
-// have stayed in the same known repository body.
-export type ProvisionalVisit = { knownRepository?: string }
-
 export type Platform = {
   shouldActivate?(): boolean
   isEnterprise(): boolean
   // branch name might not be available when resolving from DOM and URL
-  resolvePartialMetaData(provisional?: ProvisionalVisit): PartialMetaData | null
+  resolvePartialMetaData(): PartialMetaData | null
   // resolveMetaData(metaData: PartialMetaData, accessToken?: string): Async<MetaData>
   getDefaultBranchName(
     metaData: Pick<MetaData, 'userName' | 'repoName'>,
     accessToken?: string,
   ): Promise<string>
+  getPullRequestBadgeLabel?(): string | undefined
   resolveUrlFromMetaData(metaData: MetaData): {
     userUrl: string
     repoUrl: string
     branchUrl: string
   }
   getTreeData(
-    metaData: MetaData,
+    metaData: Pick<MetaData, 'userName' | 'repoName' | 'branchName'>,
     path?: string,
     recursive?: boolean,
     accessToken?: string,

@@ -5,8 +5,6 @@ type MetaData = {
   repoName: string
   branchName: string
   type?: EnumString<'tree' | 'blob' | 'pull' | 'commit'>
-  // The PR number and hashless route identify the data independently of its display title.
-  pullRequest?: { number: string; route: string; provisional?: true }
 }
 
 type PartialMetaData = MakeOptional<MetaData, 'repoName' | 'userName' | 'branchName'>

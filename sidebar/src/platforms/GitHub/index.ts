@@ -7,7 +7,6 @@ import { $ } from 'utils/$'
 import { configRef } from 'utils/config/helper'
 import { resolveGitModules } from 'utils/gitSubmodule'
 import { sortFoldersToFront } from 'utils/treeParser'
-import { getPageRoute } from 'utils/URLHelper'
 import * as API from './API'
 import * as DOMHelper from './DOMHelper'
 import * as URLHelper from './URLHelper'
@@ -117,34 +116,25 @@ export const GitHub: Platform = {
     )
   },
   isEnterprise,
-  resolvePartialMetaData(provisional) {
+  resolvePartialMetaData() {
     if (!DOMHelper.isInRepoPage()) {
       return null
     }
 
     const metaFromDOM = DOMHelper.resolveMeta()
     const metaFromURL = URLHelper.parse()
-    const { type } = metaFromURL
-    const pullId = type === 'pull' ? metaFromURL.path[0] : undefined
-    const pullRequest = pullId && /^\d+$/.test(pullId)
-      ? { number: pullId, route: getPageRoute() } : undefined
-    // During a Turbo visit the URL can belong to a different repository than the DOM.
-    const userName = pullRequest ? metaFromURL.userName : metaFromDOM.userName || metaFromURL.userName
-    const repoName = pullRequest ? metaFromURL.repoName : metaFromDOM.repoName || metaFromURL.repoName
+    const userName: MetaData['userName'] | undefined = metaFromDOM.userName || metaFromURL.userName
+    const repoName: MetaData['repoName'] | undefined = metaFromDOM.repoName || metaFromURL.repoName
     if (!userName || !repoName) {
       // Anonymous code/release views can supply a valid identity only in the URL.
       raiseError(new Error('Cannot resolve repository metadata from DOM or URL'))
       return null
     }
 
+    const { type } = metaFromURL
     let branchName = metaFromDOM.branchName
-    if (pullId) {
-      const target = provisional && pullRequest ? {
-        number: pullRequest.number, repository: `${userName}/${repoName}`,
-        requireBody: provisional.knownRepository !== `${userName}/${repoName}`.toLowerCase(),
-        bodyRepository: metaFromDOM.userName && metaFromDOM.repoName ? `${metaFromDOM.userName}/${metaFromDOM.repoName}` : undefined,
-      } : undefined
-      branchName = DOMHelper.getPullRequestTitle(target) || (!provisional && pullRequest ? `#${pullRequest.number}` : undefined)
+    if (URLHelper.isInPullPage()) {
+      branchName = DOMHelper.getIssueTitle()
     } else if (URLHelper.isInCommitPage()) {
       branchName = DOMHelper.getCommitTitle() || metaFromURL.path[0]
     } else if (
@@ -159,7 +149,6 @@ export const GitHub: Platform = {
       repoName,
       type,
       branchName,
-      pullRequest,
     }
     return metaData
   },
@@ -169,10 +158,15 @@ export const GitHub: Platform = {
 
     return (await API.getRepoMeta(userName, repoName, accessToken)).default_branch
   },
-  resolveUrlFromMetaData({ userName, repoName, branchName, pullRequest }) {
+  getPullRequestBadgeLabel() {
+    const number = URLHelper.isInPullPage()
+    if (!number || !/^\d+$/.test(number)) return
+    return DOMHelper.getPullRequestDisplayTitle() || `#${number}`
+  },
+  resolveUrlFromMetaData({ userName, repoName, branchName }) {
     const repoUrl = `${window.location.origin}/${userName}/${repoName}`
     const userUrl = `${window.location.origin}/${userName}`
-    const pullId = pullRequest?.number || URLHelper.isInPullPage()
+    const pullId = URLHelper.isInPullPage()
     const commitId = URLHelper.isInCommitPage()
     const branchUrl = pullId
       ? `${repoUrl}/pull/${pullId}`
@@ -187,8 +181,8 @@ export const GitHub: Platform = {
   },
   async getTreeData(metaData, path = '/', recursive, accessToken, signal) {
     signal?.throwIfAborted()
-    const pullId = metaData.pullRequest?.number || URLHelper.isInPullPage()
-    if (pullId) return getPullRequestTreeData(metaData, pullId, accessToken, signal)
+    const pullId = URLHelper.isInPullPage()
+    if (pullId) return getPullRequestTreeData(metaData, pullId, accessToken, undefined, signal)
 
     const commitId = URLHelper.isInCommitPage()
     if (commitId) return getCommitTreeData(metaData, commitId, accessToken, signal)

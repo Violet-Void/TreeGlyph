@@ -186,60 +186,33 @@ export function isInCodePage() {
   return Boolean($(branchListSelector))
 }
 
-// Only a separate number next to the title identifies its PR. References
-// inside formatted title text, controls or merge summaries are not evidence.
-function adjacentPullNumber(label?: Node | null) {
-  let next = label?.nextSibling
-  while (next && !next.textContent?.trim()) next = next.nextSibling
-  if (next?.nodeType !== Node.TEXT_NODE && !(next instanceof Element && next.tagName === 'SPAN' && !next.firstElementChild)) return
-  return /^(?:-\s*)?#(\d+)$/.exec(next?.textContent?.trim() || '')?.[1]
+export function getIssueTitle() {
+  const titleContainerSelectors = [
+    '[data-component="TitleArea"] [data-component="PH_Title"]', // PR new experience title
+    '.gh-header-title',
+  ]
+  const title = (
+    $(
+      // exclude issue ID from title
+      titleContainerSelectors.map(selector => `${selector} .markdown-title`).join(),
+    ) ?? $(titleContainerSelectors.join())
+  )?.textContent
+  return title?.trim().replace(/\n/g, '')
 }
 
-function hasNativeRepositoryOrPullLink(repository: string, number: string) {
-  const repo = `/${repository}`.toLowerCase()
-  const pull = `${repo}/pull/${number}`
-  const tabs = 'a#conversation_tab[href], a#files_tab[href]'
-  const breadcrumbs = '.repohead [itemprop="name"] > a[href], nav[aria-label="GitHub Breadcrumb"] a[href]'
-  return Array.from(document.body.querySelectorAll<HTMLAnchorElement>(`${tabs}, ${breadcrumbs}`)).some(link => {
-    // Compare the explicit path. A fragment-only/relative href would resolve
-    // against the destination URL even while it belongs to the outgoing body.
-    const raw = link.getAttribute('href') || ''
-    const path = (raw.startsWith(location.origin + '/') ? raw.slice(location.origin.length) : raw).split(/[?#]/, 1)[0].toLowerCase()
-    return link.matches(tabs) ? [pull, pull + '/files', pull + '/changes'].includes(path) : path === repo
-  })
-}
-
-export function getPullRequestTitle(target?: { number: string; repository: string; bodyRepository?: string; requireBody?: boolean }) {
-  // On Conversation, PH_Title is the sticky summary (author, branches and
-  // copy controls included). Only read the title text itself, never a header.
-  const label = $([
+// Display only. getIssueTitle above is part of the existing tree metadata
+// identity and intentionally remains unchanged on both classic and modern PRs.
+export function getPullRequestDisplayTitle() {
+  // The modern sticky PH_Title can contain the author, branches and copy
+  // controls. Never use a composite header as the badge text.
+  const title = $([
     '[data-component="TitleArea"] h1[data-component="Heading"] > [data-component="Text"]:first-child',
     '[data-component="TitleArea"] [data-component="PH_Title"] .markdown-title',
-    '.gh-header-title :is(.markdown-title, .js-issue-title)', // Classic PR header.
-  ].join())
-  const title = label?.textContent?.trim()
-  if (target) {
-    if (!label || !title) return
-    const repositoryTag = $<HTMLMetaElement>('meta[name="octolytics-dimension-repository_nwo"]')?.content
-    // Turbo can update the head and body separately; reject conflicting identities.
-    const sources = [repositoryTag, target.bodyRepository].filter(Boolean)
-    if (sources.some(source => source?.toLowerCase() !== target.repository.toLowerCase())) return
-    if ((target.requireBody || !sources.length) && !hasNativeRepositoryOrPullLink(target.repository, target.number)) return
-    let number = adjacentPullNumber(label)
-    if (!number) {
-      // Some modern layouts put the number only beside a second copy of
-      // the same title in the sticky summary, not beside the inline h1.
-      const summary = label.closest('[data-component="TitleArea"]')?.querySelector('[data-component="PH_Title"]')
-      const copy = summary?.querySelector('a[href="#top"], .markdown-title') ??
-        Array.from(summary?.childNodes ?? []).find(n => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())
-      if (copy?.textContent?.trim() === title) number = adjacentPullNumber(copy)
-    }
-    return number === target.number ? title : undefined
-  }
+    '.gh-header-title :is(.markdown-title, .js-issue-title)',
+  ].join())?.textContent?.trim()
   if (title) return title
-  // Some older layouts use a heading with just a text node.
-  const plainHeading = $('h1.gh-header-title, [data-component="TitleArea"] h1[data-component="PH_Title"]')
-  return plainHeading && !plainHeading.firstElementChild ? plainHeading.textContent?.trim() : undefined
+  const plain = $('h1.gh-header-title, [data-component="TitleArea"] h1[data-component="PH_Title"]')
+  return plain && !plain.firstElementChild ? plain.textContent?.trim() : undefined
 }
 
 export function getCommitTitle() {

@@ -51,15 +51,15 @@ export const loadWithFastRedirect = (url: string, element: HTMLElement) => {
   platform.loadWithFastRedirect?.(url, element) || require('pjax-api').Pjax.assign(url, config)
 }
 
-export function useAfterRedirect(callback: () => void, onPolledURLChange = callback) {
+export function useAfterRedirect(callback: () => void) {
   const latestHref = useRef(location.href)
   const raceCallback = useCallback(() => {
     const { href } = location
     if (latestHref.current !== href) {
       latestHref.current = href
-      onPolledURLChange()
+      callback()
     }
-  }, [onPolledURLChange])
+  }, [callback])
   // URL-gated polling catches navigations that don't emit a recognised event.
   useInterval(raceCallback, 500)
   // Turbo updates location.href at turbo:visit, ~1s before the new DOM
@@ -73,14 +73,8 @@ export function useAfterRedirect(callback: () => void, onPolledURLChange = callb
   // can fire twice in a single visit. turbo:load fires once when the
   // visit settles (and also on initial page load). Single-fire is what
   // our idempotent consumers want; the ~1ms timing penalty is invisible.
-  const onSettled = useCallback(() => {
-    // Back can return to the last polled URL before the next tick. Remember
-    // this completed visit so that the return is still a real URL change.
-    latestHref.current = location.href
-    callback()
-  }, [callback])
-  useEvent('pjax:end', onSettled, document) // legacy support
-  useEvent('turbo:load', onSettled, document)
+  useEvent('pjax:end', callback, document) // legacy support
+  useEvent('turbo:load', callback, document)
 }
 
 export function useRedirectedEvents(

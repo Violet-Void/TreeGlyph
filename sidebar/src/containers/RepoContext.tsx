@@ -1,15 +1,13 @@
 import { PropsWithChildren } from 'common'
 import { useConfigs } from 'containers/ConfigsContext'
 import { platform } from 'platforms'
-import type { ProvisionalVisit } from 'platforms/platform'
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAbortableEffect } from 'utils/hooks/useAbortableEffect'
 import { useEffectOnSerializableUpdates } from 'utils/hooks/useEffectOnSerializableUpdates'
 import { useAfterRedirect } from 'utils/hooks/useFastRedirect'
 import { useHandleNetworkError } from 'utils/hooks/useHandleNetworkError'
 import { useLoadedContext } from 'utils/hooks/useLoadedContext'
 import { useStateIO } from 'utils/hooks/useStateIO'
-import { getPageRoute } from 'utils/URLHelper'
 import { useInspector } from './Inspector'
 import { SideBarStateContext } from './SideBarState'
 
@@ -34,24 +32,19 @@ export function RepoContextWrapper({ children }: PropsWithChildren) {
   return <RepoContext.Provider value={metaData}>{children}</RepoContext.Provider>
 }
 
-function resolvePartialMetaData(provisional?: ProvisionalVisit): PartialMetaData | null {
-  const partialMetaData = platform.resolvePartialMetaData(provisional)
+function resolvePartialMetaData(): PartialMetaData | null {
+  const partialMetaData = platform.resolvePartialMetaData()
   if (partialMetaData) {
-    const { userName, repoName, branchName, type, pullRequest } = partialMetaData
+    const { userName, repoName, branchName, type } = partialMetaData
     return {
       userName,
       repoName,
       branchName,
       type: type === 'pull' ? type : undefined,
-      pullRequest,
     }
   }
 
   return null
-}
-
-function repositoryKey(meta: PartialMetaData | null) {
-  return meta?.userName && meta.repoName ? `${meta.userName}/${meta.repoName}`.toLowerCase() : undefined
 }
 
 function usePartialMetaData(): PartialMetaData | null {
@@ -59,40 +52,16 @@ function usePartialMetaData(): PartialMetaData | null {
   // will be false after getting access token and trigger meta-resolve progress
   const isGettingAccessToken = $state.value === 'getting-access-token'
   // sync along URL and DOM
-  const visit = useRef({ route: getPageRoute(), provisional: false })
-  const $partialMetaData = useStateIO<PartialMetaData | null>(isGettingAccessToken ? null : resolvePartialMetaData)
-  const knownRepository = useRef(repositoryKey($partialMetaData.value))
+  const $partialMetaData = useStateIO(isGettingAccessToken ? null : resolvePartialMetaData)
   const $committedPartialMetaData = useStateIO($partialMetaData.value)
   const setPartialMetaData = useCallback(
-    (settled = false) => {
-      const route = getPageRoute()
-      if (settled || visit.current.route !== route) visit.current = { route, provisional: !settled }
-      const meta = resolvePartialMetaData(visit.current.provisional ? { knownRepository: knownRepository.current } : undefined)
-      const repository = repositoryKey(meta)
-      // Do not turn the destination URL/head tag into body evidence on a
-      // second poll, even if an eventless visit returns to an earlier repo.
-      if (!visit.current.provisional || (meta?.pullRequest && meta.branchName)) knownRepository.current = repository
-      else if (knownRepository.current !== repository) knownRepository.current = undefined
-      // The URL watcher can see the new PR before Turbo swaps in its counts,
-      // diff anchors and viewed flags. Rebuild once the real page settles,
-      // even if its title and number already matched. Ignore hash-only jumps.
-      const pull = meta?.pullRequest
-      if (!pull || !visit.current.provisional) return $partialMetaData.onChange(meta)
-      $partialMetaData.onChange(previous => {
-        // The adapter only returns a provisional title bound to this PR. If
-        // it cannot verify the heading, keep a known same-PR title or its number.
-        const samePR = previous?.pullRequest?.number === pull.number &&
-          previous.userName === meta.userName && previous.repoName === meta.repoName
-        return { ...meta, branchName: meta.branchName || (samePR && previous.branchName) || `#${pull.number}`,
-          pullRequest: { ...pull, provisional: true } }
-      })
-    },
+    () => $partialMetaData.onChange(resolvePartialMetaData()),
     [], // eslint-disable-line react-hooks/exhaustive-deps
   )
   useEffect(() => {
     if (!isGettingAccessToken) setPartialMetaData()
   }, [isGettingAccessToken, setPartialMetaData])
-  useAfterRedirect(useCallback(() => setPartialMetaData(true), [setPartialMetaData]), setPartialMetaData)
+  useAfterRedirect(setPartialMetaData)
   useEffectOnSerializableUpdates(
     $partialMetaData.value,
     JSON.stringify,
@@ -139,8 +108,6 @@ function useMetaData(partialMetaData: PartialMetaData | null) {
         userName,
         repoName,
         branchName,
-        type: partialMetaData.type,
-        pullRequest: partialMetaData.pullRequest,
       })
       changeLoadedState('meta-loaded')
     },
