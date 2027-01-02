@@ -35,12 +35,13 @@ export function RepoContextWrapper({ children }: PropsWithChildren) {
 function resolvePartialMetaData(): PartialMetaData | null {
   const partialMetaData = platform.resolvePartialMetaData()
   if (partialMetaData) {
-    const { userName, repoName, branchName, type } = partialMetaData
+    const { userName, repoName, branchName, type, pullRequestNumber } = partialMetaData
     return {
       userName,
       repoName,
       branchName,
       type: type === 'pull' ? type : undefined,
+      pullRequestNumber,
     }
   }
 
@@ -109,6 +110,7 @@ function useMetaData(partialMetaData: PartialMetaData | null) {
         repoName,
         branchName,
         type: partialMetaData.type,
+        pullRequestNumber: partialMetaData.pullRequestNumber,
       })
       changeLoadedState('meta-loaded')
     },

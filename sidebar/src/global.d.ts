@@ -5,6 +5,8 @@ type MetaData = {
   repoName: string
   branchName: string
   type?: EnumString<'tree' | 'blob' | 'pull' | 'commit'>
+  // Distinguish same-title pull requests when the host reuses the document.
+  pullRequestNumber?: string
 }
 
 type PartialMetaData = MakeOptional<MetaData, 'repoName' | 'userName' | 'branchName'>
