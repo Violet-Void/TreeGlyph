@@ -133,8 +133,9 @@ export const GitHub: Platform = {
 
     const { type } = metaFromURL
     let branchName = metaFromDOM.branchName
-    if (URLHelper.isInPullPage()) {
-      branchName = DOMHelper.getIssueTitle()
+    const pullId = URLHelper.isInPullPage()
+    if (pullId) {
+      branchName = DOMHelper.getPullRequestTitle() || (/^\d+$/.test(pullId) ? `#${pullId}` : undefined)
     } else if (URLHelper.isInCommitPage()) {
       branchName = DOMHelper.getCommitTitle() || metaFromURL.path[0]
     } else if (

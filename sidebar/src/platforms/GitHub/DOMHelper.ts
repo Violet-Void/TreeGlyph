@@ -186,18 +186,18 @@ export function isInCodePage() {
   return Boolean($(branchListSelector))
 }
 
-export function getIssueTitle() {
-  const titleContainerSelectors = [
-    '[data-component="TitleArea"] [data-component="PH_Title"]', // PR new experience title
-    '.gh-header-title',
-  ]
-  const title = (
-    $(
-      // exclude issue ID from title
-      titleContainerSelectors.map(selector => `${selector} .markdown-title`).join(),
-    ) ?? $(titleContainerSelectors.join())
-  )?.textContent
-  return title?.trim().replace(/\n/g, '')
+export function getPullRequestTitle() {
+  // On Conversation, PH_Title is the sticky summary (author, branches and
+  // copy controls included). Only read the title text itself, never a header.
+  const title = $([
+    '[data-component="TitleArea"] h1[data-component="Heading"] > [data-component="Text"]:first-child',
+    '[data-component="TitleArea"] [data-component="PH_Title"] .markdown-title',
+    '.gh-header-title :is(.markdown-title, .js-issue-title)', // Classic PR header.
+  ].join())?.textContent?.trim()
+  if (title) return title
+  // Some older layouts use a heading with just a text node.
+  const plainHeading = $('h1.gh-header-title, [data-component="TitleArea"] h1[data-component="PH_Title"]')
+  return plainHeading && !plainHeading.firstElementChild ? plainHeading.textContent?.trim() : undefined
 }
 
 export function getCommitTitle() {

@@ -108,6 +108,7 @@ function useMetaData(partialMetaData: PartialMetaData | null) {
         userName,
         repoName,
         branchName,
+        type: partialMetaData.type,
       })
       changeLoadedState('meta-loaded')
     },

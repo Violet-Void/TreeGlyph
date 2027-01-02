@@ -328,7 +328,7 @@ test('ordinary access settings preserve a transient pin but remember a deliberat
     await expect(denied).toBeVisible(); // Opening a genuinely collapsed manual panel is remembered.
   }));
 
-test('adaptive placement follows a reserved PR file pane and leaves other review pages full width', async () => {
+test('adaptive placement follows a reserved PR file pane and leaves other review pages full width', async ({}, info) => {
   const context = await chromium.launchPersistentContext('', {
     channel: 'chromium', executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
     args: ['--disable-sync', '--disable-background-networking', '--no-proxy-server',
@@ -336,6 +336,19 @@ test('adaptive placement follows a reserved PR file pane and leaves other review
     viewport: { width: 1280, height: 800 },
   });
   const pr = 'https://github.com/acme/demo/pull/7';
+  const title = 'Keep the sidebar usable when reviewing a change with a long descriptive pull request title';
+  const prHeading = (pathname: string) => {
+    // Modern Conversation has a compact sticky heading AND the real page title.
+    if (pathname === '/acme/demo/pull/7') return `<div data-component="TitleArea"><h2 data-component="PH_Title">
+      <div><a href="#top">${title}</a><span>#7</span></div>
+      <div>reviewer merged 8 commits into <span>main</span> from <span>feature</span><button>Copy head branch name</button></div>
+      </h2></div><div data-component="TitleArea"><div><h1 data-component="Heading">
+      <span data-component="Text">${title}</span><span class="sr-only"> - #7</span></h1></div></div>`;
+    if (pathname.endsWith('/files')) return `<h1 class="gh-header-title"><bdi class="js-issue-title markdown-title">${title}</bdi> <span>#7</span></h1>`;
+    if (pathname.endsWith('/changes')) return '<div class="gh-header-title"><span>Unknown header layout</span><button>Copy head branch name</button></div>';
+    if (pathname.includes('/issues/')) return '<h1 class="gh-header-title"><bdi class="markdown-title">An issue, not a PR</bdi></h1>';
+    return '';
+  };
   const fallback = '<aside id="side-metadata">Assignees and status</aside>';
   const list = `<diff-layout><button id="native-toggle" onclick="document.getElementById('files-column').hidden=!document.getElementById('files-column').hidden">Toggle native files</button>
     <div data-target="diff-layout.layoutContainer" style="display:flex;gap:12px">
@@ -344,18 +357,18 @@ test('adaptive placement follows a reserved PR file pane and leaves other review
       </div></aside>
       <section data-target="diff-layout.mainContainer" style="flex:1;min-width:0" id="diff-column"><div id="diff-demo"><div data-path="sample.py">Diff content</div></div><button>Review changes</button></section>
     </div></diff-layout>`;
-  const header = `<!doctype html><meta name="octolytics-dimension-repository_nwo" content="acme/demo">
+  const header = (pathname: string) => `<!doctype html><meta name="octolytics-dimension-repository_nwo" content="acme/demo">
     <style>body{margin:0}img{max-width:100%}header{height:80px}#files-column{width:300px;height:70vh}file-tree{display:block}
     @media(max-width:850px){#files-column{position:absolute}}#side-metadata{position:absolute;right:5px}</style>
     <main><header><span itemprop="author"><a rel="author">acme</a></span><strong itemprop="name"><a href="/acme/demo">demo</a></strong>
-    <button id="branch-picker-repos-header-ref-selector">main</button><span class="gh-header-title">Example PR</span>
+    ${pathname.includes('/tree/') ? '<button id="branch-picker-repos-header-ref-selector">main</button>' : ''}
     <a href="/acme/demo/pull/7">Conversation</a> <a href="/acme/demo/pull/7/files">Files changed</a>
-    <a href="/acme/demo/tree/main">Repository</a></header>`;
+    <a href="/acme/demo/tree/main">Repository</a> <a href="/acme/demo/issues/7">Issue</a></header>`;
   try {
     await context.route(/^https?:\/\//, route => {
       const u = new URL(route.request().url());
       if (u.origin === 'https://github.com')
-        return route.fulfill({ contentType: 'text/html', body: header + (u.pathname.endsWith('/files') || u.pathname.endsWith('/changes') ? list : fallback) + '</main>' });
+        return route.fulfill({ contentType: 'text/html', body: header(u.pathname) + prHeading(u.pathname) + (u.pathname.endsWith('/files') || u.pathname.endsWith('/changes') ? list : fallback) + '</main>' });
       if (u.origin !== 'https://api.github.com') return route.abort();
       const json = (body: unknown) => route.fulfill({ json: body, headers: { 'access-control-allow-origin': '*' } });
       // biome-ignore lint/style/useNamingConvention: the fixture mirrors GitHub's API.
@@ -410,6 +423,9 @@ test('adaptive placement follows a reserved PR file pane and leaves other review
     await expect(native).toBeHidden();
     await expect(review).toBeVisible();
     await expect.poll(diffWidth).toBe(968);
+    const badge = panel.locator('a.branch-name');
+    await expect(badge).toHaveAccessibleName(title);
+    await expect(badge).toHaveAttribute('href', pr);
     const file = panel.locator('a.node-item[title="sample.py"]');
     await expect(file).toHaveAttribute('href', /#diff-demo$/);
     await file.getByText('sample.py', { exact: true }).click();
@@ -456,11 +472,32 @@ test('adaptive placement follows a reserved PR file pane and leaves other review
     await expect(panel.locator('a.node-item').first()).toBeVisible();
     await expect(panel).toHaveClass(/placement-right/);
     expect(await page.locator('body').evaluate(el => el.getBoundingClientRect().width)).toBe(1280);
+    await page.screenshot({ path: info.outputPath('pr-conversation-badge.png') });
+    // Measure the actual painted badge in the default 260px drawer. The full
+    // title stays available to assistive technology and on pointer hover.
+    const size = await badge.evaluate(el => ({
+      height: el.getBoundingClientRect().height, width: el.clientWidth, contentWidth: el.scrollWidth,
+    }));
+    await info.attach('conversation-badge', { body: JSON.stringify({ ...size, text: await badge.textContent() }), contentType: 'application/json' });
+    await expect(badge).toHaveAccessibleName(title);
+    await expect(badge).toHaveAttribute('title', title);
+    await expect(badge).toHaveAttribute('href', pr);
+    await expect(badge).toBeInViewport({ ratio: 1 });
+    await expect(panel.locator('.repo-name')).toBeInViewport({ ratio: 1 });
+    expect(size.height).toBeLessThanOrEqual(28);
+    expect(size.contentWidth).toBeGreaterThan(size.width);
     await panel.getByRole('button', { name: 'Collapse sidebar' }).click();
     await page.getByRole('link', { name: 'Repository', exact: true }).click();
     await expect(panel.locator('a.node-item').first()).toBeVisible();
+    await expect(badge).toHaveAccessibleName('main');
+    await expect(badge).toHaveAttribute('href', 'https://github.com/acme/demo/tree/main');
     await expect(panel).toHaveClass(/placement-right/);
     expect(await page.locator('body').evaluate(el => el.getBoundingClientRect().width)).toBeLessThan(1280);
+    await page.getByRole('link', { name: 'Issue', exact: true }).click();
+    await expect(panel).toHaveClass(/collapsed/);
+    await handle.click();
+    await expect(badge).toHaveAccessibleName('main'); // Issue pages still browse the repo's default branch.
+    await expect(badge).toHaveAttribute('href', 'https://github.com/acme/demo/tree/main');
     await page.getByRole('link', { name: 'Files changed' }).click();
     await expect(panel).toHaveClass(/placement-left/);
     await expect(native).toBeHidden();
@@ -472,6 +509,8 @@ test('adaptive placement follows a reserved PR file pane and leaves other review
     await handle.click();
     await expect(native).toBeHidden();
     await expect.poll(diffWidth).toBe(968);
+    await expect(badge).toHaveAccessibleName('#7'); // No trustworthy title: never use the default branch.
+    await expect(badge).toHaveAttribute('href', pr);
     const saved = await options.evaluate(async () =>
       (await (globalThis as typeof globalThis & { chrome: typeof import('webextension-polyfill') }).chrome.storage.local.get('platform_github.com'))['platform_github.com']);
     expect(saved).toMatchObject({ sidebarPlacement: 'right', intelligentToggle: null, deferToNativeFileTree: true });

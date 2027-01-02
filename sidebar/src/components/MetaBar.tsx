@@ -9,7 +9,7 @@ export function MetaBar() {
   const metaData = useContext(RepoContext)
   if (!metaData) return null
 
-  const { userName, repoName, branchName } = metaData
+  const { userName, repoName, branchName, type } = metaData
   const { repoUrl, userUrl, branchUrl } = platform.resolveUrlFromMetaData(metaData)
   return (
     <>
@@ -33,12 +33,19 @@ export function MetaBar() {
         <BranchName
           className={'branch-name'}
           href={branchUrl}
+          title={type === 'pull' ? branchName : undefined}
           as="a"
           onClick={createAnchorClickHandler(branchUrl)}
           sx={{
             color: 'fg.muted',
             wordBreak: 'normal',
             overflowWrap: 'anywhere',
+            ...(type === 'pull' && {
+              minWidth: 0,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }),
           }}
           {...platform.delegateFastRedirectAnchorProps?.()}
         >

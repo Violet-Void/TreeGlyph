@@ -347,6 +347,7 @@ html[data-treeglyph-column-docked] ##{$name}-root {
       display: flex;
       flex: 1;
       flex-direction: column;
+      min-width: 0; // A single-line PR title must shrink with the panel, not widen its content.
       min-height: 0; // make content shrinkable
 
       .header {
