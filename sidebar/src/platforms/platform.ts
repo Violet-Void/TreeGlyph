@@ -8,7 +8,7 @@ export type Platform = {
   shouldActivate?(): boolean
   isEnterprise(): boolean
   // branch name might not be available when resolving from DOM and URL
-  resolvePartialMetaData(): PartialMetaData | null
+  resolvePartialMetaData(provisional?: boolean): PartialMetaData | null
   // resolveMetaData(metaData: PartialMetaData, accessToken?: string): Async<MetaData>
   getDefaultBranchName(
     metaData: Pick<MetaData, 'userName' | 'repoName'>,

@@ -117,7 +117,7 @@ export const GitHub: Platform = {
     )
   },
   isEnterprise,
-  resolvePartialMetaData() {
+  resolvePartialMetaData(provisional = false) {
     if (!DOMHelper.isInRepoPage()) {
       return null
     }
@@ -139,7 +139,11 @@ export const GitHub: Platform = {
 
     let branchName = metaFromDOM.branchName
     if (pullId) {
-      branchName = DOMHelper.getPullRequestTitle() || (pullRequest && `#${pullRequest.number}`)
+      const target = provisional && pullRequest ? {
+        number: pullRequest.number, repository: `${userName}/${repoName}`,
+        bodyRepository: metaFromDOM.userName && metaFromDOM.repoName ? `${metaFromDOM.userName}/${metaFromDOM.repoName}` : undefined,
+      } : undefined
+      branchName = DOMHelper.getPullRequestTitle(target) || (!provisional && pullRequest ? `#${pullRequest.number}` : undefined)
     } else if (URLHelper.isInCommitPage()) {
       branchName = DOMHelper.getCommitTitle() || metaFromURL.path[0]
     } else if (

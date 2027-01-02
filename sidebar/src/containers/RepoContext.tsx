@@ -33,8 +33,8 @@ export function RepoContextWrapper({ children }: PropsWithChildren) {
   return <RepoContext.Provider value={metaData}>{children}</RepoContext.Provider>
 }
 
-function resolvePartialMetaData(): PartialMetaData | null {
-  const partialMetaData = platform.resolvePartialMetaData()
+function resolvePartialMetaData(provisional = false): PartialMetaData | null {
+  const partialMetaData = platform.resolvePartialMetaData(provisional)
   if (partialMetaData) {
     const { userName, repoName, branchName, type, pullRequest } = partialMetaData
     return {
@@ -59,20 +59,20 @@ function usePartialMetaData(): PartialMetaData | null {
   const $committedPartialMetaData = useStateIO($partialMetaData.value)
   const setPartialMetaData = useCallback(
     (settled = false) => {
-      const meta = resolvePartialMetaData()
       const route = getPageRoute()
       if (settled || visit.current.route !== route) visit.current = { route, provisional: !settled }
+      const meta = resolvePartialMetaData(visit.current.provisional)
       // The URL watcher can see the new PR before Turbo swaps in its counts,
       // diff anchors and viewed flags. Rebuild once the real page settles,
       // even if its title and number already matched. Ignore hash-only jumps.
       const pull = meta?.pullRequest
       if (!pull || !visit.current.provisional) return $partialMetaData.onChange(meta)
       $partialMetaData.onChange(previous => {
-        // Reuse a known title only for the same PR; the visible heading may
-        // still describe the outgoing one. The real number is always safe.
+        // The adapter only returns a provisional title bound to this PR. If
+        // it cannot verify the heading, keep a known same-PR title or its number.
         const samePR = previous?.pullRequest?.number === pull.number &&
           previous.userName === meta.userName && previous.repoName === meta.repoName
-        return { ...meta, branchName: (samePR && previous.branchName) || `#${pull.number}`,
+        return { ...meta, branchName: meta.branchName || (samePR && previous.branchName) || `#${pull.number}`,
           pullRequest: { ...pull, provisional: true } }
       })
     },
