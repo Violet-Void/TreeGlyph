@@ -51,15 +51,15 @@ export const loadWithFastRedirect = (url: string, element: HTMLElement) => {
   platform.loadWithFastRedirect?.(url, element) || require('pjax-api').Pjax.assign(url, config)
 }
 
-export function useAfterRedirect(callback: () => void) {
+export function useAfterRedirect(callback: () => void, onPolledURLChange = callback) {
   const latestHref = useRef(location.href)
   const raceCallback = useCallback(() => {
     const { href } = location
     if (latestHref.current !== href) {
       latestHref.current = href
-      callback()
+      onPolledURLChange()
     }
-  }, [callback])
+  }, [onPolledURLChange])
   // URL-gated polling catches navigations that don't emit a recognised event.
   useInterval(raceCallback, 500)
   // Turbo updates location.href at turbo:visit, ~1s before the new DOM

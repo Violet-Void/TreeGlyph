@@ -1,7 +1,7 @@
 import { PropsWithChildren } from 'common'
 import { useConfigs } from 'containers/ConfigsContext'
 import { platform } from 'platforms'
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAbortableEffect } from 'utils/hooks/useAbortableEffect'
 import { useEffectOnSerializableUpdates } from 'utils/hooks/useEffectOnSerializableUpdates'
 import { useAfterRedirect } from 'utils/hooks/useFastRedirect'
@@ -48,21 +48,34 @@ function resolvePartialMetaData(): PartialMetaData | null {
   return null
 }
 
+type ObservedMeta = PartialMetaData & { provisionalPull?: true }
+const pageRoute = () => location.pathname + location.search
+
 function usePartialMetaData(): PartialMetaData | null {
   const $state = useLoadedContext(SideBarStateContext)
   // will be false after getting access token and trigger meta-resolve progress
   const isGettingAccessToken = $state.value === 'getting-access-token'
   // sync along URL and DOM
-  const $partialMetaData = useStateIO(isGettingAccessToken ? null : resolvePartialMetaData)
+  const visit = useRef({ route: pageRoute(), provisional: false })
+  const $partialMetaData = useStateIO<ObservedMeta | null>(isGettingAccessToken ? null : resolvePartialMetaData)
   const $committedPartialMetaData = useStateIO($partialMetaData.value)
   const setPartialMetaData = useCallback(
-    () => $partialMetaData.onChange(resolvePartialMetaData()),
+    (settled = false) => {
+      const meta = resolvePartialMetaData()
+      const route = pageRoute()
+      if (settled || visit.current.route !== route) visit.current = { route, provisional: !settled }
+      // The URL watcher can see the new PR before Turbo swaps in its counts,
+      // diff anchors and viewed flags. Rebuild once the real page settles,
+      // even if its title and number already matched. Ignore hash-only jumps.
+      $partialMetaData.onChange(meta?.pullRequestNumber && visit.current.provisional
+        ? { ...meta, provisionalPull: true } : meta)
+    },
     [], // eslint-disable-line react-hooks/exhaustive-deps
   )
   useEffect(() => {
     if (!isGettingAccessToken) setPartialMetaData()
   }, [isGettingAccessToken, setPartialMetaData])
-  useAfterRedirect(setPartialMetaData)
+  useAfterRedirect(useCallback(() => setPartialMetaData(true), [setPartialMetaData]), setPartialMetaData)
   useEffectOnSerializableUpdates(
     $partialMetaData.value,
     JSON.stringify,
