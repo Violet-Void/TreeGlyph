@@ -134,14 +134,14 @@ export async function getPullPageDocuments(
   pullId: string,
   preset?: {
     url: string
-    document: Document
+    document?: Document
   },
 ) {
-  if (preset) {
+  if (preset?.document) {
     return continuousLoadFragmentedPages(preset.url, preset.document)
   }
   // Response of this contains view of few files but is not complete.
-  return continuousLoadFragmentedPagesFromUrl(`/${userName}/${repoName}/pull/${pullId}/files`)
+  return continuousLoadFragmentedPagesFromUrl(preset?.url ?? `/${userName}/${repoName}/pull/${pullId}/files`)
 }
 
 export async function getCommitPageDocuments() {

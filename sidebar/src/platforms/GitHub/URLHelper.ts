@@ -1,7 +1,7 @@
 import { raiseError } from 'analytics'
 import { sanitizedLocation } from 'utils/URLHelper'
 
-export function parse(): Partial<Pick<MetaData, 'userName' | 'repoName' | 'type'>> & {
+export function parse(pathname = sanitizedLocation.pathname): Partial<Pick<MetaData, 'userName' | 'repoName' | 'type'>> & {
   path: string[]
 } {
   const [
@@ -11,7 +11,7 @@ export function parse(): Partial<Pick<MetaData, 'userName' | 'repoName' | 'type'
     repoName,
     type,
     ...path // should be [...branchName.split('/'), ...filePath.split('/')]
-  ] = unescape(decodeURIComponent(sanitizedLocation.pathname)).split('/')
+  ] = unescape(decodeURIComponent(pathname)).split('/')
   return {
     userName,
     repoName,
@@ -43,8 +43,8 @@ export function isInPullPage() {
 // in DOMHelper.isInPullFilesPage) was dead on the current React-era shell, so
 // the consumer fell back to always re-fetching. URL is the source of truth
 // and works regardless of DOM shape.
-export function isInPullFilesPage() {
-  const { type, path } = parse()
+export function isInPullFilesPage(pathname?: string) {
+  const { type, path } = parse(pathname)
   return type === 'pull' && (path[1] === 'files' || path[1] === 'changes')
 }
 

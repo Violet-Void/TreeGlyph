@@ -8,6 +8,7 @@ import { useAfterRedirect } from 'utils/hooks/useFastRedirect'
 import { useHandleNetworkError } from 'utils/hooks/useHandleNetworkError'
 import { useLoadedContext } from 'utils/hooks/useLoadedContext'
 import { useStateIO } from 'utils/hooks/useStateIO'
+import { getPageRoute } from 'utils/URLHelper'
 import { useInspector } from './Inspector'
 import { SideBarStateContext } from './SideBarState'
 
@@ -35,40 +36,45 @@ export function RepoContextWrapper({ children }: PropsWithChildren) {
 function resolvePartialMetaData(): PartialMetaData | null {
   const partialMetaData = platform.resolvePartialMetaData()
   if (partialMetaData) {
-    const { userName, repoName, branchName, type, pullRequestNumber } = partialMetaData
+    const { userName, repoName, branchName, type, pullRequest } = partialMetaData
     return {
       userName,
       repoName,
       branchName,
       type: type === 'pull' ? type : undefined,
-      pullRequestNumber,
+      pullRequest,
     }
   }
 
   return null
 }
 
-type ObservedMeta = PartialMetaData & { provisionalPull?: true }
-const pageRoute = () => location.pathname + location.search
-
 function usePartialMetaData(): PartialMetaData | null {
   const $state = useLoadedContext(SideBarStateContext)
   // will be false after getting access token and trigger meta-resolve progress
   const isGettingAccessToken = $state.value === 'getting-access-token'
   // sync along URL and DOM
-  const visit = useRef({ route: pageRoute(), provisional: false })
-  const $partialMetaData = useStateIO<ObservedMeta | null>(isGettingAccessToken ? null : resolvePartialMetaData)
+  const visit = useRef({ route: getPageRoute(), provisional: false })
+  const $partialMetaData = useStateIO<PartialMetaData | null>(isGettingAccessToken ? null : resolvePartialMetaData)
   const $committedPartialMetaData = useStateIO($partialMetaData.value)
   const setPartialMetaData = useCallback(
     (settled = false) => {
       const meta = resolvePartialMetaData()
-      const route = pageRoute()
+      const route = getPageRoute()
       if (settled || visit.current.route !== route) visit.current = { route, provisional: !settled }
       // The URL watcher can see the new PR before Turbo swaps in its counts,
       // diff anchors and viewed flags. Rebuild once the real page settles,
       // even if its title and number already matched. Ignore hash-only jumps.
-      $partialMetaData.onChange(meta?.pullRequestNumber && visit.current.provisional
-        ? { ...meta, provisionalPull: true } : meta)
+      const pull = meta?.pullRequest
+      if (!pull || !visit.current.provisional) return $partialMetaData.onChange(meta)
+      $partialMetaData.onChange(previous => {
+        // Reuse a known title only for the same PR; the visible heading may
+        // still describe the outgoing one. The real number is always safe.
+        const samePR = previous?.pullRequest?.number === pull.number &&
+          previous.userName === meta.userName && previous.repoName === meta.repoName
+        return { ...meta, branchName: (samePR && previous.branchName) || `#${pull.number}`,
+          pullRequest: { ...pull, provisional: true } }
+      })
     },
     [], // eslint-disable-line react-hooks/exhaustive-deps
   )
@@ -123,7 +129,7 @@ function useMetaData(partialMetaData: PartialMetaData | null) {
         repoName,
         branchName,
         type: partialMetaData.type,
-        pullRequestNumber: partialMetaData.pullRequestNumber,
+        pullRequest: partialMetaData.pullRequest,
       })
       changeLoadedState('meta-loaded')
     },

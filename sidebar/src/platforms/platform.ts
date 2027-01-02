@@ -20,7 +20,7 @@ export type Platform = {
     branchUrl: string
   }
   getTreeData(
-    metaData: Pick<MetaData, 'userName' | 'repoName' | 'branchName'>,
+    metaData: MetaData,
     path?: string,
     recursive?: boolean,
     accessToken?: string,

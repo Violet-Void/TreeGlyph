@@ -22,14 +22,9 @@ export function useVisibleNodesGenerator(metaData: MetaData | null) {
       if (!metaData) return
 
       setStateContext('tree-loading')
-      const { userName, repoName, branchName } = metaData
       try {
         const { root: treeRoot, defer = false } = await platform.getTreeData(
-          {
-            branchName,
-            userName,
-            repoName,
-          },
+          metaData,
           '/',
           true,
           config.accessToken,

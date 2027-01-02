@@ -1,3 +1,6 @@
+// A fragment jump keeps the same document and must not invalidate its PR data.
+export const getPageRoute = () => window.location.pathname + window.location.search
+
 export const sanitizedLocation = {
   get href() {
     const { href, pathname } = window.location
