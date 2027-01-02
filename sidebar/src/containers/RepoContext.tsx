@@ -1,6 +1,7 @@
 import { PropsWithChildren } from 'common'
 import { useConfigs } from 'containers/ConfigsContext'
 import { platform } from 'platforms'
+import type { ProvisionalVisit } from 'platforms/platform'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAbortableEffect } from 'utils/hooks/useAbortableEffect'
 import { useEffectOnSerializableUpdates } from 'utils/hooks/useEffectOnSerializableUpdates'
@@ -33,7 +34,7 @@ export function RepoContextWrapper({ children }: PropsWithChildren) {
   return <RepoContext.Provider value={metaData}>{children}</RepoContext.Provider>
 }
 
-function resolvePartialMetaData(provisional = false): PartialMetaData | null {
+function resolvePartialMetaData(provisional?: ProvisionalVisit): PartialMetaData | null {
   const partialMetaData = platform.resolvePartialMetaData(provisional)
   if (partialMetaData) {
     const { userName, repoName, branchName, type, pullRequest } = partialMetaData
@@ -49,6 +50,10 @@ function resolvePartialMetaData(provisional = false): PartialMetaData | null {
   return null
 }
 
+function repositoryKey(meta: PartialMetaData | null) {
+  return meta?.userName && meta.repoName ? `${meta.userName}/${meta.repoName}`.toLowerCase() : undefined
+}
+
 function usePartialMetaData(): PartialMetaData | null {
   const $state = useLoadedContext(SideBarStateContext)
   // will be false after getting access token and trigger meta-resolve progress
@@ -56,12 +61,18 @@ function usePartialMetaData(): PartialMetaData | null {
   // sync along URL and DOM
   const visit = useRef({ route: getPageRoute(), provisional: false })
   const $partialMetaData = useStateIO<PartialMetaData | null>(isGettingAccessToken ? null : resolvePartialMetaData)
+  const knownRepository = useRef(repositoryKey($partialMetaData.value))
   const $committedPartialMetaData = useStateIO($partialMetaData.value)
   const setPartialMetaData = useCallback(
     (settled = false) => {
       const route = getPageRoute()
       if (settled || visit.current.route !== route) visit.current = { route, provisional: !settled }
-      const meta = resolvePartialMetaData(visit.current.provisional)
+      const meta = resolvePartialMetaData(visit.current.provisional ? { knownRepository: knownRepository.current } : undefined)
+      const repository = repositoryKey(meta)
+      // Do not turn the destination URL/head tag into body evidence on a
+      // second poll, even if an eventless visit returns to an earlier repo.
+      if (!visit.current.provisional || (meta?.pullRequest && meta.branchName)) knownRepository.current = repository
+      else if (knownRepository.current !== repository) knownRepository.current = undefined
       // The URL watcher can see the new PR before Turbo swaps in its counts,
       // diff anchors and viewed flags. Rebuild once the real page settles,
       // even if its title and number already matched. Ignore hash-only jumps.

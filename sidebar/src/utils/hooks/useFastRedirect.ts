@@ -73,8 +73,14 @@ export function useAfterRedirect(callback: () => void, onPolledURLChange = callb
   // can fire twice in a single visit. turbo:load fires once when the
   // visit settles (and also on initial page load). Single-fire is what
   // our idempotent consumers want; the ~1ms timing penalty is invisible.
-  useEvent('pjax:end', callback, document) // legacy support
-  useEvent('turbo:load', callback, document)
+  const onSettled = useCallback(() => {
+    // Back can return to the last polled URL before the next tick. Remember
+    // this completed visit so that the return is still a real URL change.
+    latestHref.current = location.href
+    callback()
+  }, [callback])
+  useEvent('pjax:end', onSettled, document) // legacy support
+  useEvent('turbo:load', onSettled, document)
 }
 
 export function useRedirectedEvents(

@@ -195,7 +195,21 @@ function adjacentPullNumber(label?: Node | null) {
   return /^(?:-\s*)?#(\d+)$/.exec(next?.textContent?.trim() || '')?.[1]
 }
 
-export function getPullRequestTitle(target?: { number: string; repository: string; bodyRepository?: string }) {
+function hasNativeRepositoryOrPullLink(repository: string, number: string) {
+  const repo = `/${repository}`.toLowerCase()
+  const pull = `${repo}/pull/${number}`
+  const tabs = 'a#conversation_tab[href], a#files_tab[href]'
+  const breadcrumbs = '.repohead [itemprop="name"] > a[href], nav[aria-label="GitHub Breadcrumb"] a[href]'
+  return Array.from(document.body.querySelectorAll<HTMLAnchorElement>(`${tabs}, ${breadcrumbs}`)).some(link => {
+    // Compare the explicit path. A fragment-only/relative href would resolve
+    // against the destination URL even while it belongs to the outgoing body.
+    const raw = link.getAttribute('href') || ''
+    const path = (raw.startsWith(location.origin + '/') ? raw.slice(location.origin.length) : raw).split(/[?#]/, 1)[0].toLowerCase()
+    return link.matches(tabs) ? [pull, pull + '/files', pull + '/changes'].includes(path) : path === repo
+  })
+}
+
+export function getPullRequestTitle(target?: { number: string; repository: string; bodyRepository?: string; requireBody?: boolean }) {
   // On Conversation, PH_Title is the sticky summary (author, branches and
   // copy controls included). Only read the title text itself, never a header.
   const label = $([
@@ -209,7 +223,8 @@ export function getPullRequestTitle(target?: { number: string; repository: strin
     const repositoryTag = $<HTMLMetaElement>('meta[name="octolytics-dimension-repository_nwo"]')?.content
     // Turbo can update the head and body separately; reject conflicting identities.
     const sources = [repositoryTag, target.bodyRepository].filter(Boolean)
-    if (!sources.length || sources.some(source => source?.toLowerCase() !== target.repository.toLowerCase())) return
+    if (sources.some(source => source?.toLowerCase() !== target.repository.toLowerCase())) return
+    if ((target.requireBody || !sources.length) && !hasNativeRepositoryOrPullLink(target.repository, target.number)) return
     let number = adjacentPullNumber(label)
     if (!number) {
       // Some modern layouts put the number only beside a second copy of

@@ -35,3 +35,14 @@ it('rejects a matching head tag when the visible repository still belongs to ano
   document.body.innerHTML = '<meta name="octolytics-dimension-repository_nwo" content="acme/demo"><h1 class="gh-header-title"><bdi class="js-issue-title">Old title</bdi><span>#8</span></h1>'
   expect(getPullRequestTitle({ number: '8', repository: 'acme/demo', bodyRepository: 'other/demo' })).toBeUndefined()
 })
+
+it.each([
+  ['', undefined],
+  ['<a id="conversation_tab" href="#review">Conversation</a>', undefined],
+  ['<a href="/acme/demo/pull/8">Referenced PR</a>', undefined],
+  ['<a id="files_tab" href="/acme/demo/pull/8/files">Files</a>', 'Target title'],
+  ['<div class="repohead"><span itemprop="name"><a href="/acme/demo">demo</a></span></div>', 'Target title'],
+])('requires repository-bound body evidence when switching repositories (layout %#)', (tab, expected) => {
+  document.body.innerHTML = `<meta name="octolytics-dimension-repository_nwo" content="acme/demo"><h1 class="gh-header-title"><bdi class="js-issue-title">Target title</bdi><span>#8</span></h1>${tab}`
+  expect(getPullRequestTitle({ number: '8', repository: 'acme/demo', requireBody: true })).toBe(expected)
+})
