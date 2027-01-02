@@ -158,6 +158,11 @@ export const GitHub: Platform = {
 
     return (await API.getRepoMeta(userName, repoName, accessToken)).default_branch
   },
+  getPullRequestBadgeLabel() {
+    const number = URLHelper.isInPullPage()
+    if (!number || !/^\d+$/.test(number)) return
+    return DOMHelper.getPullRequestDisplayTitle() || `#${number}`
+  },
   resolveUrlFromMetaData({ userName, repoName, branchName }) {
     const repoUrl = `${window.location.origin}/${userName}/${repoName}`
     const userUrl = `${window.location.origin}/${userName}`

@@ -200,6 +200,21 @@ export function getIssueTitle() {
   return title?.trim().replace(/\n/g, '')
 }
 
+// Display only. getIssueTitle above is part of the existing tree metadata
+// identity and intentionally remains unchanged on both classic and modern PRs.
+export function getPullRequestDisplayTitle() {
+  // The modern sticky PH_Title can contain the author, branches and copy
+  // controls. Never use a composite header as the badge text.
+  const title = $([
+    '[data-component="TitleArea"] h1[data-component="Heading"] > [data-component="Text"]:first-child',
+    '[data-component="TitleArea"] [data-component="PH_Title"] .markdown-title',
+    '.gh-header-title :is(.markdown-title, .js-issue-title)',
+  ].join())?.textContent?.trim()
+  if (title) return title
+  const plain = $('h1.gh-header-title, [data-component="TitleArea"] h1[data-component="PH_Title"]')
+  return plain && !plain.firstElementChild ? plain.textContent?.trim() : undefined
+}
+
 export function getCommitTitle() {
   // GitHub's current commit page ships the message in an embedded JSON
   // payload (under `payload.commitRoute.commit` on GitHub.com and

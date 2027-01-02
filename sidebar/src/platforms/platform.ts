@@ -14,6 +14,7 @@ export type Platform = {
     metaData: Pick<MetaData, 'userName' | 'repoName'>,
     accessToken?: string,
   ): Promise<string>
+  getPullRequestBadgeLabel?(): string | undefined
   resolveUrlFromMetaData(metaData: MetaData): {
     userUrl: string
     repoUrl: string
